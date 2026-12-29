@@ -47,7 +47,7 @@ hide:
 ## 站点自身
 
 - 站点由 [MkDocs](https://www.mkdocs.org/) + [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/)（MIT）构建，双语由 [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n) 提供；
-- 所有结构图用 [D2](https://d2lang.com/)（MPL-2.0）绘制，源文件在仓库 `figures/` 目录，`scripts/build.sh` 负责渲染成 SVG；
+- 所有结构图由 `scripts/make_figures.py` 用手写坐标直接生成 SVG（自动布局会把多节点图压字，所以改成显式排版），源文件在仓库 `figures/` 目录；
 - 波形图是手写 SVG，源文件同样在 `figures/`；
 - 正文许可：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh)；代码示例许可：[MIT](https://opensource.org/licenses/MIT)。
 

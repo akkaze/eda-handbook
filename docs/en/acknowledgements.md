@@ -47,7 +47,7 @@ The examples use open PDKs:
 ## About this site
 
 - Built with [MkDocs](https://www.mkdocs.org/) and [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) (MIT); bilingual support from [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n);
-- All structural diagrams are drawn with [D2](https://d2lang.com/) (MPL-2.0); sources live in the repository's `figures/` directory and `scripts/build.sh` renders them to SVG;
+- All structural diagrams are generated as SVG by `scripts/make_figures.py` from hand-written coordinates (automatic layout overlapped labels on these multi-node graphs, so the layout is explicit); sources live in the repository's `figures/` directory;
 - The waveform figure is hand-written SVG, also in `figures/`;
 - Text license: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); code samples: [MIT](https://opensource.org/licenses/MIT).
 

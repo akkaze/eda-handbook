@@ -17,16 +17,16 @@
 
 ## 本地构建
 
-需要 Python 3.9+ 与 [D2](https://d2lang.com/)（仅重新渲染插图时需要）。
+需要 Python 3.9+（插图由脚本生成，无需其它绘图工具）。
 
 ```bash
 pip install -r requirements.txt          # 或 uv pip install -r requirements.txt
-scripts/build.sh                          # 渲染插图 + 构建站点到 site/
-scripts/build.sh --figures                # 只重新渲染插图
+scripts/build.sh                          # 生成插图 + 构建站点到 site/
+scripts/build.sh --figures                # 只重新生成插图
 mkdocs serve                              # 本地预览 http://127.0.0.1:8000
 ```
 
-`scripts/build.sh` 会把 `figures/*.d2` 渲染成 SVG，并复制到 `docs/zh/assets/figures` 与 `docs/en/assets/figures`；已渲染的 SVG 一并提交，因此 CI 只需要跑 `mkdocs build`。
+`scripts/make_figures.py` 用手写坐标输出 `figures/*.svg`（D2 的自动布局在这些多节点图上会互相压字，所以改为显式排版），`scripts/build.sh` 再把它们复制到 `docs/zh/assets/figures` 与 `docs/en/assets/figures`。已生成的 SVG 一并提交，因此 CI 只需要跑 `mkdocs build`。
 
 ## 目录结构
 
@@ -37,10 +37,12 @@ docs/
     index.md
     intro/ frontend/ backend/ fpga/ labs/
     concepts.md
-    assets/figures/  由 figures/ 渲染而来
+    assets/figures/  由 figures/ 复制而来
   en/                英文（/en/）
-figures/             D2 源文件 + 手写 SVG 波形图
-scripts/build.sh     插图渲染 + 构建
+figures/             SVG 源文件（脚本生成 + 手绘波形）
+scripts/
+  make_figures.py    结构图生成器（手写坐标）
+  build.sh           生成插图 + 构建
 mkdocs.yml           导航与主题配置（双语 i18n）
 ```
 
