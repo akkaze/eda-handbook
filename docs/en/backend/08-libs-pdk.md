@@ -1,0 +1,155 @@
+---
+title: Libraries, Standard Cells, and PDKs
+description: Why standard cells share a row height and sit on a site grid, what Liberty and LEF each contain, how a sky130 PDK is laid out, and why one cell's delay varies two to three times across corners.
+---
+
+# Libraries, Standard Cells, and PDKs
+
+When synthesis finishes you hold a netlist: three `nand2`, one `inv`, one `dfxtp`. Those are still just names — no size, no delay, no pin location. What gives them a body is the cell library and the process design kit (PDK).
+
+This section contains no algorithms. It opens the files the back end actually reads, one at a time: what each file holds, and which step breaks without it.
+
+## Standard cells: logic gates as stackable bricks
+
+A standard cell is a pre-designed logic gate or flip-flop. It is not "some NAND someone drew"; it obeys three hard constraints that make it a brick:
+
+1. **Equal height**: every cell has the same row height, a whole number of routing tracks, so cells can sit side by side in one row;
+2. **Site-aligned**: the row is cut into equal-width sites (0.46 µm per site in sky130 `sc_hd`), and a cell's width is an integer multiple of a site, so placement snaps to site boundaries;
+3. **Pins on the grid**: pin shapes and locations follow the routing track pitch, so the router can reach them from above or from the side.
+
+Together these three make automatic place and route possible: the tool only has to pick positions on a grid of rows and sites, never redesign geometry.
+
+The trailing number in a cell name is drive strength — not area, not delay:
+
+| Cell | Function | Meaning |
+| --- | --- | --- |
+| `sky130_fd_sc_hd__nand2_1` | 2-input NAND | weakest drive, narrowest layout |
+| `sky130_fd_sc_hd__nand2_2` | 2-input NAND | roughly twice the drive, larger input capacitance |
+| `sky130_fd_sc_hd__inv_1` | inverter | `inv_2` / `inv_4` are progressively stronger |
+| `sky130_fd_sc_hd__dfxtp_1` | D flip-flop | `df` = D-type, `tp` = true output (Q only), rising-edge clock |
+
+In `sky130_fd_sc_hd` the `hd` means high density. The same PDK also ships `hdll` (high density, low leakage), `hs` (high speed), and `ls` (low speed) variants that share row height and track definitions, so they can be mixed. Other PDKs name things very differently; when in doubt read the library documentation, not the name.
+
+## Liberty: the datasheet of a cell
+
+Liberty (`.lib`) is the text model used for timing and power analysis. It contains no geometry at all — only numbers: area, pin capacitance, delay tables, constraints, power. Every delay the back end reports originates here.
+
+```liberty
+cell (sky130_fd_sc_hd__nand2_1) {
+  area : 3.7538 ;                        /* layout area, µm² */
+  cell_leakage_power : 0.0134 ;          /* static leakage, nW */
+  pin (A) {
+    direction : input ;
+    capacitance : 0.0021 ;               /* input capacitance, pF */
+  }
+  pin (Y) {
+    direction : output ;
+    function : "!(A B)" ;
+    max_capacitance : 0.05 ;             /* DRV limit */
+    timing () {
+      related_pin  : "A" ;
+      timing_sense : negative_unate ;    /* input rises, output falls */
+      cell_rise (delay_template_7x7) {
+        index_1 ("0.0015, 0.0067, ...") ;   /* input transition */
+        index_2 ("0.0004, 0.0011, ...") ;   /* output load cap */
+        values  ("0.0341, 0.0402, ...") ;   /* delay in ns, bilinear */
+      }
+    }
+  }
+}
+```
+
+Middle rows are elided above and the numbers only show magnitude; a real `.lib` has a dozen timing groups per cell, one rise/fall pair per input-to-output arc.
+
+- **The NLDM table is 7×7**: rows are input transition, columns are output load, and values in between are interpolated linearly. This is the quantified form of "the same NAND is slower when it drives more".
+- **Constraint tables** live on flip-flops and latches: `rise_constraint` / `fall_constraint` give setup and hold times, again as 2-D tables.
+- **Power** comes in three parts: `internal_power` (internal charging while switching), switching power (computed from pin capacitance and toggle rate, not stored directly), and `cell_leakage_power` (static).
+
+!!! tip "Read the header before the numbers"
+    Opening an unfamiliar `.lib`, check the units of `index_1` / `index_2` (ns or ps, pF or fF) and the template name (`7x7`, `7x7x7`). Get the units wrong and every slack downstream is off by an order of magnitude.
+
+## LEF: the outline of a cell
+
+LEF (Library Exchange Format) describes geometry and process rules only, never logic. It comes in two flavours:
+
+- **tech LEF**: one file shared by the whole process. It names metal and cut layers, minimum width and spacing, via definitions, and the site and row definitions. The router's DRC rules mostly come from here.
+- **cell LEF**: per-cell abstract view. Only `SIZE` (the boundary), `PIN` (each pin's shape and layer), and `OBS` (obstructions that cannot be routed through). No transistors, no diffusion, no wells.
+
+LEF alone is enough for place and route because every decision the tools make is available in the abstract: how much area the cell occupies, where its pins are, where wires may not go. Full layout detail is only needed for DRC, LVS, and parasitic extraction. The abstract compresses a full layout into a few dozen lines, which is how a placer can handle hundreds of thousands of cells in a minute.
+
+## The seven files the back end lives on
+
+<figure markdown>
+  ![Three groups of design data and library files](../assets/figures/fig-formats.svg)
+  <figcaption>The left group is design data you write or synthesis produces; the right group is library data the PDK provides. The middle column — .def, .spef, .gds — is what the back end itself emits along the way. Read it as "who produces, who consumes".</figcaption>
+</figure>
+
+| File | Content | Produced by | Consumed by |
+| --- | --- | --- | --- |
+| `.v` / `.sv` | gate-level netlist, instances and nets | synthesis | placement, STA, LVS |
+| `.sdc` | clock period, I/O delays, exceptions | you (or the synthesis script) | STA, CTS, routing optimisation |
+| `.lib` | timing and power models (Liberty) | PDK | STA, optimisers |
+| `.lef` | layer rules, cell abstracts | PDK | placement, routing |
+| `.def` | die boundary, rows, cell coordinates, pins, wires | place and route | routing, signoff |
+| `.spef` | extracted parasitic R/C | RCX | post-layout sim, signoff STA |
+| `.gds` | full layout geometry | export after routing | DRC, LVS, tapeout |
+
+## Inside a PDK: the sky130 layout
+
+The open-source `sky130A` PDK is a textbook skeleton that almost every PDK follows with different names:
+
+```text
+$PDK_ROOT/sky130A/
+├── libs.ref/                    # organised by library: .lib/.lef/.gds per library
+│   ├── sky130_fd_sc_hd/         # high-density standard cells (the ones used here)
+│   ├── sky130_fd_io/            # IO pad cells
+│   └── sky130_fd_sdram/         # SRAM macros (directory names vary between releases)
+└── libs.tech/                   # organised by tool: the rules a specific tool eats
+    ├── klayout/                 # DRC/LVS decks (.lydrc/.lylvs)
+    ├── magic/                   # process files for layout editing and extraction
+    ├── netgen/                  # LVS setup
+    └── openroad/                # layer maps, RC tables, track definitions
+```
+
+`libs.ref` answers "which cells exist"; `libs.tech` answers "what rules those cells must obey". The first is a design resource, the second a process rule set, and the two versions must match.
+
+## Corners: why one cell can be three times slower
+
+A process corner (corner) is a worst-case combination: `tt` (typical-typical), `ss` (slow-slow), `ff` (fast-fast), stacked with temperature and voltage, for example `ss_100C_1v60` or `ff_n40C_1v95`. The two letters say whether NMOS and PMOS are individually slow or fast.
+
+The same NAND can differ by two to three times between `ss` and `ff`, and the reason sits in the saturation current:
+
+$$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \approx 1.3\sim 2$$
+
+A slow corner lowers $V_{DD}$ and raises $V_{th}$: the numerator shrinks, but the denominator shrinks faster because $V_{DD}-V_{th}$ moves closer to zero, so delay grows. A fast corner does the opposite. The exponent $\alpha$ comes from velocity saturation and is smaller for short-channel devices.
+
+So STA never runs a single corner: setup is checked at the slowest `ss`, hold at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](10-cts-sta.md).
+
+## Take a look
+
+```bash
+# 1. Where is the PDK? This should print a directory containing sky130A
+echo $PDK_ROOT
+ls $PDK_ROOT/sky130A/libs.ref/
+
+# 2. The standard-cell .lib files live here; expect tt/ss/ff variants
+ls $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/
+
+# 3. The head of nand2_1; you should see cell (...) and area
+grep -A3 "cell (sky130_fd_sc_hd__nand2_1)" \
+    $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+
+# 4. The abstract view; expect SIZE followed by several PIN blocks
+grep -A4 "^MACRO sky130_fd_sc_hd__nand2_1" \
+    $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
+
+# 5. Version check; it should match whatever your docs assume, or numbers are not comparable
+openroad -version
+```
+
+!!! note "Numbers move with library and version"
+    This section deliberately quotes no delay values: the same cell differs wildly between `tt_025C_1v80` and `ss_100C_1v60`, and sky130 itself has been corrected many times. What you should remember is the **file structure and field meaning**; the numbers belong to the tool's report.
+
+## Next
+
+With the libraries in place, every name in the netlist has a size, a delay, and pin locations. The next question is where each of them stands on the die — placement, the first genuinely optimised step of the back end, in [3.2 Floorplanning and Placement](09-floorplan-place.md).

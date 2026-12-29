@@ -1,0 +1,54 @@
+---
+title: Acknowledgements
+description: Where the material comes from, which licenses the tools use, and how the figures are generated.
+hide:
+  - navigation
+  - toc
+---
+
+# Acknowledgements
+
+## Where this handbook comes from
+
+The text, diagrams, and example circuits are original. When writing them, the following projects shaped the structure and supplied public reference material:
+
+- [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD): the staging of the back-end flow, its commands, and its report formats;
+- [nextpnr](https://github.com/YosysHQ/nextpnr): the FPGA-side vocabulary of packing, placement, and routing;
+- [Yosys](https://github.com/YosysHQ/yosys) and [OpenSTA](https://github.com/parallaxsw/OpenSTA): definitions used in synthesis and timing analysis;
+- Two Chinese technical writing projects, the RustEDA docs and *Relearning Math with Lean*: chapter rhythm, figure caption style, and site structure.
+
+Tool behaviour changes between versions. Wherever a concrete output appears, the tool version is named; if your numbers differ, trust your local `--version` and the official documentation.
+
+## Tools and licenses
+
+The examples depend only on open-source tools:
+
+| Tool | Role | License |
+| --- | --- | --- |
+| [Yosys](https://github.com/YosysHQ/yosys) | logic synthesis, formal front end | ISC |
+| [Icarus Verilog](https://github.com/steveicarus/iverilog) | event-driven simulation | GPL-2.0 |
+| [Verilator](https://github.com/verilator/verilator) | compiled simulation, lint | LGPL-3.0 / Artistic-2.0 |
+| [SymbiYosys](https://github.com/YosysHQ/sby) | formal verification driver | ISC |
+| [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) | floorplan, placement, CTS, routing | Apache-2.0 |
+| [OpenSTA](https://github.com/parallaxsw/OpenSTA) | static timing analysis | GPL-3.0 |
+| [KLayout](https://github.com/KLayout/klayout) | layout viewer, DRC / LVS | GPL-3.0 |
+| [Magic](http://opencircuitdesign.com/magic/) | layout editing and extraction | BSD-like |
+| [ngspice](https://ngspice.sourceforge.io/) | SPICE circuit simulation | BSD-like |
+| [nextpnr](https://github.com/YosysHQ/nextpnr) | FPGA place and route | ISC |
+| [Project IceStorm](https://github.com/YosysHQ/icestorm) | iCE40 bitstreams | ISC |
+| [Project Trellis](https://github.com/YosysHQ/prjtrellis) | ECP5 bitstreams | ISC |
+| [openFPGALoader](https://github.com/trabucayre/openFPGALoader) | board programming | Apache-2.0 |
+
+The examples use open PDKs:
+
+- [SkyWater sky130 PDK](https://github.com/google/skywater-pdk) (Apache-2.0), standard cells `sky130_fd_sc_hd`;
+- [GlobalFoundries GF180MCU PDK](https://github.com/google/gf180mcu-pdk) (Apache-2.0).
+
+## About this site
+
+- Built with [MkDocs](https://www.mkdocs.org/) and [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) (MIT); bilingual support from [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n);
+- All structural diagrams are drawn with [D2](https://d2lang.com/) (MPL-2.0); sources live in the repository's `figures/` directory and `scripts/build.sh` renders them to SVG;
+- The waveform figure is hand-written SVG, also in `figures/`;
+- Text license: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); code samples: [MIT](https://opensource.org/licenses/MIT).
+
+Issues and pull requests are welcome in the [GitHub repository](https://github.com/akkaze/eda-handbook).

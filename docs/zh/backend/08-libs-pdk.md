@@ -1,0 +1,155 @@
+---
+title: 工艺库、标准单元与 PDK
+description: 标准单元为什么等高、按 site 对齐，Liberty 与 LEF 各自装了什么，sky130 PDK 的目录怎么读，以及同一单元在不同 corner 下延迟为何能差两三倍。
+---
+
+# 工艺库、标准单元与 PDK
+
+综合结束时你手上只有一份网表：3 个 `nand2`、1 个 `inv`、1 个 `dfxtp`。它们还是纯名字，没有尺寸、没有延迟、没有管脚位置。让这些名字长出实体的东西，是工艺库（library）与工艺设计套件（PDK，process design kit）。
+
+这一节不讲算法，只把后端真正读的那几个文件逐个打开：每个文件里装了什么，少了它会缺哪一步。
+
+## 标准单元：把逻辑门做成可拼接的积木
+
+标准单元（standard cell）是预先设计好的逻辑门与触发器。它们不是「随便画的一个 NAND」，而是遵守三条硬约束的积木：
+
+1. **等高**：所有单元的行高（row height）相同，等于若干条布线轨道的间距，所以能并排塞进同一行；
+2. **按 site 对齐**：行内被切成等宽的 site（sky130 的 `sc_hd` 是 0.46 µm 一个 site），单元宽度是 site 的整数倍，摆放时只能落在 site 边界上；
+3. **pin 落在网格上**：pin 的形状与位置按布线轨道（track）的 pitch 设计，保证布线器能从上方或侧面接到它。
+
+这三条合起来才能让「自动布局布线」成立：工具只需要在行与 site 组成的格子上做选择，不用重新设计几何。
+
+单元名后面的数字是驱动强度（drive strength），不是面积也不是延迟：
+
+| 单元名 | 逻辑功能 | 含义 |
+| --- | --- | --- |
+| `sky130_fd_sc_hd__nand2_1` | 2 输入 NAND | 最弱驱动，版图最窄 |
+| `sky130_fd_sc_hd__nand2_2` | 2 输入 NAND | 驱动约为 `_1` 的两倍，输入电容也更大 |
+| `sky130_fd_sc_hd__inv_1` | 反相器 | `inv_2` / `inv_4` 依次更强 |
+| `sky130_fd_sc_hd__dfxtp_1` | D 触发器 | `df` 为 D 型，`tp` 指真输出（只有 Q）与上升沿触发 |
+
+`sky130_fd_sc_hd` 里的 `hd` 表示高密度库（high density）；同一 PDK 还有 `hdll`（高密度低漏电）、`hs`（高速度）、`ls`（低速度）等变体，它们的行高与轨道定义相同，所以可以混用。不同 PDK 的命名习惯差别很大，读网表时要以库文档为准。
+
+## Liberty：单元的「说明书」
+
+Liberty（`.lib`）是给时序与功耗分析用的文本模型。它不含任何几何，只有数字：面积、引脚电容、延迟查找表、约束、功耗。后端所有延迟计算的源头都在这里。
+
+```liberty
+cell (sky130_fd_sc_hd__nand2_1) {
+  area : 3.7538 ;                        /* 版图面积，µm² */
+  cell_leakage_power : 0.0134 ;          /* 静态漏电，nW */
+  pin (A) {
+    direction : input ;
+    capacitance : 0.0021 ;               /* 输入电容，pF */
+  }
+  pin (Y) {
+    direction : output ;
+    function : "!(A B)" ;
+    max_capacitance : 0.05 ;             /* DRV 上限 */
+    timing () {
+      related_pin  : "A" ;
+      timing_sense : negative_unate ;    /* 输入升，输出降 */
+      cell_rise (delay_template_7x7) {
+        index_1 ("0.0015, 0.0067, ...") ;   /* 输入转换时间 */
+        index_2 ("0.0004, 0.0011, ...") ;   /* 输出负载电容 */
+        values  ("0.0341, 0.0402, ...") ;   /* 延迟，ns，双线性插值 */
+      }
+    }
+  }
+}
+```
+
+上面为节省篇幅删掉了中间行，数值只表示量级；真实 `.lib` 里每个单元有十来个 timing group（每个输入到每个输出一组 rise/fall 表）。
+
+- **NLDM 表是 7×7 的**：行是输入转换时间（input transition），列是输出负载（output load），中间线性插值。这就是「同样一个 NAND，负载重就慢」的量化形式。
+- **约束表**在触发器与锁存器上：`rise_constraint` / `fall_constraint` 给出 setup 与 hold 时间，同样是二维表。
+- **功耗**分三块：`internal_power`（翻转时内部充放电）、开关功耗（由 pin 电容与翻转率算出，不在 `.lib` 里直接给）、`cell_leakage_power`（静态）。
+
+!!! tip "先看表头，再看数值"
+    读一份陌生的 `.lib`，先确认 `index_1` / `index_2` 的量纲（ns 还是 ps、pF 还是 fF）与模板名字（`7x7`、`7x7x7`）。量纲看错，后面所有 slack 都会错一个数量级。
+
+## LEF：单元的「外形尺寸」
+
+LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功能。它分两类：
+
+- **tech LEF**：整个工艺共享的一份，写金属层与通孔层的名字、最小宽度、最小间距、via 定义、以及 site 与 row 的定义。布线器的 DRC 规则主要来自这里。
+- **cell LEF**：每个单元的抽象视图（abstract view），只写 `SIZE`（外框）、`PIN`（每个引脚的形状与所在层）、`OBS`（不可布线的阻挡区）。没有晶体管、没有扩散区、没有阱。
+
+布局布线只读 LEF 就够了，原因是它要做的判断都能从抽象视图得到：单元占多大、引脚在哪、哪里不能穿线。GDS 里的版图细节只有在 DRC、LVS、寄生提取这几个环节才需要。抽象视图把仿真级的版图压缩成几十行文本，工具才能在一分钟内摆完几十万个单元。
+
+## 后端要用到的七种文件
+
+<figure markdown>
+  ![设计数据与库文件的三组划分](../assets/figures/fig-formats.svg)
+  <figcaption>左边是「你写的/综合出的」设计数据，右边是「PDK 给的」库文件；中间的 .def / .spef / .gds 是后端一路产出的中间与最终结果。看每组文件属于谁产生、谁消费。</figcaption>
+</figure>
+
+| 文件 | 内容 | 谁产生 | 谁读取 |
+| --- | --- | --- | --- |
+| `.v` / `.sv` | 门级网表，单元实例与连接 | 综合 | 布局、STA、LVS |
+| `.sdc` | 时钟周期、输入输出延迟、例外路径 | 你（或综合脚本） | STA、CTS、布线优化 |
+| `.lib` | 时序/功耗模型（Liberty） | PDK | STA、优化器 |
+| `.lef` | 层规则、单元抽象几何 | PDK | 布局、布线 |
+| `.def` | 芯片边界、行、单元坐标、引脚、布线结果 | 布局布线工具 | 布线、签核 |
+| `.spef` | 提取出的寄生 R/C | RCX | 后仿、signoff STA |
+| `.gds` | 完整版图几何 | 布线后的导出 | DRC、LVS、tapeout |
+
+## PDK 目录：sky130 长什么样
+
+开源 PDK `sky130A` 的目录结构几乎是所有 PDK 的通用骨架，只是名字不同：
+
+```text
+$PDK_ROOT/sky130A/
+├── libs.ref/                    # 按「库」组织：每个库一份 .lib/.lef/.gds
+│   ├── sky130_fd_sc_hd/         # 高密度标准单元（本例用的就是这个）
+│   ├── sky130_fd_io/            # IO pad 单元
+│   └── sky130_fd_sdram/         # SRAM 宏（macro，各版本目录名略有不同）
+└── libs.tech/                   # 按「工具」组织：给具体工具吃的规则
+    ├── klayout/                 # DRC/LVS 脚本（.lydrc/.lylvs）
+    ├── magic/                   # 版图编辑与提取的工艺文件
+    ├── netgen/                  # LVS 用的 setup
+    └── openroad/                # OpenROAD 的层映射、RC 表、tracks
+```
+
+`libs.ref` 回答「有哪些单元」，`libs.tech` 回答「这些单元必须遵守什么规则」。前者是设计资源，后者是工艺规则，两者版本必须配套。
+
+## corner：同一个单元为什么能差两三倍
+
+工艺角（corner）是「最坏情况」的组合：`tt`（typical-typical）、`ss`（slow-slow）、`ff`（fast-fast），再叠加温度与电压，例如 `ss_100C_1v60`、`ff_n40C_1v95`。名字里的两个字母指 NMOS 与 PMOS 各自偏慢还是偏快。
+
+同一颗 NAND 在 `ss` 与 `ff` 下的延迟可以差两三倍，原因写在饱和电流里：
+
+$$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \approx 1.3\sim 2$$
+
+慢角把 $V_{DD}$ 降低、把 $V_{th}$ 抬高，分子变小但分母掉得更快（$V_{DD}-V_{th}$ 被减去后更接近零），于是延迟变大；快角反过来。$\alpha$ 由速度饱和效应决定，短沟道器件取小值。
+
+所以 STA 不会只跑一个角：setup 要看最慢的 `ss`，hold 要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](10-cts-sta.md)里展开。
+
+## 动手看一眼
+
+```bash
+# 1. 确认 PDK 装在哪里；应打印出一个含 sky130A 的目录
+echo $PDK_ROOT
+ls $PDK_ROOT/sky130A/libs.ref/
+
+# 2. 标准单元的 .lib 就放在这里；应看到 tt/ss/ff 等不同 corner 的文件
+ls $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/
+
+# 3. 看 nand2_1 的开头几行；应见到 cell (...) 与 area
+grep -A3 "cell (sky130_fd_sc_hd__nand2_1)" \
+    $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+
+# 4. 单元抽象视图；应看到 SIZE 与若干 PIN 段
+grep -A4 "^MACRO sky130_fd_sc_hd__nand2_1" \
+    $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
+
+# 5. 版本校验；输出应与你读文档时的版本一致，否则数字不可比
+openroad -version
+```
+
+!!! note "数字随库与版本变化"
+    本节不给具体延迟数值，因为同一个单元在 `tt_025C_1v80` 与 `ss_100C_1v60` 下差得很远，不同版本的 sky130 也做过多次修正。你要记住的是**文件结构与字段含义**，数值留给工具打印。
+
+## 下一步
+
+库文件齐了，网表上的每个名字都有了尺寸、延迟和管脚位置。接下来要决定它们各自站在芯片的哪个坐标上——这一步叫布局，也是后端里第一个真正需要优化的环节，见 [3.2 布局规划与布局](09-floorplan-place.md)。

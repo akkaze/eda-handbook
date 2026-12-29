@@ -1,0 +1,19 @@
+EDA 入门手册（An EDA Handbook）
+Copyright 2026 akkaze
+
+本仓库的许可安排：
+
+- 正文、图表与站点配置：Creative Commons Attribution 4.0（CC BY 4.0）
+  https://creativecommons.org/licenses/by/4.0/
+- 代码示例（Verilog、Tcl、bash、Python）：MIT，见 LICENSE
+- 插图源文件（figures/ 下的 .d2 与手写 .svg）：CC BY 4.0，可自由改编，保留出处即可
+
+正文为原创。写作时参考了以下项目的公开文档与组织方式，
+但未直接复制其文字：
+
+- OpenROAD（Apache-2.0）：后端流程的阶段划分与命令
+- nextpnr（ISC）：FPGA 流程的术语与用法
+- Yosys（ISC）、OpenSTA（GPL-3.0）：综合与时序分析的概念定义
+- RustEDA 中文文档、《用 Lean 重学数学》：中文技术写作的结构与图注风格
+
+书中提到的所有工具、工艺库、PDK 均遵循各自仓库的 LICENSE。

@@ -1,0 +1,149 @@
+---
+title: 布局规划与布局
+description: 从 die 与 core 的尺寸一路讲到 global placement 与 legalization：HPWL 目标函数、行式布局的几何约束、四种主流算法，以及 OpenROAD 里可以逐条敲的命令。
+---
+
+# 布局规划与布局
+
+布线之前，先得给网表里每个单元一个坐标。这件事听起来只是「摆位置」，实际却决定了后面所有步骤的上限：线太长，时序修不回来；挤得太密，布线器无论怎么拆线重布都出不来；pin 放错边，信号要绕半圈芯片。
+
+这一节先写清布局要优化什么、受什么几何约束，再给出一条可复制的 OpenROAD 命令链。
+
+## 布局在解什么问题
+
+输入是门级网表与每个单元的尺寸（宽高来自 LEF），输出是每个单元的 $(x,y)$（以及是否镜像）。要求同时满足四件事：线长短、时序好、拥塞低、密度合理。它们互相冲突——把逻辑相关的单元挤在一起能缩短线长，但会把局部密度推到布线器无法承受。
+
+最常见的写法是把线长当目标、把密度当惩罚：
+
+$$\min \; \mathrm{HPWL}(P) \;+\; \lambda \cdot \mathrm{density\_overflow}(P)$$
+
+其中 $P$ 是所有单元的位置，$\lambda$ 是罚因子（实际工具里这个系数会在迭代中从小到大逐步加大）。线长用半周长线长（HPWL，half-perimeter wirelength）近似：一个网的所有端点撑出一个包围盒，宽加高就是它的估计长度。
+
+<figure markdown>
+  ![HPWL 包围盒示意](../assets/figures/fig-hpwl.svg)
+  <figcaption>浅色虚线框是这 5 个单元所在网的包围盒；HPWL 只由最左/最右、最上/最下的端点决定，中间的点再怎么移动都不改变结果。右下角是单个网与全局总长的定义。</figcaption>
+</figure>
+
+$$\mathrm{HPWL}(n)=\bigl(\max_{i\in n}x_i-\min_{i\in n}x_i\bigr)+\bigl(\max_{i\in n}y_i-\min_{i\in n}y_i\bigr),\qquad
+\mathrm{Total}=\sum_{n}\mathrm{HPWL}(n)$$
+
+HPWL 是真实布线长度的下界（真实走线要绕障碍、要打孔），但它可微、可快速重算，所以几乎所有布局器都用它当代理目标。
+
+纯线长最优不等于时序最优。因此工业布局器还会给网加权重：落在关键路径上的网权重加大，让布局偏向于把它们拉近，这一步叫时序驱动布局（timing-driven placement）。本例只有两级逻辑、没有真正的关键路径，权重全为 1，可以当成纯线长问题看。
+
+## 行式布局：row、site、core、die
+
+标准单元只能落在行（row）上，行由 site 拼成，行与行之间留出布线资源和电源轨。于是布局的搜索空间是一个被切碎的网格，而不是连续平面。四个几何量要先分清：
+
+| 概念 | 含义 | 谁决定 |
+| --- | --- | --- |
+| die | 整块芯片的边界，含 IO 环与 seal ring | floorplan 时给定 |
+| core | 真正放单元的区域，die 内缩一圈 | `core_space` 或 IO 高度 |
+| utilization | 单元总面积 / core 面积 | 你设定，通常 40%~70% |
+| aspect ratio | core 高 / 宽 | 你设定，形状偏好 |
+
+$$\mathrm{utilization}=\frac{\sum_{c}\mathrm{area}(c)}{\mathrm{area(core)}}$$
+
+全局布局（global placement）允许单元重叠、坐标连续；最后要做合法化（legalization），把每个单元吸附到最近的合法 row/site 位置并消除重叠。吸附产生的位移会抬高 HPWL，所以「全局布局很美、合法化后崩掉」是常见现象——这也是为什么工具要先做详细布局（detailed placement）再报告指标。
+
+### 合法化在做什么
+
+合法化是一段可以三句话讲完的过程：
+
+1. 把每个单元按全局布局给的 $x$ 排序，从左到右塞进最近的 row，遇到空间不够就沿该行平移；
+2. 若整行塞满，把部分单元推到相邻行（可能需要重新确定行高内的 y）；
+3. 重复直到没有重叠，并把位移总量作为代价报告出来。
+
+$$\Delta \mathrm{HPWL}=\mathrm{HPWL}\bigl(P_{\text{legal}}\bigr)-\mathrm{HPWL}\bigl(P_{\text{global}}\bigr)$$
+
+这个差值越小，说明全局布局越「实」；差值大往往意味着核心区太小、行内可用空间碎，或者某几行的单元被推得过远。
+
+## 拥塞：布局器唯一能提前看到的布线信号
+
+布线器事后才知道哪条通道会堵，布局器则用一个粗网格提前估算。core 被切成若干方形单元（gcell），每个 gcell 有固定的布线容量（容量来自可用层数、track 数、方向），所有穿过它的网的需求加起来就是一格的需求：
+
+$$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\bigr),\qquad
+\mathrm{total\;overflow}=\sum_{g}\mathrm{overflow}(g)$$
+
+全局布线报告里的「溢出热区」就是那些 overflow 很大的 gcell。布局阶段能做的是把这些区域附近的单元摊开——降低局部 pin 密度比事后修补便宜一个数量级。
+
+## 布局规划的四件事
+
+布局规划（floorplan）是布局之前的「定场地」，四件事必须在这时做完：
+
+1. **die / core 尺寸与利用率**：太大浪费面积与线长，太小布不通。
+2. **IO pin 放置**：`place_pins` 把顶层端口分配到 core 边界上。pin 同侧太密会直接制造局部拥塞；本例只有 5 个输入 1 个输出，几乎不用管，真实设计要限制每边的 pin 密度。
+3. **宏单元（macro）摆放**：本例没有 macro，所以这一步是空的。一旦有 SRAM，就必须手工摆——macro 是硬矩形，不能旋转成任意角度，且它的 pin 常常只在一侧；摆错位置会让周围一圈单元全部绕远路，而自动布局器对 macro 的处理远不如对标准单元成熟。
+4. **PDN 初版**：电源网格（power grid）此时就要铺出来，至少要有 stripe 与 follow-pin 的 ring，否则后面标准单元没有电源可接。PDN 占用的金属会挤压信号布线资源，所以它越早定越好。
+
+!!! note "先有场地，再有优化"
+    floorplan 定下的 die 尺寸、pin 位置、macro 坐标，后面所有步骤都只能在这个框架里做微调。返工到 floorplan，等于把布局、CTS、布线全部重跑一遍——这是后端最贵的一种返工。
+
+## 算法谱系
+
+| 方法 | 核心思想 | 适用场景 | 代表 |
+| --- | --- | --- | --- |
+| 模拟退火 | 随机交换位置，按温度接受劣解 | 古典布局、FPGA（单元少、离散） | TimberWolf、VPR |
+| 二次规划 + 解析 spreading | 先解二次线长模型得到连续解，再用电场/密度力把单元推开 | 大规模标准单元，工业主流 | ePlace、RePlAce |
+| 力导向 | 把网当成弹簧，平衡弹力与斥力 | 中小规模、需要平滑收敛 | Kraftwerk 系 |
+| 非线性优化 | 直接对 HPWL 的平滑近似做 Nesterov 梯度下降 | 现代解析布局器内核 | 多数商用工具的 GPL 内核 |
+
+它们共享同一个骨架：忽略重叠求解 → 度量密度溢出 → 加惩罚再解 → 直到溢出发散被压到阈值以下，最后交给合法化。差别主要在「怎么度量密度」和「用什么优化器」。
+
+## OpenROAD 里走一遍
+
+```tcl
+# 读库与设计：单元有了尺寸，网表有了连接
+read_lef  $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
+read_liberty $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+read_verilog netlist/and_or.v
+link_design and_or
+
+# 定 die/core：目标利用率 40%、长宽比 1、core 四周留 2 µm；应打印出 core 与 die 的边长
+initialize_floorplan -utilization 40 -aspect_ratio 1 -core_space 2 -site sky130_fd_sc_hd
+
+# 把顶层端口放到边界上：水平边用 met3、垂直边用 met2；应打印 6 个 pin 的坐标
+place_pins -hor_layers met3 -ver_layers met2
+
+# 全局布局，目标密度 0.5；日志里 HPWL 逐轮下降，最后报告 overflow 接近 0
+global_placement -density 0.5
+
+# 合法化 + 详细布局：单元吸附到 row/site，不再重叠
+detailed_placement
+optimize_mirroring          ;# 翻转单元以减少 pin 到 pin 的绕线
+
+# 自检：应报告 "no overlaps" 之类的通过信息
+check_placement
+
+# 面积与利用率汇总：与 floorplan 设定的 40% 对比
+report_design_area
+```
+
+上面是脚本骨架，实际使用时变量与路径按你自己的目录替换。本例只有 5 个单元，布局几乎瞬间结束；同样的命令放到几万个单元的设计上要跑几分钟到几十分钟，日志里能看到 overflow 从百分之几降到 0.1% 以下的过程。
+
+## 看哪些指标
+
+| 指标 | 含义 | 不达标会怎样 |
+| --- | --- | --- |
+| HPWL | 所有网的包围盒总长 | 线太长，时序与功耗都变差 |
+| utilization | 单元面积 / core 面积 | 过低浪费面积；过高没有布线空间 |
+| pin density | 每个 gcell 内的引脚数 | 局部无法出线，布线器直接放弃 |
+| congestion overflow | gcell 需求容量 − 可用容量 | 详细布线出 DRC，或长时间不收敛 |
+
+「布局不好布线会怎样」有很具体的表现：全局布线报告里出现红色的溢出热区，详细布线跑几小时还在拆线重布，最后 `route_drc.rpt` 里全是 spacing violation。这时回去调布局，比在布线阶段硬修便宜得多。
+
+!!! warning "利用率不是越高越好"
+    超过 85% 的利用率通常意味着布线器没有绕行余量，即使勉强收敛，DRC 也难清干净。教科书式的做法是留 30%~50% 的白空间；面积压力大时，宁可缩小 die 再降利用率，也不要在一个过大的 die 上堆满单元。
+
+## 本例的场地有多小
+
+5 个标准单元意味着 core 里只有 5 个矩形：`nand2` 与 `inv` 都是几个 site 宽，`dfxtp` 宽一些。按 0.46 µm 的 site 与固定行高算，它们能塞进一行还有富余。`initialize_floorplan` 仍会按 40% 利用率给出一个最小边长，此时实际面积往往由电源环与 pin 的最小间距决定，而不是由单元面积决定。
+
+这解释了一个初学者常见的困惑：为什么小设计跑出来的 core 面积远大于「单元面积之和」。真实设计里 floorplan 的约束来自 IO 数量与 macro 位置，本例没有这些约束，所以数字看起来只是「够放下」。
+
+!!! tip "把 -density 当成旋钮来理解"
+    `global_placement -density 0.5` 的含义是「让每个 gcell 的单元占用率趋向 0.5」。调高它，单元更紧凑、HPWL 更小，但 overflow 上升；调低它则相反。经验起点是 0.5~0.65，最终值以布线器给出的拥塞报告为准。
+
+## 下一步
+
+单元位置定了，但此时时钟还是理想网络：工具假设时钟沿同时到达所有触发器。真实芯片里时钟要走线、要过缓冲器，于是有了延迟差。下一节处理这件事，并顺手把时序分析方法讲清楚，见 [3.3 时钟树综合与时序分析](10-cts-sta.md)。

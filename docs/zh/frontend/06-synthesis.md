@@ -1,0 +1,138 @@
+---
+title: 逻辑综合
+description: 综合先展开、后优化、再映射到工艺库；本节跟着 Yosys 的 pass 走一遍，讲清 AIG 映射、SDC 约束与面积时序取舍。
+---
+
+# 逻辑综合
+
+本节要回答「RTL 是怎么变成门」这个问题。读完你应该能手工跑完一条 Yosys 综合流程、说清每个 pass 做了什么、看懂 `stat` 报告，并知道网表离流片还差哪几步。
+
+## 综合的三步
+
+把综合拆开看只有三步，所有综合器（Yosys、Design Compiler、Genus）都走同一条路：
+
+1. **展开（elaborate）**：读入 RTL，展开模块层次，把 `parameter` 代进去，把 `generate` 展开，得到一个扁平的、只有基本单元的中间表示。这一步之后已经没有「模块」了，只有网和单元。
+2. **与技术无关的优化（technology-independent optimization）**：常量传播、死代码消除、公共子表达式共享、状态机重编码、可选的算术结构选择（如把 `a*3` 变成 `a<<1 + a`）。这一步只看布尔逻辑，不知道世界上有 `nand2_1` 这种东西。
+3. **工艺映射（technology mapping）**：把逻辑结构映射成工艺库（.lib）里真实存在的单元。同一个逻辑功能可能有七八种实现（`and2` / `nand2` / `oai21` …），选哪一个由面积、延迟和驱动能力决定。
+
+关键是第三步不能改变前两步定下的行为。综合器在优化时不停地在「改写结构」和「保持等价」之间切换，而等价这件事由[2.4 形式验证与等价检查](07-formal.md)来验收。
+
+## Yosys 手工流程
+
+```bash
+# 用环境变量指到 sky130 的高密度标准单元库（实际路径随 PDK 安装方式变化，
+# SkyWater PDK 里通常在 libs.ref/sky130_fd_sc_hd/lib/ 下）
+export PDK=/opt/pdk/sky130A
+LIB=$PDK/sky130_fd_sc_hd__tt_025C_1v80.lib
+
+# 一条流水线跑到底，每一段的作用见下面的表
+yosys -p "read_verilog and_or.v; hierarchy -check -top and_or; proc; flatten; opt; techmap; opt; abc -liberty $LIB; stat; write_verilog mapped.v"
+# 期望 stat 里出现 nand2_1 3 个、inv_1 1 个、dfxtp_1 1 个（单元数随库与版本变化）
+# 生成的 mapped.v 里全是 sky130_fd_sc_hd__* 单元，不再有 assign 与 always
+```
+
+把这一串写进 `synth.ys` 再 `yosys -s synth.ys` 效果相同：`synth` 脚本本身也只是这条流水线的封装。
+
+| pass | 作用 | 不做会怎样 |
+| --- | --- | --- |
+| `read_verilog` | 语法解析，产出 RTLIL | — |
+| `hierarchy -check` | 展开层次、检查端口方向冲突、确定顶层 | 多顶层时后续 pass 无法确定对象 |
+| `proc` | 把 `always` 拆成 mux / dff / latch | 后面的优化不认识过程块 |
+| `flatten` | 内联子模块 | 跨层次常量传播失效，优化变保守 |
+| `opt` | 常量传播、死代码消除、信号合并 | 面积虚高，映射出多余单元 |
+| `techmap` | 字级单元拆成门级内部单元 | `abc` 拿不到它能处理的形式 |
+| `abc` | 逻辑优化 + 工艺映射 | 网表里没有真实单元名，后端不认 |
+| `write_verilog` | 导出网表 | 产物无法交给下一步 |
+
+Yosys 的 `synth` 脚本就是上面这一串的封装，外加 memory / fsm / share / alumacc 等针对存储器、状态机和算术的专项优化。手工跑 pass 的意义不在于替代 `synth`，而在于**你能随时停下来看中间结果**。
+
+## AIG 与工艺映射
+
+工艺库里没有 `or` 门。这不是巧合——CMOS 的反相特性让 NAND 与 NOR 比 AND / OR 更便宜，所以库只提供带取反的单元。综合器内部的表示（AIG，and-inverter graph，与反相图）也因此只允许两种东西：二输入 AND 节点，以及边上的取反标记。
+
+$$\mathrm{OR}(x,y) = \lnot(\lnot x \cdot \lnot y)$$
+
+一个 OR 在 AIG 里是「两个取反输入进一个 AND，输出再取反」；落到库上只需要一级 `nand2_1`——它的输出自带取反，两个输入接取反后的信号，合起来正好是 OR。反相不占单元，可以来自上游 `nand2_1` 的输出；如果没有现成的反相可用，就得各自补一个 `inv_1`，这也解释了 `and_or` 里那唯一一个反相器。
+
+<figure markdown>
+  ![AIG 到库单元](../assets/figures/fig-aig-mapping.svg)
+  <figcaption>看三件事：OR 先被拆成 AND + 取反；取反不占单元，只是边上的标记；最后落成一级 nand2_1——这就是「库单元只有 nand」却仍能实现任意逻辑的原因。</figcaption>
+</figure>
+
+`and_or` 的 `(a & b) | (~c & d)` 是典型的 AND-OR 结构，映射后自然变成 NAND-NAND：3 个 `nand2_1` 加 1 个 `inv_1`，比「两个 and + 一个 or」少一层。
+
+## 综合的输入不止 RTL
+
+只给 RTL，综合器不知道「快」是什么意思。完整的输入是三样：
+
+- **RTL**：功能；
+- **工艺库（.lib）**：有哪些单元、每个单元多大、多快、输出多强；
+- **时序约束（.sdc）**：时钟多快、输入从哪来、输出要给下游留多少时间。
+
+```tcl
+# and_or 的最小约束集；没有这些，综合器只能按「随便多慢都行」来优化
+create_clock -name clk -period 10 [get_ports clk]        # 100 MHz，周期是时序的唯一标尺
+set_input_delay  -clock clk 2.0 [get_ports {a b c d}]   # 上游到本模块输入已用掉 2 ns
+set_output_delay -clock clk 2.0 [get_ports q]           # 下游还需要 2 ns，本模块不能占满整周期
+set_driving_cell -lib_cell inv_1 [get_ports {a b c d}]  # 输入端由什么驱动，决定输入转换时间
+set_load 0.01 [get_ports q]                             # 输出挂多大电容，决定输出延迟
+```
+
+这些数字是**约束**不是实测值，具体取值随工艺与设计而定。`create_clock` 与两条 delay 决定了时序预算：留给组合逻辑的只有 $10 - 2 - 2 = 6$ ns。
+
+## 面积、时序、功耗的三角
+
+三者不能同时最优，原因很物理：把门做大能变快，但面积和动态功耗一起涨；把逻辑级数压少能变快，但往往要更多并行单元；降低翻转率能省功耗，但那要改架构，综合管不了。
+
+`abc` 的脚本选择就是这个取舍的旋钮：
+
+| 目标 | 做法 | 代价 |
+| --- | --- | --- |
+| 面积优先 | `abc -liberty $LIB -script +strash;dch,-f`（多做结构平衡，减少节点） | 逻辑级数变多，路径变长 |
+| 延迟优先 | `abc -liberty $LIB -D` 加一个目标延迟（单位 ns，按关键路径代价映射） | 单元变大变多，面积上升 |
+| 默认 | `abc -liberty $LIB`（Yosys 内置脚本，折中） | 两头都不极致 |
+
+```bash
+# 面积优先：同样的功能，单元更少
+# -script 的值要用单引号包住，否则 yosys 会把里面的 ; 当成自己的命令分隔符
+yosys -p "read_verilog and_or.v; synth -top and_or; abc -liberty $LIB -script '+strash;dch,-f'; stat"
+# 期望 Number of cells 比默认脚本小或相等，但最长路径的级数可能多一级
+```
+
+!!! note "ABC 脚本语法随版本变化"
+    `-script` 里的命令序列由 ABC 解释，不同版本的 ABC 支持的指令不完全一致。跑不通就先去掉 `-script`，用默认脚本得到基线，再单独试参数——趋势（面积与延迟互斥）不会变。
+
+## 怎么读 stat
+
+| 字段 | 含义 |
+| --- | --- |
+| `Number of cells` | 实例化的单元总数 |
+| `nand2_1` / `inv_1` / `dfxtp_1` | 按单元名分组的小计 |
+| `Number of wires` | 网（net）数，含端口与内部连线 |
+| `Number of wire bits` | 展平后的位宽总和（总线算多位） |
+| `Chip area for module '\and_or'` | 所有单元面积之和 |
+
+**面积单位来自库**：`.lib` 里每个单元的 `area` 字段用的是库自己的单位（sky130 的库以 µm² 计），所以 `Chip area` 只在同一套库内可比，跨库比较没有意义。这也是为什么本书不写「这个电路多大面积」而只写「几个单元」。
+
+## 为什么综合后的网表不能流片
+
+网表只说明「谁连谁」，其余全部缺失：
+
+- **没有位置**：单元只有名字，没有坐标。布局才决定它在硅片上的位置。
+- **没有时钟树**：`clk` 是一根理想网，到每个 `dfxtp_1` 的延迟都被当成 0。真实芯片里这条路径要走几十微米金属。
+- **连线是理想线**：没有电阻、电容、串扰、天线效应。真实互连的延迟常常超过门延迟。
+- **没有 DRC / LVS 信息**：不知道间距、密度、阱和过孔是否合法，因为还没有几何。
+- **单元是抽象的**：库单元自己的版图（GDS）还没被摆进来。
+
+所以综合的产物是后端的**输入**，不是芯片。下一部分从[3.1 工艺库、标准单元与 PDK](../backend/08-libs-pdk.md)开始，把这张网表一步步变成几何。
+
+## 网表的两种导出格式
+
+| 输出 | 内容 | 谁吃 | 特点 |
+| --- | --- | --- | --- |
+| `write_json mapped.json` | JSON | nextpnr、OpenROAD、netlistsvg | 保留模块层次、端口方向、参数与属性，机读友好 |
+| `write_blif mapped.blif` | BLIF | ABC、老一代学术工具、部分 FPGA 流程 | 只有 `.model` / `.inputs` / `.outputs` / `.names` / `.subckt`，纯布尔网表，丢属性 |
+
+FPGA 那条路走前者：Yosys 写出 JSON，nextpnr 读进去做布局布线，见[4.2 用 nextpnr 走完一条流程](../fpga/14-nextpnr.md)。ASIC 那条路也走 JSON，OpenROAD 的 `read_json` 直接吃。
+
+综合改写了结构，就必须证明行为没变。下一步：[2.4 形式验证与等价检查](07-formal.md)。

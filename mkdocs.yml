@@ -1,0 +1,136 @@
+site_name: EDA 入门手册
+site_url: https://akkaze.github.io/eda-handbook/
+site_description: 从一行 RTL 到一块芯片：面向中文读者的 EDA（电子设计自动化）全流程教程与概念手册
+site_author: akkaze
+repo_url: https://github.com/akkaze/eda-handbook
+repo_name: akkaze/eda-handbook
+copyright: 图解与命令均来自开源工具链（Yosys / OpenROAD / nextpnr / KLayout 等），详见<a href="/eda-handbook/acknowledgements.html">致谢与许可</a>
+
+docs_dir: docs
+site_dir: site
+use_directory_urls: false
+
+theme:
+  name: material
+  language: zh
+  palette:
+    scheme: default
+    primary: custom
+    accent: custom
+  font: false
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - content.code.copy
+    - content.action.edit
+    - search.suggest
+    - search.highlight
+    - toc.follow
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: false
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: zh
+          name: 中文
+          default: true
+          build: true
+          site_name: EDA 入门手册
+          site_description: 从一行 RTL 到一块芯片：面向中文读者的 EDA 全流程教程与概念手册
+        - locale: en
+          name: English
+          build: true
+          site_name: An EDA Handbook
+          site_description: From one line of RTL to a chip — a full-flow EDA tutorial and concept manual
+          nav_translations:
+            首页: Home
+            第一部分 · 认识 EDA: Part I · Meet EDA
+            1.1 EDA 是什么: 1.1 What Is EDA
+            1.2 全流程总览: 1.2 The Whole Flow at a Glance
+            1.3 工具全景与开源生态: 1.3 Tools and the Open-Source Ecosystem
+            第二部分 · 前端：从 RTL 到网表: Part II · Front End — RTL to Netlist
+            2.1 RTL 与硬件描述语言: 2.1 RTL and Hardware Description Languages
+            2.2 仿真与验证: 2.2 Simulation and Verification
+            2.3 逻辑综合: 2.3 Logic Synthesis
+            2.4 形式验证与等价检查: 2.4 Formal Verification and LEC
+            第三部分 · 后端：从网表到版图: Part III · Back End — Netlist to Layout
+            3.1 工艺库、标准单元与 PDK: 3.1 Libraries, Standard Cells, and PDKs
+            3.2 布局规划与布局: 3.2 Floorplanning and Placement
+            3.3 时钟树综合与时序分析: 3.3 Clock Trees and Timing Analysis
+            3.4 布线: 3.4 Routing
+            3.5 签核与交付: 3.5 Signoff and Handoff
+            第四部分 · FPGA：另一条路径: Part IV · FPGA — The Other Path
+            4.1 FPGA 与 ASIC: 4.1 FPGA versus ASIC
+            4.2 用 nextpnr 走完一条流程: 4.2 A Full Pass with nextpnr
+            第五部分 · 动手实验: Part V · Hands-On Labs
+            5.1 环境搭建: 5.1 Setting Up the Environment
+            5.2 实验一：4 行 RTL 跑到 GDS: 5.2 Lab 1 — Four Lines of RTL to GDS
+            5.3 实验二：看时序、修违例: 5.3 Lab 2 — Read Timing, Fix Violations
+            第六部分 · 概念手册: Part VI · Concept Manual
+            6.1 概念、公式与图解: 6.1 Concepts, Formulas, and Diagrams
+            致谢与许可: Acknowledgements
+
+nav:
+  - 首页: index.md
+  - 第一部分 · 认识 EDA:
+      - 1.1 EDA 是什么: intro/01-what-is-eda.md
+      - 1.2 全流程总览: intro/02-flow-overview.md
+      - 1.3 工具全景与开源生态: intro/03-ecosystem.md
+  - 第二部分 · 前端：从 RTL 到网表:
+      - 2.1 RTL 与硬件描述语言: frontend/04-rtl.md
+      - 2.2 仿真与验证: frontend/05-simulation.md
+      - 2.3 逻辑综合: frontend/06-synthesis.md
+      - 2.4 形式验证与等价检查: frontend/07-formal.md
+  - 第三部分 · 后端：从网表到版图:
+      - 3.1 工艺库、标准单元与 PDK: backend/08-libs-pdk.md
+      - 3.2 布局规划与布局: backend/09-floorplan-place.md
+      - 3.3 时钟树综合与时序分析: backend/10-cts-sta.md
+      - 3.4 布线: backend/11-routing.md
+      - 3.5 签核与交付: backend/12-signoff.md
+  - 第四部分 · FPGA：另一条路径:
+      - 4.1 FPGA 与 ASIC: fpga/13-fpga-basics.md
+      - 4.2 用 nextpnr 走完一条流程: fpga/14-nextpnr.md
+  - 第五部分 · 动手实验:
+      - 5.1 环境搭建: labs/15-setup.md
+      - 5.2 实验一：4 行 RTL 跑到 GDS: labs/16-lab-rtl2gds.md
+      - 5.3 实验二：看时序、修违例: labs/17-lab-sta.md
+  - 第六部分 · 概念手册:
+      - 6.1 概念、公式与图解: concepts.md
+  - 致谢与许可: acknowledgements.md
+
+extra_css:
+  - assets/stylesheets/extra.css
+
+extra_javascript:
+  - assets/javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true

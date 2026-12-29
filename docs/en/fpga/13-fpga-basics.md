@@ -1,0 +1,141 @@
+---
+title: FPGA versus ASIC
+description: What actually sits inside an FPGA — LUTs, flip-flops, carry chains, BRAM, DSP blocks, configurable interconnect — plus a table comparing ASIC versus FPGA on NRE, cost, frequency, and iteration time.
+---
+
+# FPGA versus ASIC
+
+Parts I to III ended at a GDSII file: geometry frozen, circuit unchangeable once it leaves the fab. This chapter swaps out the back end. The same RTL is no longer synthesized into standard cells but into lookup tables and flip-flops, and the routing is stored in configuration memory instead of metal — so the same chip can still be reprogrammed after it ships. First, look inside the FPGA; then decide when it is the right choice.
+
+<figure markdown>
+  ![The open-source tool map](../assets/figures/fig-tools.svg)
+  <figcaption>Look at the group on the right: the FPGA path shares Yosys with the ASIC front end and only swaps the back end for nextpnr plus bitstream tools.</figcaption>
+</figure>
+
+## 1. What is actually inside an FPGA
+
+An FPGA (field-programmable gate array) can be described in one sentence: **a pile of configurable logic blocks plus a configurable wiring network.** The logic blocks decide what gets computed; the wiring network decides what connects to what. Both are controlled by configuration bits, and those bits come from a single file.
+
+| Resource | Typical form | Role in a circuit |
+| --- | --- | --- |
+| Lookup table (LUT) | 4-input or 6-input, physically a small SRAM | Any combinational function, replacing AND/OR/NOT gates |
+| Flip-flop (FF) | D flip-flop, usually next to a LUT | Sequential element, forms registers |
+| Carry chain | Dedicated fast carry path between blocks | Accelerates adders, counters, comparators |
+| Block RAM (BRAM) | Dual-port SRAM, a few kbit per block | Buffers, FIFOs, large lookup tables |
+| DSP block | Multiplier plus accumulator | Filtering, matrix arithmetic |
+| I/O block | Bidirectional pin, several level standards | Interface to the board and external parts |
+| Configurable interconnect | Segmented wires plus switch boxes | Connects all of the above as needed |
+
+A LUT and a flip-flop are usually built as a pair called a **logic cell (LC)**: a 4-input LUT followed by an optional D flip-flop. On an iCE40 HX8K that means 7680 logic cells, 32 BRAM blocks, and a few PLLs — the whole device. Take the exact numbers from the datasheet; the package only changes the pin count.
+
+What really separates an FPGA from an ASIC is the **interconnect**. ASIC wiring is fixed metal; in an FPGA every crossing point holds a pass transistor or an SRAM cell, conducting when its configuration bit is 1 and open when it is 0. "Programming the FPGA" really means writing a configuration table into hundreds of thousands of those switches.
+
+## 2. Why one lookup table can hold any combinational function
+
+There are $2^{2^{n}}$ Boolean functions of $n$ inputs: the inputs have $2^{n}$ combinations, each combination can produce 0 or 1, so there are $2^{2^{n}}$ possible truth tables. For $n = 4$:
+
+$$
+2^{2^{4}} = 2^{16} = 65536
+$$
+
+In other words, a 4-input combinational function has only about sixty-five thousand possible behaviours, and **a 16-bit SRAM can store any one of them**: write the 16 output bits into the SRAM in truth-table order, wire the 4 inputs to the 4 address lines, and the bit that comes out is the function value.
+
+$$
+\text{LUT}_n:\ \{0,1\}^{n} \to \{0,1\}, \qquad \text{storage} = 2^{n}\ \text{bits}
+$$
+
+This explains two things. First, why the LUT input count $n$ is a headline device number: larger $n$ absorbs more logic per level, needs fewer hops across interconnect, and runs faster — but storage grows as $2^{n}$, so a 6-input LUT is already 64 SRAM bits. Second, why the FPGA synthesizer does not care whether you wrote `&` or `|`: it all becomes table contents in the end.
+
+## 3. What a bitstream really is
+
+The output of place and route is not a layout but a **bitstream**: a file in the device's fixed format that says, bit by bit, which SRAM bits each LUT holds, which switches in each switch box are closed, and which level standard each I/O uses.
+
+- `.asc` is the text form, one line per group of configuration bits, readable by humans;
+- `.bin` / `.bit` is the packed binary that a programmer writes into the chip.
+
+An open-source FPGA flow only works if that format is known. The iCE40 family is the most mature open-source target precisely because Project IceStorm reverse-engineered its bitstream experimentally and published the result as a database; the ECP5 equivalent is Project Trellis. Without that reverse engineering, Yosys and nextpnr could compute the perfect design and still not know which bit to set to 1.
+
+!!! note "Why open source is harder for FPGAs than for ASICs"
+    ASIC intermediate formats — netlist, DEF, GDS — are public standards that any vendor's tool can read. An FPGA bitstream is a private binary convention with no documentation. So the first step of an open-source FPGA flow is not writing an algorithm but guessing a format, which is why support concentrates on a few families that have been reverse-engineered cleanly.
+
+## 4. ASIC versus FPGA
+
+| Dimension | ASIC | FPGA |
+| --- | --- | --- |
+| Non-recurring engineering (NRE) | High: masks, IP, team; tens of millions of dollars at advanced nodes | Low: buy the part; the cost is mostly engineering time |
+| Unit cost | Very low at volume, amortized over production | Fixed per part, and above an equivalent ASIC die |
+| Maximum frequency | High; logic is customized, no extra load | Low; every signal crosses LUTs and programmable interconnect |
+| Power | Low; only the logic you use is powered | High; configuration circuitry adds static and dynamic cost |
+| Iteration time | Months; one change means new masks | Minutes to hours; resynthesize and reprogram |
+| Reconfigurability | None after fabrication | Field upgradeable, even reconfigurable at run time |
+| Typical use | High-volume consumer electronics, phone SoCs, mining | Prototyping, low volume, anything that must be upgraded in the field |
+
+The cost model in one line: with ASIC NRE $C_{\text{NRE}}$, ASIC unit cost $c_{\text{asic}}$, and FPGA unit cost $c_{\text{fpga}}$, the break-even volume is
+
+$$
+N^{*} = \frac{C_{\text{NRE}}}{c_{\text{fpga}} - c_{\text{asic}}}
+$$
+
+Below $N^{*}$ pick an FPGA, above it pick an ASIC. Real projects also weigh power, size, frequency, and time to market, but this expression explains why "prototype on FPGA, ship as ASIC" is such a common route.
+
+## 5. From RTL to LUTs: three stages
+
+FPGA synthesis shares its front half with ASIC synthesis and only changes the destination. Yosys's `synth_ice40` does roughly three things:
+
+1. **Generic synthesis**: `proc` / `opt` / `fsm` / `memory` turn RTL into a technology-independent gate-level netlist, still made of generic cells such as `$_AND_` and `$_DFF_P_`.
+2. **Technology mapping**: it calls `abc -lut 4` to cover the gate network with 4-input lookup tables. The point is not "replace gates with LUTs" but **redrawing the logic boundaries** — the same function can be cut into differently shaped LUT trees, and abc picks one with fewer levels and fewer wires.
+3. **Packing**: it merges LUTs and flip-flops that fit into the same logic cell. When a LUT output feeds the flip-flop in the same LC, the signal never leaves the block — the cheapest merge in the whole FPGA timing story.
+
+<figure markdown>
+  ![The FPGA flow](../assets/figures/fig-flow-fpga.svg)
+  <figcaption>Note the red dashed edge from route back to place: when routing fails, the flow re-places, exactly like the re-work loop in an ASIC flow.</figcaption>
+</figure>
+
+To see this stage yourself, one command is enough:
+
+```bash
+# Synthesis only: RTL -> LUT4 + flip-flops
+yosys -p "synth_ice40 -top and_or; stat" and_or.v
+# the cells list in stat now shows SB_LUT4 and SB_DFF (iCE40 LUT and FF primitives)
+# no $_AND_ / $_DFF_P_ left: abc has folded them into LUT truth tables
+# exact counts vary with the Yosys version and abc's cover, a couple of LUT4s plus one DFF is normal
+```
+
+## 6. Timing: delay comes from LUTs and interconnect
+
+In an ASIC a path delay is roughly cell delay plus wire delay; in an FPGA it is LUT delay plus programmable interconnect delay. Programmable interconnect crosses switch boxes and segmented wires whose resistance and capacitance are far worse than custom metal, so on an FPGA critical path **interconnect usually accounts for more than half of the delay** — the LUT is fast, the detour is what costs. This is the main reason FPGAs run slower than ASICs built in the same generation.
+
+The constraint for one synchronous stage is still the familiar one:
+
+$$
+T_{\text{clk}} \;\ge\; T_{\text{clk2q}} + T_{\text{LUT}} + T_{\text{route}} + T_{\text{setup}}, \qquad f_{\max} = \frac{1}{T_{\min}}
+$$
+
+Two practical conclusions follow:
+
+- **$f_{\max}$ is a result, not an input.** The tool measures the critical path after place and route and only then tells you how fast this design can run.
+- **The frequency you give is a constraint.** `nextpnr --freq 25` means "optimize place and route for 25 MHz"; the tool steers toward that target, but whether it gets there is a question for the report.
+
+One clarification: FPGA clock networks are dedicated (global clock trees), so clock skew is usually small and predictable compared with an ASIC. The hard part is the data path — interconnect delay and congestion.
+
+## 7. When to pick an FPGA, when you must use an ASIC
+
+Reasons to pick an FPGA:
+
+- **Low volume**: tens to thousands of units cannot amortize mask cost;
+- **Field upgrades**: the box is already in a customer rack or in the field, and a bug can only be fixed remotely;
+- **Prototyping**: bring the system up on an FPGA, validate the architecture and the software stack, and only then decide about silicon;
+- **Moving requirements**: the protocol is not frozen, or several variants must be supported at once.
+
+Reasons an ASIC is mandatory:
+
+- **High volume**: the unit cost and power gap is multiplied by production volume;
+- **Low power**: battery-powered, wearable, or implantable devices cannot afford FPGA static power;
+- **High speed and integration**: tens of GHz SerDes, analog mixed signal, or a CPU and accelerator on the same die;
+- **Area sensitivity**: the same logic costs tens of times more area in an FPGA.
+
+One rule of thumb worth keeping: **validate on an FPGA before you tape out.** Nearly every successful ASIC shipped its first working version on an FPGA; going straight to silicon with an unproven architecture is an expensive way to learn.
+
+## Next
+
+That is the theory. [4.2 A full pass with nextpnr](14-nextpnr.md) walks this chain on the command line: from a JSON netlist to an `.asc`, and then to a `.bin` you can load onto a board.

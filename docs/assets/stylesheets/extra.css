@@ -1,0 +1,318 @@
+/* 主题基调沿用 sphinx_rtd_theme 的阅读体验（lean-math-book 同款骨架），
+   但配色换成“蓝图纸”色系：正文 Lato/Noto Sans，标题 Roboto Slab，主色 #0f5b6b。 */
+
+/* 自托管拉丁字形（fontsource，SIL OFL）；中文回退到系统 Noto/Source Han */
+@font-face {
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/lato-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lato";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/lato-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/lato-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto Slab";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/roboto-slab-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto Slab";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/roboto-slab-latin-700-normal.woff2") format("woff2");
+}
+
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #0f5b6b;
+  --md-primary-fg-color--light: #2f7f8f;
+  --md-primary-fg-color--dark: #0a4451;
+  --md-accent-fg-color: #0f5b6b;
+  --md-typeset-a-color: #0f5b6b;
+
+  --md-default-bg-color: #fcfcfc;
+  --md-default-fg-color: #404040;
+  --md-default-fg-color--light: #6a737d;
+  --md-default-fg-color--lighter: #9b9b9b;
+  --md-default-fg-color--lightest: #e1e4e5;
+
+  --md-code-bg-color: #f8f8f8;
+  --md-code-fg-color: #404040;
+
+  --eda-sans: Lato, "Helvetica Neue", Arial, "Noto Sans CJK SC",
+    "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --eda-slab: "Roboto Slab", Georgia, "Noto Serif CJK SC",
+    "Source Han Serif SC", serif;
+  --eda-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "DejaVu Sans Mono", "Noto Sans Mono CJK SC", monospace;
+  --eda-sidebar: #1d2a2e;
+  --eda-sidebar-fg: #d9d9d9;
+  --eda-accent: #0f5b6b;
+}
+
+body {
+  font-family: var(--eda-sans);
+}
+
+.md-grid {
+  max-width: 1180px;
+}
+
+/* 顶栏 */
+.md-header {
+  background: var(--eda-accent);
+  box-shadow: none;
+  border-bottom: none;
+}
+.md-header__title {
+  font-family: var(--eda-slab);
+  font-size: 17px;
+  font-weight: 400;
+}
+.md-search__input {
+  font-family: var(--eda-sans);
+}
+
+/* 侧栏：深色栏，宽 15rem */
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: 15rem;
+    background: var(--eda-sidebar);
+    padding-top: 2.4rem;
+  }
+  .md-sidebar--primary .md-sidebar__scrollwrap,
+  .md-sidebar--primary .md-nav--primary {
+    height: calc(100vh - 2.4rem);
+    overflow-y: auto;
+    background: var(--eda-sidebar);
+  }
+  .md-sidebar--primary .md-nav__title {
+    background: var(--eda-accent);
+    color: #fcfcfc;
+    font-family: var(--eda-slab);
+    font-weight: 400;
+    box-shadow: none;
+  }
+  .md-sidebar--primary .md-nav__link,
+  .md-sidebar--primary .md-nav__item--section > .md-nav__link {
+    color: var(--eda-sidebar-fg);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .md-sidebar--primary .md-nav__link--active,
+  .md-sidebar--primary .md-nav__link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, .06);
+  }
+}
+
+.md-nav {
+  font-family: var(--eda-sans);
+  font-size: 12px;
+}
+.md-nav__link {
+  line-height: 1.35;
+}
+
+/* 正文：15px / 1.6，内容栏约 40rem */
+.md-typeset {
+  font-family: var(--eda-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: #404040;
+}
+.md-content {
+  max-width: 40rem;
+}
+.md-content__inner {
+  padding-bottom: 1.4rem;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-typeset h5,
+.md-typeset h6 {
+  font-family: var(--eda-slab);
+  color: #404040;
+  font-weight: 400;
+}
+.md-typeset h1 {
+  font-size: 26px;
+  margin: 0 0 .8em;
+}
+.md-typeset h2 {
+  font-size: 22px;
+  margin: 1.6em 0 .6em;
+  padding-bottom: .3em;
+  border-bottom: 1px solid #e1e4e5;
+}
+.md-typeset h3 {
+  font-size: 19px;
+  margin: 1.4em 0 .5em;
+}
+.md-typeset h4 {
+  font-size: 15px;
+  margin: 1.2em 0 .4em;
+}
+.md-typeset p {
+  margin: .7em 0;
+}
+.md-typeset a {
+  color: var(--eda-accent);
+  text-decoration: none;
+  border-bottom: none;
+}
+.md-typeset a:hover {
+  color: #0a4451;
+  text-decoration: underline;
+}
+
+/* 导语：H1 后的第一段，左侧细竖线 */
+.md-typeset h1 + p {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #5a6570;
+  margin: -.2em 0 1.4em;
+  padding-left: .9em;
+  border-left: 3px solid #e1e4e5;
+}
+
+/* 行内代码：白底、细边框、红色文字 */
+.md-typeset code {
+  font-family: var(--eda-mono);
+  font-size: 12px;
+  padding: 0 4px;
+  border: 1px solid #e1e4e5;
+  border-radius: 2px;
+  background: #fff;
+  color: #c0392b;
+}
+.md-typeset pre > code {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: .8em 1em;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #404040;
+}
+.md-typeset .highlight {
+  background: var(--md-code-bg-color);
+  border: 1px solid #e1e4e5;
+  border-radius: 2px;
+}
+.md-typeset .highlight pre {
+  margin: 0;
+}
+
+/* 表格 */
+.md-typeset table:not([class]) {
+  font-family: var(--eda-sans);
+  font-size: 14px;
+  border: 1px solid #e1e4e5;
+  border-radius: 0;
+  box-shadow: none;
+}
+.md-typeset table:not([class]) th {
+  background: #f1f5f6;
+  color: #404040;
+  font-weight: 700;
+}
+.md-typeset table:not([class]) td {
+  border-top: 1px solid #e1e4e5;
+}
+
+/* 图 */
+.md-typeset figure {
+  margin: 1.4em 0;
+  text-align: center;
+}
+.md-typeset figure img {
+  max-width: 100%;
+  height: auto;
+}
+.md-typeset figcaption {
+  font-family: var(--eda-sans);
+  font-size: 13px;
+  color: #6a737d;
+  margin-top: .5em;
+}
+.md-typeset figcaption code,
+.md-typeset figcaption pre > code {
+  font-size: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+
+/* 提示块 */
+.md-typeset .admonition,
+.md-typeset details {
+  font-family: var(--eda-sans);
+  font-size: 14px;
+  border-radius: 2px;
+  box-shadow: none;
+  border-width: 1px;
+}
+.md-typeset .admonition-title {
+  font-weight: 700;
+}
+
+/* 页脚 */
+.md-footer {
+  background: #17262a;
+}
+.md-footer-meta {
+  background: #112024;
+}
+
+/* 首页卡片 */
+.grid.cards > ul > li {
+  font-family: var(--eda-sans);
+  border-color: #e1e4e5;
+}
+.grid.cards .card-title {
+  color: #404040;
+  font-family: var(--eda-slab);
+  font-weight: 400;
+}
+
+@media screen and (max-width: 76.1875em) {
+  .md-typeset {
+    font-size: 15px;
+  }
+}
+@media screen and (max-width: 44.9375em) {
+  .md-typeset {
+    font-size: 15px;
+  }
+  .md-typeset h1 {
+    font-size: 24px;
+  }
+  .md-typeset figure img {
+    max-height: none;
+  }
+}
