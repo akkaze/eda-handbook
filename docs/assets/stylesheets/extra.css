@@ -242,6 +242,10 @@ body {
 .md-typeset table:not([class]) td {
   border-top: 1px solid #e1e4e5;
 }
+/* 表格里的文件名不要被拆成两行 */
+.md-typeset table:not([class]) td code {
+  white-space: nowrap;
+}
 
 /* 图 */
 .md-typeset figure {
