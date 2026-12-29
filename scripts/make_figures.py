@@ -460,7 +460,6 @@ def fig_clock_tree():
     body.append(label(40, 300, "skew = max leaf delay − min leaf delay", 12, INK, anchor="start", mono=True))
     body.append(label(40, 322, "latency = source → leaf delay; goal: small skew, bounded latency",
                       12, MUTED, anchor="start"))
-    body.append(label(720, 320, "CTS", 12, TEAL, anchor="middle", bold=True))
     write("fig-clock-tree", W, H, "".join(body))
 
 
