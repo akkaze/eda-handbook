@@ -47,8 +47,8 @@ The examples use open PDKs:
 ## About this site
 
 - Built with [MkDocs](https://www.mkdocs.org/) and [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) (MIT); bilingual support from [mkdocs-static-i18n](https://github.com/ultrabug/mkdocs-static-i18n);
-- All structural diagrams are generated as SVG by `scripts/make_figures.py` from hand-written coordinates (automatic layout overlapped labels on these multi-node graphs, so the layout is explicit); sources live in the repository's `figures/` directory;
-- The waveform figure is hand-written SVG, also in `figures/`;
+- All structural diagrams are drawn with [Typst](https://typst.app/): node-link figures with [fletcher](https://typst.app/universe/package/fletcher), free geometry (waveforms, bounding boxes) with [CeTZ](https://typst.app/universe/package/cetz). Sources live in `figures/`; `scripts/build.sh` compiles them to SVG;
+- Colors and components (cards, group panels, numbered pills) live in `figures/style.typ`, so the whole book restyles from one file;
 - Text license: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); code samples: [MIT](https://opensource.org/licenses/MIT).
 
 Issues and pull requests are welcome in the [GitHub repository](https://github.com/akkaze/eda-handbook).

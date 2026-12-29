@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
 # 生成双语插图，然后构建站点。中文在根路径，英文在 /en/。
-# 用法：scripts/build.sh            渲染插图 + 构建站点
-#       scripts/build.sh --figures  只渲染插图
+# 插图一律由 figures/*.typ 用 Typst 编译（节点图 fletcher，几何图 cetz）。
+# 用法：scripts/build.sh            生成插图 + 构建站点
+#       scripts/build.sh --figures  只生成插图
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MKDOCS="${MKDOCS:-mkdocs}"
-PYTHON="${PYTHON:-python3}"
+TYPST="${TYPST:-typst}"
 
 mkdir -p docs/zh/assets/figures docs/en/assets/figures
 
-# 结构图由 scripts/make_figures.py 手写坐标生成；
-# fig-setup-hold.svg 是手绘波形，直接复制。
-"$PYTHON" scripts/make_figures.py
-
-for f in figures/*.svg; do
-  [ -e "$f" ] || continue
-  name="$(basename "$f")"
-  cp "$f" "docs/zh/assets/figures/${name}"
-  cp "$f" "docs/en/assets/figures/${name}"
+for f in figures/*.typ; do
+  name="$(basename "$f" .typ)"
+  [ "$name" = "style" ] && continue
+  "$TYPST" compile --root . "$f" "docs/zh/assets/figures/${name}.svg"
+  cp "docs/zh/assets/figures/${name}.svg" "docs/en/assets/figures/${name}.svg"
 done
 
 if [ "${1:-}" = "--figures" ]; then

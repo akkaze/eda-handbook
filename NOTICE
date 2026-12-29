@@ -6,7 +6,7 @@ Copyright 2026 akkaze
 - 正文、图表与站点配置：Creative Commons Attribution 4.0（CC BY 4.0）
   https://creativecommons.org/licenses/by/4.0/
 - 代码示例（Verilog、Tcl、bash、Python）：MIT，见 LICENSE
-- 插图源文件（figures/ 下的 SVG，以及生成它们的 scripts/make_figures.py）：CC BY 4.0，可自由改编，保留出处即可
+- 插图源文件（figures/ 下的 .typ，含 style.typ 中的配色与组件）：CC BY 4.0，可自由改编，保留出处即可
 
 正文为原创。写作时参考了以下项目的公开文档与组织方式，
 但未直接复制其文字：

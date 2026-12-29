@@ -17,7 +17,7 @@
 
 ## 本地构建
 
-需要 Python 3.9+（插图由脚本生成，无需其它绘图工具）。
+需要 Python 3.9+ 与 [Typst](https://typst.app/) 0.13+（插图由 Typst 编译，首次会联网拉取 `fletcher` 与 `cetz` 包）。
 
 ```bash
 pip install -r requirements.txt          # 或 uv pip install -r requirements.txt
@@ -26,7 +26,7 @@ scripts/build.sh --figures                # 只重新生成插图
 mkdocs serve                              # 本地预览 http://127.0.0.1:8000
 ```
 
-`scripts/make_figures.py` 用手写坐标输出 `figures/*.svg`（D2 的自动布局在这些多节点图上会互相压字，所以改为显式排版），`scripts/build.sh` 再把它们复制到 `docs/zh/assets/figures` 与 `docs/en/assets/figures`。已生成的 SVG 一并提交，因此 CI 只需要跑 `mkdocs build`。
+插图全部是 `figures/*.typ`：节点-连线类图用 [fletcher](https://typst.app/universe/package/fletcher)，波形、包围盒这类自由几何用 [CeTZ](https://typst.app/universe/package/cetz)，公共配色与组件在 `figures/style.typ`。`scripts/build.sh` 把编译出的 SVG 复制到 `docs/zh/assets/figures` 与 `docs/en/assets/figures`；SVG 一并提交，因此 CI 只需要跑 `mkdocs build`。
 
 ## 目录结构
 
@@ -37,12 +37,12 @@ docs/
     index.md
     intro/ frontend/ backend/ fpga/ labs/
     concepts.md
-    assets/figures/  由 figures/ 复制而来
+    assets/figures/  由 figures/*.typ 编译而来
   en/                英文（/en/）
-figures/             SVG 源文件（脚本生成 + 手绘波形）
-scripts/
-  make_figures.py    结构图生成器（手写坐标）
-  build.sh           生成插图 + 构建
+figures/
+  style.typ          配色与卡片/面板/箭头组件
+  fig-*.typ          每张图一个文件
+scripts/build.sh     Typst 编译 + mkdocs 构建
 mkdocs.yml           导航与主题配置（双语 i18n）
 ```
 
