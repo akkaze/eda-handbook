@@ -60,6 +60,19 @@ $$\mathrm{slack}=\mathrm{required}-\mathrm{arrival},\qquad
 
 slack 为负就是违例。整条路径上 slack 最小的那条叫关键路径（critical path），所有优化工具都盯着它。`report_checks` 打印的就是某条路径的 arrival、required 与 slack 三元组，外加每一级的增量延迟。
 
+把时钟模式与这两个方向放在一张图里：
+
+<figure markdown>
+  ![两种时钟模式与 arrival / required 两个方向](../assets/figures/fig-sta-directions.svg)
+  <figcaption markdown="1">上：Ideal 与 Propagated 两种时钟模式；下：arrival 前向、required 后向；底部 slack 恒为两者之差。</figcaption>
+</figure>
+
+- **Ideal（理想，默认）**：布局布线之前用，把时钟网络的延迟直接弃掉、skew 记 0，只用来做预算；
+- **Propagated（传播）**：布局布线之后用，把时钟从源到发射与捕获触发器引脚的真实延迟都算进去，于是 $\text{clock skew}=t_{\text{capture}}-t_{\text{launch}}$ 从假设变成实测量；
+- **arrival（前向传播）**：每级用前一级的 transition 查本征延迟，形成「转换时间 → 延迟 → 新转换时间」的级联，一路加到捕获端；
+- **required（后向传播）**：从输出端口或数据引脚出发，按建立或保持约束逐段往回扣减，扣到同一个发射时钟沿；
+- **slack**：$\text{slack}=\text{required}-\text{arrival}$，两者都相对发射时钟沿记录。
+
 ## setup 与 hold：两条方向相反的生死线
 
 setup 与 hold 是同一个触发器对数据的两个要求，方向相反：

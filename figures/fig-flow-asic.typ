@@ -32,7 +32,7 @@
 
 #card(
   num: "04",
-  title: "ASIC 全流程：一条主干，三条回路",
+  title: "ASIC 全流程",
   sub: "main line + 3 reworks",
   foot: [箭头往回指不是画错了：每换一次更准的模型（估计线长 → 真实拓扑 → 真实 RC），就可能要把上一步重做],
 )[

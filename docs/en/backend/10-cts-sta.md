@@ -60,6 +60,19 @@ $$\mathrm{slack}=\mathrm{required}-\mathrm{arrival},\qquad
 
 Negative slack is a violation. The path with the smallest slack is the critical path, and every optimiser watches it. `report_checks` prints exactly this triple — arrival, required, slack — plus the incremental delay of each stage.
 
+The clock modes and the two directions, in one picture:
+
+<figure markdown>
+  ![The two clock modes, and the arrival / required directions](../assets/figures/fig-sta-directions.svg)
+  <figcaption markdown="1">Top: ideal versus propagated clock mode. Bottom: arrival forward, required backward. The strip at the bottom: slack is always their difference.</figcaption>
+</figure>
+
+- **Ideal (default)**: used before placement and routing, the clock network delay is discarded and skew is recorded as 0 — good for budgeting only;
+- **Propagated**: used after placement and routing, the real delay from the clock source to the launch and capture flip-flop pins is accumulated, so $\text{clock skew}=t_{\text{capture}}-t_{\text{launch}}$ turns from an assumption into a measured quantity;
+- **arrival (forward)**: each stage looks up its intrinsic delay from the previous stage's transition, giving the cascade "transition → delay → new transition" that accumulates to the capture end;
+- **required (backward)**: starting at an output port or data pin, subtract stage by stage under the setup or hold constraint, all the way back to the same launch clock edge;
+- **slack**: $\text{slack}=\text{required}-\text{arrival}$, both recorded relative to the launch clock edge.
+
 ## Setup and hold: two opposite deadlines
 
 Setup and hold are two requirements the same flip-flop places on data, in opposite directions:

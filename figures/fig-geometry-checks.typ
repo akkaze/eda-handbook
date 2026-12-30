@@ -43,8 +43,8 @@
 
 #card(
   num: "28",
-  title: "同一份几何，三种问法：DRC / LVS / PEX",
-  sub: "one geometry, three questions",
+  title: "同一份几何，三种问法",
+  sub: "DRC · LVS · PEX",
   foot: [前两个只回答「对不对」——输出是离散的违例；第三个回答「多少」——输出是连续的 R、C。DRC / LVS 没干净就提取，等于给一个造不出来、或接错了的电路算 RC],
 )[
   #scale(94%, reflow: true)[
