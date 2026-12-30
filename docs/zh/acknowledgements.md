@@ -14,6 +14,7 @@ hide:
 
 - [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD)：后端流程的阶段划分、命令与报告格式；
 - [nextpnr](https://github.com/YosysHQ/nextpnr)：FPGA 侧 packing / placement / routing 的术语与用法；
+- [reticle](https://github.com/KarpelesLab/reticle)：第 4.3 章「FPGA 布线为什么慢」的对照实现与实测数据来源；
 - [Yosys](https://github.com/YosysHQ/yosys) 与 [OpenSTA](https://github.com/parallaxsw/OpenSTA)：综合与时序分析的概念定义；
 - RustEDA 中文文档与《用 Lean 重学数学》两个中文技术写作项目：章节节奏、图注风格与站点结构。
 
@@ -35,6 +36,7 @@ hide:
 | [Magic](http://opencircuitdesign.com/magic/) | 版图编辑与提取 | 类 BSD |
 | [ngspice](https://ngspice.sourceforge.io/) | SPICE 电路仿真 | 类 BSD |
 | [nextpnr](https://github.com/YosysHQ/nextpnr) | FPGA 布局布线 | ISC |
+| [reticle](https://github.com/KarpelesLab/reticle) | Rust 实现的 VHDL / Verilog 工具链，自带 FPGA 布局布线 | MIT |
 | [Project IceStorm](https://github.com/YosysHQ/icestorm) | iCE40 比特流 | ISC |
 | [Project Trellis](https://github.com/YosysHQ/prjtrellis) | ECP5 比特流 | ISC |
 | [openFPGALoader](https://github.com/trabucayre/openFPGALoader) | 板卡下载 | Apache-2.0 |

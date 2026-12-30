@@ -30,6 +30,28 @@ A LUT and a flip-flop are usually built as a pair called a **logic cell (LC)**: 
 
 What really separates an FPGA from an ASIC is the **interconnect**. ASIC wiring is fixed metal; in an FPGA every crossing point holds a pass transistor or an SRAM cell, conducting when its configuration bit is 1 and open when it is 0. "Programming the FPGA" really means writing a configuration table into hundreds of thousands of those switches.
 
+### What is inside one tile
+
+An FPGA die is not one uniform block; it is cut into regular rectangles called **tiles**. What a tile contains depends on its type — CLB, IO, BRAM, DSP are different kinds of room. A CLB tile has four layers: BEL (programmable logic block), WIRE (pre-placed routing), PIP (programmable switch), and ConfigBit.
+
+<figure markdown>
+  ![The four layers inside a CLB tile](../assets/figures/fig-tile-anatomy.svg)
+  <figcaption>Placement decides which BEL sits in which tile, routing decides which WIREs connect through PIPs, and the ConfigBit layer is what finally gets written into the chip.</figcaption>
+</figure>
+
+Those four layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides PIP connections, and bitstream generation merely translates the result into configuration bits.
+
+### From tile to graph
+
+The router never looks at tiles directly. It first turns WIREs into nodes and PIPs into directed edges, producing a **routing graph**, and then searches that graph.
+
+<figure markdown>
+  ![From tile to routing graph](../assets/figures/fig-tile-to-graph.svg)
+  <figcaption>Left: wires and switches inside a tile. Right: the resource graph after build_graph(). Capacity and congestion are defined on that graph.</figcaption>
+</figure>
+
+This also explains the numbers in 4.3: capacity (cap) is how many nets may share one edge — usually 1 in an FPGA — and overuse (over) is usage − cap.
+
 ## 2. Why one lookup table can hold any combinational function
 
 There are $2^{2^{n}}$ Boolean functions of $n$ inputs: the inputs have $2^{n}$ combinations, each combination can produce 0 or 1, so there are $2^{2^{n}}$ possible truth tables. For $n = 4$:

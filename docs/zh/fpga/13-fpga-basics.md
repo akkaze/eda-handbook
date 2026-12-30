@@ -30,6 +30,28 @@ LUT 和 FF 在物理上通常被做成一对，称为**逻辑单元（logic cell
 
 真正让 FPGA 与 ASIC 分道扬镳的是**互连**。ASIC 的连线是固定的金属；FPGA 的每个交叉点上都有一组传输门或 SRAM 单元，配置位为 1 就导通、为 0 就断开。所谓“给 FPGA 下载程序”，本质上就是把一张配置表写进这几十万到几百万个开关里。
 
+### 一个 tile 里有什么
+
+FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫一个 **tile**。tile 里放什么由它的类型决定：CLB、IO、BRAM、DSP 各自是不同"房间"。一个 CLB tile 内部可以分成四层：BEL（可编程逻辑块）、WIRE（预置导线）、PIP（可编程开关）、ConfigBit（配置位）。
+
+<figure markdown>
+  ![一个 CLB tile 的四层构成](../assets/figures/fig-tile-anatomy.svg)
+  <figcaption>布局决定哪个 BEL 落在哪个 tile，布线决定哪几根 WIRE 通过 PIP 连通，ConfigBit 是最终写进芯片的那一层。</figcaption>
+</figure>
+
+这四层的分工正好对应后面每一步在改什么：综合决定 BEL 里填什么逻辑，布局决定 BEL 放进哪个 tile 的哪个位置，布线决定 PIP 的通断，生成比特流只是把结果翻译成配置位。
+
+### 从 tile 到图
+
+布线器并不直接看 tile。它先把 WIRE 变成节点、把 PIP 变成有向边，得到一张**资源图**（routing graph），然后在这张图上找路。
+
+<figure markdown>
+  ![从 tile 到资源图](../assets/figures/fig-tile-to-graph.svg)
+  <figcaption>左：tile 内的导线与开关；右：build_graph() 之后得到的资源图。之后所有"容量""拥塞"都定义在这张图上。</figcaption>
+</figure>
+
+这也解释了 4.3 里那些数字的来源：容量（cap）是一条边能并行走几根线，FPGA 里通常就是 1；超容（over）就是 usage − cap。
+
 ## 二、为什么一张查找表能装下任意组合函数
 
 n 个输入的布尔函数一共有 $2^{2^n}$ 个：输入有 $2^n$ 种组合，每种组合的输出可以取 0 或 1，因此共有 $2^{2^n}$ 种真值表。n = 4 时：

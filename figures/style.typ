@@ -15,8 +15,9 @@
 #let blue = rgb("#2f6fd0")
 #let white = rgb("#ffffff")
 
-#let sans = "DejaVu Sans"
-#let mono = "DejaVu Sans Mono"
+// 字体：拉丁字形用 DejaVu，中文回退到 Noto Sans CJK SC（与站点正文一致）
+#let sans = ("DejaVu Sans", "Noto Sans CJK SC")
+#let mono = ("DejaVu Sans Mono", "Noto Sans Mono CJK SC")
 
 // ---------------- fletcher：节点卡片 ----------------
 

@@ -15,6 +15,9 @@ $$
 
 All three factors are large, and they **multiply**.
 
+!!! note "Which router this chapter describes"
+    The reference is [reticle](https://github.com/KarpelesLab/reticle) (KarpelesLab), a VHDL / Verilog toolchain written from scratch in Rust with its own FPGA back end: analytic placement plus simulated annealing, and PathFinder negotiated congestion with A* maze expansion (see its `docs/fpga.md`). It belongs to the same family as nextpnr, so all four causes apply to both; the concrete numbers come from that project's own measurements and shift with version and device.
+
 ## Cause 1: combinatorial complexity — one net competes with tens of thousands
 
 FPGA routing must find a legal path for every net on a **discrete directed graph** of wires and switches, and two nets cannot share the same resource. This differs fundamentally from ASIC routing: ASICs usually optimise wirelength with Steiner trees in continuous space, while FPGAs can only search a **pre-fixed graph with limited capacity and discrete connectivity**.
@@ -27,6 +30,15 @@ Scale makes it worse. On CoreScore 1700, the largest public benchmark, about **8
 </figure>
 
 So the router does not solve many independent path searches. It solves one **tightly coupled global assignment**: every choice changes the resources everyone else can see.
+
+And the router holds more than one graph: logic structure, cell positions, routing resources, timing, clock domains, and module boundaries each have their own, and they constrain one another.
+
+<figure markdown>
+  ![Six graphs, one goal](../assets/figures/fig-six-graphs.svg)
+  <figcaption>Routing reads ③ directly, but is pulled by ② and ④; WNS feeds back into placement and routing.</figcaption>
+</figure>
+
+This explains why "find a path for one net" sounds simple while the decision actually sits at the intersection of six sets of constraints.
 
 ## Cause 2: negotiation is serial by construction
 
@@ -79,9 +91,18 @@ The main loop is: **route all nets → count overuse → raise congestion costs 
 
 The parameter is a dilemma: a small $\mu$ needs many rounds; a large $\mu$ pushes nets out of sensible regions and creates fresh conflicts. Worse, the process is **unstable**: more iterations do not guarantee improvement, and on some designs congestion rises late, forcing a choice between continuing and accepting a not-quite-clean solution.
 
+For a single channel it looks like this: make the overused edge expensive, let the most expensive net move, then recount.
+
+<figure markdown>
+  ![Three rounds of rip-up and reroute](../assets/figures/fig-ripup-rounds.svg)
+  <figcaption>Round 0: three nets squeeze into n5. Round 1: prices rise, nothing moves yet. Round 2: e2 detours via n7 and overuse hits zero.</figcaption>
+</figure>
+
+Note the round where prices rise but nothing reroutes: that is how cost information travels, one round later than the decision that needs it.
+
 ## Measured: the first pass alone takes hundreds of seconds
 
-reticle's Xilinx 7-series router gives a concrete data point: **the first 5,000 nets of the first routing pass took 553 seconds**. A real design has tens of thousands of nets, so the first pass alone can run into thousands of seconds — before any rip-up rounds.
+reticle's Xilinx 7-series router gives a concrete data point: **the first 5,000 nets of the first routing pass took 553 seconds** (a project measurement, not an official benchmark). A real design has tens of thousands of nets, so the first pass alone can run into thousands of seconds — before any rip-up rounds.
 
 <figure markdown>
   ![553 seconds, and where it goes](../assets/figures/fig-routing-time.svg)

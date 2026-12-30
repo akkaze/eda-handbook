@@ -14,6 +14,7 @@ The text, diagrams, and example circuits are original. When writing them, the fo
 
 - [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD): the staging of the back-end flow, its commands, and its report formats;
 - [nextpnr](https://github.com/YosysHQ/nextpnr): the FPGA-side vocabulary of packing, placement, and routing;
+- [reticle](https://github.com/KarpelesLab/reticle): the reference implementation and measured data behind 4.3, "Why FPGA routing is slow";
 - [Yosys](https://github.com/YosysHQ/yosys) and [OpenSTA](https://github.com/parallaxsw/OpenSTA): definitions used in synthesis and timing analysis;
 - Two Chinese technical writing projects, the RustEDA docs and *Relearning Math with Lean*: chapter rhythm, figure caption style, and site structure.
 
@@ -35,6 +36,7 @@ The examples depend only on open-source tools:
 | [Magic](http://opencircuitdesign.com/magic/) | layout editing and extraction | BSD-like |
 | [ngspice](https://ngspice.sourceforge.io/) | SPICE circuit simulation | BSD-like |
 | [nextpnr](https://github.com/YosysHQ/nextpnr) | FPGA place and route | ISC |
+| [reticle](https://github.com/KarpelesLab/reticle) | VHDL / Verilog toolchain in Rust with its own FPGA place and route | MIT |
 | [Project IceStorm](https://github.com/YosysHQ/icestorm) | iCE40 bitstreams | ISC |
 | [Project Trellis](https://github.com/YosysHQ/prjtrellis) | ECP5 bitstreams | ISC |
 | [openFPGALoader](https://github.com/trabucayre/openFPGALoader) | board programming | Apache-2.0 |
