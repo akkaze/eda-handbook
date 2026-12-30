@@ -66,15 +66,78 @@ In those three expressions, the layer, the width $W$, the length $L$, the spacin
 !!! note "Why coupling capacitance is listed separately"
     $C_{\text{coupling}}$ does not go to ground, it connects two wires: when the neighbour switches, charge is pushed back and forth on this wire and its delay stretches or shrinks. That is where crosstalk (SI) comes from, and why SI needs a SPEF **with** coupling capacitance rather than a ground-only simplification.
 
+## How it splits with DRC and LVS
+
+DRC, LVS and PEX read the same geometry — one GDSII, one layer definition, one set of process data — but they ask three different questions:
+
+- **DRC** (design rule check): can these shapes be manufactured at all.
+- **LVS** (layout versus schematic): is the circuit these shapes connect the one I asked for.
+- **PEX**: electrically, how much R and C is that circuit.
+
+The first two answer discretely: pass, or a violation list. The third answers continuously: a string of resistances and capacitances. That difference fixes the order: **extracting before DRC and LVS are clean means computing RC for a circuit that cannot be built, or is wired wrong** — and a precise number for the wrong circuit is worth nothing.
+
+<figure markdown>
+  ![Geometry passes DRC and then LVS as two gates before PEX; each check emits its own output downwards — a violation list, a difference report, a SPEF — and violations return to a layout fix while the SPEF goes to signoff](../assets/figures/fig-geometry-checks.svg)
+  <figcaption markdown="1">One geometry, three checks in order: DRC and LVS answer with discrete violations — illegal shapes, mismatched connectivity — which go back to the layout and must be re-run afterwards; PEX answers with a continuous SPEF that goes straight to signoff. The first two are gates, not parallel branches to be skipped: only once they are clean does the SPEF say anything worth discussing.</figcaption>
+</figure>
+
+### DRC checks geometric legality
+
+DRC is not one rule but a family of rule sets, tiered by PDK. The four usual kinds have quite different criteria:
+
+$$W \ge W_{\min}, \qquad S \ge S_{\min}, \qquad A \ge A_{\min}$$
+
+$$D_{\min} \le \frac{A_{\text{metal}}(\text{window})}{A_{\text{window}}} \le D_{\max}$$
+
+$$AR = \frac{A_{\text{metal}}}{A_{\text{gate}}} \le AR_{\max}$$
+
+The first is the dimensional rule: minimum width of a shape on a layer, minimum spacing on the same and adjacent layers, minimum area, and enclosure / overlap between layers. $W_{\min}$ and $S_{\min}$ change with the layer — upper metals are thick and may be wide, lower ones are thin and must be narrow — so the violation counts of one layout are wildly out of proportion across layers.
+
+The second is the density rule: chemical-mechanical polishing (CMP) wants the fraction of metal and active area inside every window to sit within a band. Too low and the dielectric dishes down; too high and the metal is over-polished. This is why fill is inserted after routing — fill is not there for the circuit, it is there to make this check pass.
+
+The third is the antenna rule: during plasma etch a long wire collects charge like an antenna and dumps it onto the gate oxide. The ratio is metal area over gate area, with a per-layer limit; exceeding it means changing layer during routing, or adding a reverse-biased diode to bleed the charge away.
+
+The fourth kind (not shown separately in the figure) is the latch-up rule: the distance from well and substrate ties to active area, and whether the guard ring closes. It has nothing to do with function, only with whether a transient current can lock the chip up.
+
+Every threshold comes from the process — not from the RTL, not from the synthesis script. So "DRC passes" is an incomplete sentence: change the PDK and the same design swaps its violation list wholesale.
+
+### LVS checks connectivity
+
+LVS does two things: it **extracts** devices and their connections from the GDS (the same geometry parsing PEX does, but keeping only topology), producing a "layout netlist"; then it **compares** that against the original netlist (CDL / SPICE, from the post-synthesis gate-level netlist).
+
+The comparison is not string matching but equivalence of two graphs: whether the device sets correspond one-to-one (type, $W/L$, parallel multiplicity $m$) and whether the nets map onto each other isomorphically. The failure report has only three kinds:
+
+| Kind | What happened in the layout |
+| --- | --- |
+| short | two nets that should be separate are joined by a piece of metal |
+| open | a net that should be continuous is missing a segment (usually a dropped via) |
+| device mismatch | wrong device count or parameters: one extra, one missing, wrong $W/L$ or $m$ |
+
+One caveat: **clean LVS does not mean the circuit is right**. It guarantees "layout = netlist"; if the netlist itself is wrong (bad synthesis, missing constraints, wrong library) LVS will not say a word.
+
+### Side by side
+
+| | DRC | LVS | PEX |
+| --- | --- | --- | --- |
+| Question | can these shapes be built | is the connectivity what I asked for | how much R and C |
+| Input | GDSII + rule deck | GDSII + original netlist | clean GDSII + process files |
+| Criterion | width / spacing / density / antenna / latch-up, thresholds per PDK | device sets and net correspondence equivalent | none — the output is a continuous quantity |
+| Output | violation list (layer, coordinate, rule id) | difference report (short / open / device mismatch) | SPEF |
+| After a failure | fix the layout, re-run DRC | fix layout or netlist, re-run both | fix the process file or model; any geometry change forces a re-run |
+
+The three are independent pieces of evidence and none substitutes for another: passing DRC does not mean the connectivity is right, passing LVS does not mean the RC is accurate, and an accurate RC does not mean the shapes can be manufactured. Signoff wants all three on **the same GDS** — which is why an ECO has to re-run all three.
+
+!!! note "Reference project: three of these are separate modules in RustEDA"
+    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust RTL → GDS open-source suite that splits these steps into separate modules: RustDRC (GDS / OASIS → violations), RustLVS (GDS against CDL / SPICE devices), RustRCX (GDS → SPEF / SPICE). Its rule accounting is worth remembering: DRC for one PDK is not a single number but a collection of four rule sets — for IHP SG13G2 the standard profile has 148 rules (main 103, antenna 28, density 15, latch-up 2) and the maximal profile 668; SKY130A has 97 and GF180MCU D 103. The repository states itself that these counts are entries in a rule deck: they are neither a coverage percentage nor evidence of agreement with a foundry runset. So "DRC passes" always needs three qualifiers: which PDK, which profile, which rule sets were run.
+
 ## Boundaries: what it is not
 
 | Concept | Input | Output | The question it answers |
 | --- | --- | --- | --- |
-| DRC / LVS | GDSII + rule deck | a violation list | is the geometry legal, does connectivity match the netlist |
 | Parasitic extraction | geometry + process files | SPEF (RC per net) | how much resistance and capacitance do these shapes amount to |
 | STA | netlist + Liberty + SDC + SPEF | slack | accumulated along the timing graph, does this path make it |
 
-The three chain together, they do not replace each other: extraction does not judge whether a shape is illegal (that is DRC) and does not compute slack (that is STA). It supplies the one piece STA needs — the RC of every arc.
+Extraction does not judge whether a shape is illegal (that is DRC, above), does not check that connectivity matches the netlist (that is LVS), and does not compute slack (that is STA). It supplies the one piece STA needs — the RC of every arc.
 
 That is why it is the first link of the signoff chain: **extraction → STA → power → SI → EM-IR**. If the first link is wrong, every later item returns a beautiful, wrong conclusion. It is one reason "+0.05 ns slack in flow" does not mean signoff passes.
 
