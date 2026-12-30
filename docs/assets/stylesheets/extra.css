@@ -64,6 +64,21 @@
   --eda-sidebar: #1d2a2e;
   --eda-sidebar-fg: #d9d9d9;
   --eda-accent: #0f5b6b;
+
+  /* 正文用色：青=流程与电学，琥珀=约束与警告，蓝=连接与工具，绿=结论，紫=签核，
+     红=失败与回环。所有颜色都取低饱和的“蓝图纸”色系，避免跳色。 */
+  --eda-teal: #0f5b6b;
+  --eda-teal-2: #2f7f8f;
+  --eda-amber: #b8791f;
+  --eda-blue: #2f6fd0;
+  --eda-green: #2e7d5b;
+  --eda-violet: #6b4fa0;
+  --eda-red: #c0392b;
+  --eda-tint-teal: #eef5f7;
+  --eda-tint-amber: #fdf4e6;
+  --eda-tint-blue: #eef2fb;
+  --eda-tint-green: #ecf7f1;
+  --eda-tint-violet: #f3effa;
 }
 
 body {
@@ -76,7 +91,7 @@ body {
 
 /* 顶栏 */
 .md-header {
-  background: var(--eda-accent);
+  background: linear-gradient(90deg, #0a4451 0%, var(--eda-teal) 45%, var(--eda-teal-2) 100%);
   box-shadow: none;
   border-bottom: none;
 }
@@ -168,29 +183,76 @@ body {
 .md-typeset h5,
 .md-typeset h6 {
   font-family: var(--eda-slab);
-  color: #404040;
+  color: #1b2a30;
   font-weight: 400;
 }
 .md-typeset h1 {
   font-size: 26px;
   margin: 0 0 .8em;
+  padding-bottom: .28em;
+  color: #10333d;
+  background-image: linear-gradient(90deg, var(--eda-teal) 0%, var(--eda-teal-2) 45%, rgba(47, 127, 143, .12) 100%);
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
 }
 .md-typeset h2 {
   font-size: 22px;
   margin: 1.6em 0 .6em;
   padding-bottom: .3em;
-  border-bottom: 1px solid #e1e4e5;
+  color: var(--eda-teal);
+  border-bottom: none;
+  background-image: linear-gradient(90deg, rgba(15, 91, 107, .75) 0%, rgba(15, 91, 107, .12) 100%);
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
 }
 .md-typeset h3 {
   font-size: 19px;
   margin: 1.4em 0 .5em;
+  color: #17616f;
+}
+/* h3 前的琥珀小方块：给二级小节一个视觉锚点 */
+.md-typeset h3::before {
+  content: "";
+  display: inline-block;
+  width: .42em;
+  height: .42em;
+  margin-right: .5em;
+  vertical-align: .12em;
+  border-radius: 2px;
+  background: var(--eda-amber);
 }
 .md-typeset h4 {
   font-size: 15px;
   margin: 1.2em 0 .4em;
+  color: var(--eda-teal-2);
+}
+.md-typeset h5,
+.md-typeset h6 {
+  color: var(--eda-teal-2);
 }
 .md-typeset p {
   margin: .7em 0;
+}
+/* 强调：粗体用深青，斜体用蓝——正文里出现的就是“术语”和“对照” */
+.md-typeset strong {
+  color: #0a4451;
+  font-weight: 700;
+}
+.md-typeset em {
+  color: var(--eda-blue);
+  font-style: italic;
+}
+.md-typeset hr {
+  border-bottom: 2px solid var(--eda-tint-teal);
+}
+.md-typeset blockquote {
+  margin: 1em 0;
+  padding: .3em 1em;
+  color: #46525a;
+  border-left: 3px solid var(--eda-amber);
+  background: var(--eda-tint-amber);
 }
 .md-typeset a {
   color: var(--eda-accent);
@@ -206,10 +268,19 @@ body {
 .md-typeset h1 + p {
   font-size: 16px;
   line-height: 1.7;
-  color: #5a6570;
+  color: #4c5a63;
   margin: -.2em 0 1.4em;
   padding-left: .9em;
-  border-left: 3px solid #e1e4e5;
+  border-left: 3px solid rgba(15, 91, 107, .45);
+}
+
+/* 列表：项目符号用青色，编号用粗体青色 */
+.md-typeset ul li::marker {
+  color: var(--eda-teal-2);
+}
+.md-typeset ol li::marker {
+  color: var(--eda-teal-2);
+  font-weight: 700;
 }
 
 /* 行内代码：白底、细边框、红色文字 */
@@ -244,17 +315,31 @@ body {
 .md-typeset table:not([class]) {
   font-family: var(--eda-sans);
   font-size: 14px;
-  border: 1px solid #e1e4e5;
+  border: 1px solid #dbe6e9;
   border-radius: 0;
   box-shadow: none;
 }
 .md-typeset table:not([class]) th {
-  background: #f1f5f6;
-  color: #404040;
+  background: var(--eda-teal);
+  color: #fff;
   font-weight: 700;
+  border-color: rgba(255, 255, 255, .18);
 }
 .md-typeset table:not([class]) td {
-  border-top: 1px solid #e1e4e5;
+  border-top: 1px solid #dbe6e9;
+}
+/* 斑马纹：隔行浅青，长表更好读 */
+.md-typeset table:not([class]) tr:nth-child(even) td {
+  background: #f6fafb;
+}
+.md-typeset table:not([class]) tr:hover td {
+  background: var(--eda-tint-amber);
+}
+/* 表头里的行内代码：反白，避免红字压在青色上 */
+.md-typeset table:not([class]) th code {
+  background: rgba(255, 255, 255, .18);
+  border-color: rgba(255, 255, 255, .35);
+  color: #fff;
 }
 /* 表格里的文件名不要被拆成两行 */
 .md-typeset table:not([class]) td code {
@@ -292,7 +377,7 @@ body {
   color: inherit;
 }
 
-/* 提示块 */
+/* 提示块：按类型上色——note 蓝、tip 绿、warning 琥珀，danger 红、quote/example 紫 */
 .md-typeset .admonition,
 .md-typeset details {
   font-family: var(--eda-sans);
@@ -300,9 +385,91 @@ body {
   border-radius: 2px;
   box-shadow: none;
   border-width: 1px;
+  border-left-width: 4px;
 }
 .md-typeset .admonition-title {
   font-weight: 700;
+}
+
+.md-typeset .admonition.note,
+.md-typeset details.note {
+  border-color: rgba(47, 111, 208, .45);
+  background: var(--eda-tint-blue);
+}
+.md-typeset .admonition.note > .admonition-title,
+.md-typeset details.note > summary {
+  background: rgba(47, 111, 208, .12);
+  color: #1c4a99;
+}
+.md-typeset .admonition.note > .admonition-title::before,
+.md-typeset details.note > summary::before {
+  background-color: #1c4a99;
+}
+
+.md-typeset .admonition.tip,
+.md-typeset details.tip {
+  border-color: rgba(46, 125, 91, .45);
+  background: var(--eda-tint-green);
+}
+.md-typeset .admonition.tip > .admonition-title,
+.md-typeset details.tip > summary {
+  background: rgba(46, 125, 91, .12);
+  color: #236247;
+}
+.md-typeset .admonition.tip > .admonition-title::before,
+.md-typeset details.tip > summary::before {
+  background-color: #236247;
+}
+
+.md-typeset .admonition.warning,
+.md-typeset details.warning {
+  border-color: rgba(184, 121, 31, .5);
+  background: var(--eda-tint-amber);
+}
+.md-typeset .admonition.warning > .admonition-title,
+.md-typeset details.warning > summary {
+  background: rgba(184, 121, 31, .14);
+  color: #8a5a12;
+}
+.md-typeset .admonition.warning > .admonition-title::before,
+.md-typeset details.warning > summary::before {
+  background-color: #8a5a12;
+}
+
+.md-typeset .admonition.danger,
+.md-typeset details.danger {
+  border-color: rgba(192, 57, 43, .45);
+  background: #fdeeec;
+}
+.md-typeset .admonition.danger > .admonition-title,
+.md-typeset details.danger > summary {
+  background: rgba(192, 57, 43, .12);
+  color: #a33124;
+}
+.md-typeset .admonition.danger > .admonition-title::before,
+.md-typeset details.danger > summary::before {
+  background-color: #a33124;
+}
+
+.md-typeset .admonition.example,
+.md-typeset details.example,
+.md-typeset .admonition.quote,
+.md-typeset details.quote {
+  border-color: rgba(107, 79, 160, .45);
+  background: var(--eda-tint-violet);
+}
+.md-typeset .admonition.example > .admonition-title,
+.md-typeset details.example > summary,
+.md-typeset .admonition.quote > .admonition-title,
+.md-typeset details.quote > summary {
+  background: rgba(107, 79, 160, .12);
+  color: #553a91;
+}
+.md-typeset .admonition.example > .admonition-title::before,
+.md-typeset details.example > summary::before,
+.md-typeset .admonition.quote > .admonition-title::before,
+.md-typeset details.quote > summary::before {
+  background-color: #553a91;
 }
 
 /* 页脚 */
@@ -317,9 +484,15 @@ body {
 .grid.cards > ul > li {
   font-family: var(--eda-sans);
   border-color: #e1e4e5;
+  border-top: 3px solid var(--eda-teal-2);
+  transition: border-top-color .15s, transform .15s;
+}
+.grid.cards > ul > li:hover {
+  border-top-color: var(--eda-amber);
+  transform: translateY(-1px);
 }
 .grid.cards .card-title {
-  color: #404040;
+  color: #10333d;
   font-family: var(--eda-slab);
   font-weight: 400;
 }
