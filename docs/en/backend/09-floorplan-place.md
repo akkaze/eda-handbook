@@ -141,6 +141,25 @@ That explains a common beginner puzzle: why a tiny design reports a core far lar
 !!! tip "Treat -density as a knob"
     `global_placement -density 0.5` means "drive per-gcell cell occupancy toward 0.5". Raise it and cells pack tighter with smaller HPWL but higher overflow; lower it and the opposite happens. Start around 0.5–0.65 and settle the value with the router's congestion report.
 
+## How placement decides routing difficulty
+
+Placement is not "spreading the cells out"; it settles the routing problem in advance: coordinates fix wirelength, density fixes congestion, and clock positions fix skew.
+
+<figure markdown>
+  ![An example: how placement affects routing](../assets/figures/place/place-impact-01-example.webp)
+  <figcaption>One netlist, three placements: A is compact with $HPWL=2$ and almost no expansion, so it routes directly; B is spread out with $HPWL=4$, twice A; C is packed densely, so wires pour out of one small region (demand=12, capacity=4, congestion ratio 3) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in. The half-perimeter metric is at the bottom: $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$; the larger it is, the larger the heuristic $h$ and the more nodes the open set expands.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Placement is routing's initial condition](../assets/figures/place/place-impact-02-initial-conditions.webp)
+  <figcaption>Four causal chains: cell coordinates fix wirelength (HPWL — the more scattered, the larger the search space); packing density fixes congestion hot spots (demand far above capacity where pins cluster); clock placement fixes skew (a displaced clock source eats timing budget through skew, forcing critical wires to steal resources); timing weights fix routing priority (timing-driven placement pulls critical cells together so critical wires route more easily). The closing line: good placement means fewer negotiation rounds, less rip-up, easier timing closure.</figcaption>
+</figure>
+
+<figure markdown>
+  ![How placement, negotiated congestion, and rip-up interact](../assets/figures/place/place-impact-03-feedback-loop.webp)
+  <figcaption>All three in one picture: placement provides the initial conditions (coordinates, density, clock positions, timing weights); the routing loop runs two mechanisms on top — negotiated congestion (raise prices, re-route) and rip-up and re-route (free resources immediately) — tallying $over(n)$ and slack each round; and the congestion and timing results can be fed back into a new placement or adjusted net weights, closing the loop. All three share one resource accounting.</figcaption>
+</figure>
+
 ## Next
 
 With positions fixed, the clock is still an ideal net: the tool assumes every clock edge arrives everywhere at once. On real silicon the clock is a wire through buffers, so arrival times differ. The next section covers that and the timing analysis built on top of it, in [3.3 Clock Trees and Timing Analysis](10-cts-sta.md).

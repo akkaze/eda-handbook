@@ -163,6 +163,85 @@ report_wire_length
   <figcaption>迭代过程可以量化：第 0 轮线被挤到 $s=1.0\,s_{\min}$，halo 罚分最高；第 $k$ 轮线被推开到 $s=1.8\,s_{\min}$，罚分下降但仍在微调；收敛时 $s\ge 2.5\,s_{\min}$，没有间距违例，$\sum\text{halo}(e)$ 沿迭代单调下降。终止条件写在最下面：间距违例数为零，或连续 $K$ 轮总代价变化小于阈值。</figcaption>
 </figure>
 
+## 拥塞的四层代价
+
+拥塞不是「布线失败」的同义词，它是逐层加价的成本：先让每根线变贵，再让迭代变慢，然后吃掉时序预算，最后变成 DRC 与良率问题。
+
+<figure markdown>
+  ![拥塞的第一层影响：绕线变长](../assets/figures/routing/congestion-01-detour.webp)
+  <figcaption>热点区域的线被挤到外围：线变长、通孔变多、被迫占用更高的金属层。图中给的两组量级是线长 +20%~40%、通孔 +15%~30%，底注点明这一层的本质——拥塞不会让布线直接失败，它先让每一根线都变贵。</figcaption>
+</figure>
+
+<figure markdown>
+  ![拥塞的第二层影响：迭代收敛变慢甚至失败](../assets/figures/routing/congestion-02-convergence.webp)
+  <figcaption>每轮抬高拥塞代价、迫使网线改道，直到所有节点的 $over(n)$ 归零：迭代 0 时 $over=3$，迭代 1~3 降到 $over=1$，迭代 4~6 才收敛到 0。下面的曲线画的是总溢出量沿迭代下降；拥塞越重曲线下降越慢，轮次与运行时间一起增加，超过迭代上限仍未归零就判定布线失败。</figcaption>
+</figure>
+
+<figure markdown>
+  ![拥塞的第三层影响：时序预算被绕行吃掉](../assets/figures/routing/congestion-03-timing-budget.webp)
+  <figcaption>同一条关键路径：无拥塞时延迟 1.2 ns、slack 为 +0.6 ns；有拥塞时被迫绕行，延迟涨到 2.1 ns、slack 变成 −0.3 ns。时间轴上把「绕行吃掉的部分」单独标出来——拥塞不只是绕路问题，它直接把关键路径的余量消耗掉，之后只能靠时序驱动抢占去抢资源。</figcaption>
+</figure>
+
+<figure markdown>
+  ![拥塞的第四层影响：DRC 与良率风险](../assets/figures/routing/congestion-04-drc-yield.webp)
+  <figcaption>空间不够时线只能挤在一起：相邻线过近导致串扰与短路风险上升（间距违例）；过孔堆叠过多带来天线效应，需要插二极管或跳层；反复跳层又让通孔数量与电阻上升。底部把这条链条写全：拥塞 → 绕线与挤压 → DRC 违例 → 修复迭代 → 面积与成本上升。</figcaption>
+</figure>
+
+## 协商拥塞：用价格代替禁令
+
+<figure markdown>
+  ![协商拥塞：用价格代替禁令](../assets/figures/routing/negotiate-01-price.webp)
+  <figcaption>资源 $n$ 上只维护三个量：$\text{usage}(n)$ 当前被几根线占用、$\text{cap}(n)$ 容量、$\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$。代价取 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$，其中 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ 累积历史代价、$p(n)=1+\gamma\cdot\text{over}(n)$ 是当前惩罚。迭代 0 允许三条线都挤在 n5（$over=3$），迭代 1~2 代价抬高、e2 自己改道，迭代 3 收敛到 $over=0$。底注是调参经验：$\mu$ 太小收敛慢，太大则过早把线推离合理区域；$\gamma$ 控制即时惩罚强度。</figcaption>
+</figure>
+
+<figure markdown>
+  ![协商拥塞两轮收敛的例子](../assets/figures/routing/negotiate-02-example.webp)
+  <figcaption>一个 3×3 的可算例子：$\text{cap}=1$、$b=1$、$\mu=0.5$、$\gamma=1$，按优先级 e3→e2→e1 布线。迭代 0 允许冲突，e2 被放进 n5，$over=1$ 未收敛；于是 $h(n5)=0+0.5\times1=0.5$、$p(n5)=1+1\times1=2$、$\text{cost}(n5)=(1+0.5)\times2=3$，迭代 1 里 e2 绕行，$over=0$。底注一句话：协商没有禁止 e2 走 n5，只把价格从 1 抬到 3，让 e2 自己算账改道。</figcaption>
+</figure>
+
+## 拆线重布与抢占：什么时候硬拆
+
+协商是「等下一轮让线自己改道」；当关键线根本无路可走时，必须当场拆掉阻挡它的线。
+
+<figure markdown>
+  ![拆线重布：直接腾资源](../assets/figures/routing/ripup-01-overview.webp)
+  <figcaption>四步：某根关键线找不到路径 → 比较关键度 $\text{priority}(e)=1/\max(\varepsilon,\text{slack}_e)$（slack 越小越关键、越晚被拆）→ 拆掉不关键的阻挡线 $e_b$、把它重新入队 → 级联处理（$e_b$ 改道可能挤掉 $e_d$），用重试上限 $N_{\text{cap}}$ 保证终止。顶部的对照很重要：协商是软的、全局的、跨轮次的；拆线重布是硬的、局部的、即时的。</figcaption>
+</figure>
+
+<figure markdown>
+  ![拆线重布的例子](../assets/figures/routing/ripup-02-example.webp)
+  <figcaption>关键线 e3 的两条候选路径都被占满（e1 占 n5、e2 占 n8），A* 找不到合法路径。比较关键度：e3 slack −0.5 ns、e2 +1.0 ns、e1 +2.0 ns，于是拆掉最不关键的 e1，让 e3 走 n5、e1 重新入队；若 e1 重布后又被占，继续拆 slack 更大的线，重试次数加一，超过 $N_{\text{cap}}$（如 50）就标记失败。</figcaption>
+</figure>
+
+<figure markdown>
+  ![时序驱动抢占的例子](../assets/figures/routing/preempt-01-example.webp)
+  <figcaption>抢占的判据是 $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$，例子里 margin 取 0.2 ns。情形一：关键线 e3 的 slack 为 −0.8 ns、非关键线 e2 为 +1.5 ns，$-0.8+0.2=-0.6<1.5$ 成立，e3 保留 n5，e2 不得抢占。情形二：e3 虽不违例但已经很紧，$0.1+0.2=0.3<2.0$ 同样成立，于是拆 e2 让 e3 保住短路径。底注纠正一个常见误解：抢占保护的是已经违例（或即将违例）的关键线，不是让非关键线去抢它。</figcaption>
+</figure>
+
+## Steiner 树与 A*：先定拓扑，再定路径
+
+一根多引脚网线要同时解决两个问题：连成什么形状（拓扑），以及每条边具体走哪些格点（路径）。
+
+<figure markdown>
+  ![Steiner 树与 A*：两层分工](../assets/figures/routing/steiner-01-division.webp)
+  <figcaption>左侧 Steiner 树管拓扑骨架：输入是所有引脚坐标，输出是一棵树与若干树边，度量是曼哈顿距离 / HPWL。右侧 A* 管具体走线：输入是一条树边的两个端点、资源图与代价函数，输出是这条边的实际路径，度量是容量、拥塞、延时、光晕。两个「只用一种不行」的理由写得很清楚：只用 A* 要跑 $O(n^2)$ 次两两搜索、彼此不协调、容易重复占用资源；只用 Steiner 树是在理想几何空间里算，不知道容量与拥塞，只能说应该连、不能说能连。底注：树边是两者的接口。</figcaption>
+</figure>
+
+<figure markdown>
+  ![先树后路：树是 A* 的输入](../assets/figures/routing/steiner-02-flow.webp)
+  <figcaption>三步流程：先构建 Steiner 树（输入引脚坐标，输出 $n-1$ 条树边）；再对每条树边运行 A*（输入端点、资源图与 $\text{cost}(n)$，输出实际路径）；最后合并路径并更新 $\text{usage}(n)$——共享的 Steiner 点处去重，资源占用只计一次。底注：A* 的端点来自 Steiner 树，A* 的代价函数来自布线器的拥塞与时序模型。</figcaption>
+</figure>
+
+<figure markdown>
+  ![树与 A* 如何互相影响](../assets/figures/routing/steiner-03-interplay.webp)
+  <figcaption>树 → A*：树边越短、越接近可布路径，A* 搜索空间越小；共享主干的位置决定哪些资源会被重复占用，影响拥塞分布；树长越接近理论下界，A* 需要绕行的余地越大。A* → 树：某条树边反复失败说明该拓扑在资源图上不可行，可以重建树、改共享主干位置、调整树边顺序，并用更新后的拥塞信息 $h(n)$、$p(n)$ 在下一轮按拥塞加权建树。两层迭代就这样交替进行。</figcaption>
+</figure>
+
+<figure markdown>
+  ![同一根网线：树定拓扑，A* 定走线](../assets/figures/routing/steiner-04-example.webp)
+  <figcaption>四引脚网线走一遍：先把 p1~p4 连成一棵以 Steiner 点 S(3,2) 为中心的树；再逐边跑 A*，遇到障碍就绕（右下角的 p4 分支被障碍顶开）；最后合并路径、在 S 处去重，容量只计一次。底注解释一个细节：A* 的启发函数仍用曼哈顿距离，与 Steiner 树的度量一致，从而保证可采纳性（admissible）。</figcaption>
+</figure>
+
 ## 下一步
 
 线画完了，`route_drc.rpt` 为空，时序也重新报了一遍。但这只是「过程中的估算」：布线器用的是简化 RC 模型，DRC 只查了它自己关心的一部分规则。真正的结论要由独立的签核流程给出，见 [3.5 签核与交付](12-signoff.md)。

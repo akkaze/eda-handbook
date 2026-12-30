@@ -103,6 +103,18 @@ Packing decides how hard the later routing will be, so it is worth two more figu
   <figcaption>One ECP5 SLICE as the example (numbers illustrative): at low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose; at $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE. Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.</figcaption>
 </figure>
 
+The next two figures show why more density is not always better, and how much one netlist can differ between two packings.
+
+<figure markdown>
+  ![The two faces of packing density: too sparse and too dense both hurt](../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
+  <figcaption>Three bands: too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up; moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly; too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing. The packing objective constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The same netlist, two packings](../assets/figures/fpga-pack/fpga-pack-04-two-packings.webp)
+  <figcaption>Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$. Same four LUTs, same nets, and packing B is far easier to route.</figcaption>
+</figure>
+
 ## 5. Reading the timing report
 
 Once routing finishes, nextpnr reports the worst achievable frequency per clock domain. The shape of the output is roughly this (numbers are illustrative and change with device, version, and random seed):

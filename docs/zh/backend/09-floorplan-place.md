@@ -144,6 +144,25 @@ report_design_area
 !!! tip "把 -density 当成旋钮来理解"
     `global_placement -density 0.5` 的含义是「让每个 gcell 的单元占用率趋向 0.5」。调高它，单元更紧凑、HPWL 更小，但 overflow 上升；调低它则相反。经验起点是 0.5~0.65，最终值以布线器给出的拥塞报告为准。
 
+## 布局如何决定布线的难度
+
+布局不是「把单元摆开」，而是把布线问题提前定死：坐标决定线长，密度决定拥塞，时钟位置决定 skew。
+
+<figure markdown>
+  ![例子：布局如何影响布线](../assets/figures/place/place-impact-01-example.webp)
+  <figcaption>同一份网表，三种布局：布局 A 紧凑，$HPWL=2$，几乎零扩展，可以直接布通；布局 B 分散，$HPWL=4$，是 A 的两倍；布局 C 高密度打包，连线从一小块区域集中涌出（demand=12、capacity=4、拥塞比=3），要靠多轮协商把线推出，推不出就触发拆线重布。半线长的度量写在最下面：$\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$，它越大，启发值 $h$ 越大，开放集里要扩展的节点越多。</figcaption>
+</figure>
+
+<figure markdown>
+  ![布局是布线的初始条件](../assets/figures/place/place-impact-02-initial-conditions.webp)
+  <figcaption>四条因果链：单元坐标决定线长（HPWL，坐标越分散搜索空间越大）；打包密度决定拥塞热点（引脚密集区域的 demand 远超 capacity）；时钟布局决定 skew（时钟源位置偏了，偏斜吃掉时序预算，关键线被迫抢资源）；时序权重决定布线优先级（时序驱动布局把关键单元拉近，关键线更容易布通）。底注一句总结：布局布得好，协商轮次少、拆线重布少、时序易收敛。</figcaption>
+</figure>
+
+<figure markdown>
+  ![布局、协商拥塞与拆线重布如何联动](../assets/figures/place/place-impact-03-feedback-loop.webp)
+  <figcaption>把三者放进一张图：布局给出初始条件（坐标、打包密度、时钟位置、时序权重），布线主循环在其上跑「协商拥塞（抬价改道）」与「拆线重布（直接腾资源）」两套机制，每轮统计 $over(n)$ 与 slack；跑完还可以把拥塞与时序反馈回去重新布局或调整网线权重，形成闭环。三者共享同一套资源统计。</figcaption>
+</figure>
+
 ## 下一步
 
 单元位置定了，但此时时钟还是理想网络：工具假设时钟沿同时到达所有触发器。真实芯片里时钟要走线、要过缓冲器，于是有了延迟差。下一节处理这件事，并顺手把时序分析方法讲清楚，见 [3.3 时钟树综合与时序分析](10-cts-sta.md)。

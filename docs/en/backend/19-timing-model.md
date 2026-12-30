@@ -44,6 +44,20 @@ With a number on every arc, what remains is a fixed chain: weight every edge →
   <figcaption>One MMCM drives two outputs at 83.33 MHz and 166.67 MHz: if the model covers only one domain, or misses the 6 ns path that crosses between them entirely, the tool still prints "timing met" while the hardware reads the wrong ROM contents. A tool only says "met" for the paths its model covers — the credibility of the frequency never exceeds the credibility of the model.</figcaption>
 </figure>
 
+## Two clock modes and edge pairing
+
+The arcs provide the delays; one thing is still missing — which clock edge to start from and which edge to compare against.
+
+<figure markdown>
+  ![Timing propagation: clocks, arrival times, required times](../assets/figures/sta/timing-model-06-clock-modes.webp)
+  <figcaption>The upper half contrasts two clock modes: Ideal (the default, used before place and route) discards clock network delay and records skew as zero; Propagated (used after place and route) folds the real delay from the clock source to the launch and capture flip-flops' pins into the arithmetic, so $\text{clock skew}=t_{d,\text{capture}}-t_{d,\text{launch}}$ becomes a measured quantity. The lower half shows the two directions: arrival propagated forward (each stage looks up its intrinsic delay using the previous stage's transition, forming a "transition → delay → new transition" cascade) and required propagated backward (starting from output ports or data pins and subtracting setup or hold constraints stage by stage). At the bottom $\text{slack}=\text{required}-\text{arrival}$, with both measured relative to the launch clock edge.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Setup and hold checks: edge pairs, budget, and multicycle](../assets/figures/sta/timing-model-07-edge-pairs.webp)
+  <figcaption>The check is essentially "find the closest pair of valid edges for each endpoint": with one clock, the launch edge sits at 0 and the capture edge at the period, one cycle apart; the setup budget is the period minus uncertainty, the test is $\text{slack}=\text{required}-\text{arrival}$, and it asks whether the data is stable before the capture edge; hold runs the other way, $\text{slack}=\text{arrival}-\text{required}$, asking whether the data arrives too early. At the bottom, `set_multicycle_path N` moves the setup capture edge $N-1$ cycles later, leaves hold unchanged by default, and with an explicit `-hold` moves the hold capture edge $N$ cycles earlier; the path report shows `launch_edge`, `capture_edge`, `clock_skew`, and `multicycle` directly, so you can see how many cycles the path was given.</figcaption>
+</figure>
+
 ## Next
 
 The timing model gives nominal values, and real silicon adds variation on top: see [3.7 OCV - On-Chip Variation](18-ocv.md). The RC the model consumes comes from geometry: see [3.6 Parasitic Extraction (PEX)](17-pex.md).

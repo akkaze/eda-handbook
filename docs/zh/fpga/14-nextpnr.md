@@ -103,6 +103,18 @@ route 更接近图搜索：把互连资源建成一张带容量的图，为每�
   <figcaption>以 ECP5 的一个 SLICE 为例（数字为示意）：低密度打包 $\rho=0.25$ 时只有一个 LUT 用 F0 引出，其余引脚空闲，布线宽松；高密度打包 $\rho=1.0$ 时四个输出引脚全被占满，四根网线必须从同一个 SLICE 引出。于是 $\text{pin\_density}(R)=\text{从 }R\text{ 引出的网线数}\div\text{pin\_capacity}(R)$ 升高，大量网线从同一小区域涌出，demand/capacity 飙升，成为拥塞热点。</figcaption>
 </figure>
 
+两张图接着说明「密度不是越高越好」，以及同一个网表换一种打包会差多少。
+
+<figure markdown>
+  ![打包密度的两面性：太稀和太密都坏](../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
+  <figcaption>三档对比：太低（$\rho\approx0.2$）时资源浪费、单元分散，网线变长、HPWL 增大、搜索空间变大，延时跟着上升；适中（$\rho\approx0.6-0.8$）时资源利用率与引脚压力平衡，线长合理、局部拥塞可控，布线协商轮次少、收敛平稳；太高（$\rho\approx1.0$）时引脚成为瓶颈，$over(n)$ 集中在少数区域，协商轮次与拆线重布都变多，时序恶化。底部的打包目标同时约束面积、线长与拥塞：$\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$。</figcaption>
+</figure>
+
+<figure markdown>
+  ![同一个网表，两种打包](../assets/figures/fpga-pack/fpga-pack-04-two-packings.webp)
+  <figcaption>4 个 LUT、每个输出都要送到 SLICE 外部：打包 A 把四个 LUT 塞进同一个 SLICE0，四个输出挤在 F0~F3 上，出 SLICE 的通道 demand=4、capacity=2、$over=2$，四根线被迫分散绕行；打包 B 分成两个 SLICE，每个只需引两根，demand=2、capacity=2、$over=0$。同样的 4 个 LUT、同样的网线，打包 B 的布线难度远低于 A。</figcaption>
+</figure>
+
 ## 五、读时序报告
 
 布完线，nextpnr 会打印每个时钟域的最差可达频率。输出形态大致如下（数值是示例值，随器件、版本、随机种子变化）：

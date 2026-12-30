@@ -163,6 +163,85 @@ Spacing is not an aesthetic question but a capacitance one: the closer two wires
   <figcaption>The process can be quantified: round 0 has wires squeezed to $s=1.0\,s_{\min}$ with the halo penalty at its highest; round $k$ has them pushed out to $s=1.8\,s_{\min}$ with the penalty falling but still adjusting; at convergence $s\ge 2.5\,s_{\min}$, no spacing violations remain, and $\sum\text{halo}(e)$ decreases monotonically along the iterations. The stopping rule at the bottom: zero spacing violations, or a total cost change below a threshold for $K$ consecutive rounds.</figcaption>
 </figure>
 
+## The four costs of congestion
+
+Congestion is not a synonym for "routing failed"; it is a bill that arrives in layers — first making every wire more expensive, then slowing the iterations, then eating the timing budget, and finally turning into DRC and yield problems.
+
+<figure markdown>
+  ![Layer one: detours make wires longer](../assets/figures/routing/congestion-01-detour.webp)
+  <figcaption>Wires are pushed out of hot regions: they get longer, need more vias, and are forced onto higher metal layers. The two magnitudes given in the figure are +20% to +40% wirelength and +15% to +30% vias. The bottom line states the essence of this layer — congestion does not make routing fail outright; it first makes every wire more expensive.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Layer two: iterations converge slowly or not at all](../assets/figures/routing/congestion-02-convergence.webp)
+  <figcaption>Each round raises the congestion cost and pushes nets to detour until $over(n)$ reaches zero at every node: $over=3$ at round 0, $over=1$ during rounds 1–3, and zero only by rounds 4–6. The curve below plots total overflow falling over rounds; the heavier the congestion, the slower the fall, with rounds and runtime growing together — and if overflow is still nonzero past the iteration limit, routing is declared failed.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Layer three: detours eat the timing budget](../assets/figures/routing/congestion-03-timing-budget.webp)
+  <figcaption>The same critical path: without congestion its delay is 1.2 ns and slack +0.6 ns; with congestion it is forced to detour, delay grows to 2.1 ns and slack turns to −0.3 ns. The timeline marks "the part the detour ate" separately — congestion is not merely a detour problem, it consumes the margin of the critical path, after which only timing-driven preemption can recover resources.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Layer four: DRC and yield risk](../assets/figures/routing/congestion-04-drc-yield.webp)
+  <figcaption>When there is not enough room, wires are squeezed together: neighbours get too close, raising crosstalk and short risk (spacing violations); too many stacked vias bring antenna effects that need diodes or layer jumps; and repeated layer jumps add vias and resistance. The bottom spells out the chain: congestion → detours and squeezing → DRC violations → repair iterations → more area and cost.</figcaption>
+</figure>
+
+## Negotiated congestion: prices instead of prohibitions
+
+<figure markdown>
+  ![Negotiated congestion: prices instead of prohibitions](../assets/figures/routing/negotiate-01-price.webp)
+  <figcaption>Each resource $n$ keeps three quantities: $\text{usage}(n)$ nets currently on it, $\text{cap}(n)$ its capacity, and $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$. The cost is $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$, where $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ accumulates history and $p(n)=1+\gamma\cdot\text{over}(n)$ is the present penalty. Round 0 lets all three nets crowd n5 ($over=3$); rounds 1–2 raise the price and e2 re-routes itself; by round 3 it converges to $over=0$. The footnote is tuning experience: too small a $\mu$ converges slowly, too large pushes wires away from sensible regions too early, and $\gamma$ sets the immediate penalty strength.</figcaption>
+</figure>
+
+<figure markdown>
+  ![A worked example converging in two rounds](../assets/figures/routing/negotiate-02-example.webp)
+  <figcaption>A computable 3×3 example: $\text{cap}=1$, $b=1$, $\mu=0.5$, $\gamma=1$, routing in priority order e3 → e2 → e1. Round 0 allows the conflict, so e2 lands on n5 and $over=1$ is not yet converged; then $h(n5)=0+0.5\times1=0.5$, $p(n5)=1+1\times1=2$, $\text{cost}(n5)=(1+0.5)\times2=3$, and in round 1 e2 detours, giving $over=0$. One sentence at the bottom: negotiation never forbids e2 from using n5, it only raises the price from 1 to 3 and lets e2 do its own arithmetic.</figcaption>
+</figure>
+
+## Rip-up and preemption: when to break things
+
+Negotiation waits a round and lets the net re-route itself; when a critical net has no path at all, the wires in its way must be torn up on the spot.
+
+<figure markdown>
+  ![Rip-up and re-route: freeing resources directly](../assets/figures/routing/ripup-01-overview.webp)
+  <figcaption>Four steps: a critical net has nowhere to go → compare criticality $\text{priority}(e)=1/\max(\varepsilon,\text{slack}_e)$ (the smaller the slack, the more critical, the later it is torn up) → tear up the blocking net $e_b$ and put it back in the queue → handle cascades ($e_b$'s new path may in turn displace $e_d$), with a retry cap $N_{\text{cap}}$ to guarantee termination. The comparison at the top matters: negotiation is soft, global, and across rounds; rip-up is hard, local, and immediate.</figcaption>
+</figure>
+
+<figure markdown>
+  ![A rip-up and re-route example](../assets/figures/routing/ripup-02-example.webp)
+  <figcaption>Both candidate paths for the critical net e3 are occupied (e1 holds n5, e2 holds n8), so A* finds no legal path. Comparing criticality — e3 at slack −0.5 ns, e2 at +1.0 ns, e1 at +2.0 ns — the least critical e1 is torn up, e3 takes n5, and e1 re-enters the queue; if e1 is blocked again after re-routing, the next-most-slack net is torn up, the retry counter increments, and once it passes $N_{\text{cap}}$ (say 50) the attempt is marked failed.</figcaption>
+</figure>
+
+<figure markdown>
+  ![A timing-driven preemption example](../assets/figures/routing/preempt-01-example.webp)
+  <figcaption>The test is $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$ with margin 0.2 ns in the example. Case one: the critical net e3 has slack −0.8 ns and the non-critical e2 +1.5 ns, so $-0.8+0.2=-0.6<1.5$ holds and e3 keeps n5 while e2 may not preempt. Case two: e3 is not violating but already tight, and $0.1+0.2=0.3<2.0$ holds as well, so e2 is torn up to let e3 keep the short path. The footnote corrects a common misunderstanding: preemption protects the net that is already violating (or about to), it does not let a non-critical net steal from it.</figcaption>
+</figure>
+
+## Steiner trees and A*: topology first, paths second
+
+A multi-pin net answers two questions at once — what shape to build (topology) and which grid points each edge runs through (paths).
+
+<figure markdown>
+  ![Steiner tree and A*: a two-layer division of labour](../assets/figures/routing/steiner-01-division.webp)
+  <figcaption>The Steiner tree owns the topological skeleton: input is all pin coordinates, output is a tree with its tree edges, and the metric is Manhattan distance / HPWL. A* owns the concrete routing: input is one tree edge's endpoints, the resource graph, and the cost function; output is that edge's actual path; and the metrics are capacity, congestion, delay, and halo. Both "one alone does not work" notes are explicit: A* alone needs $O(n^2)$ pairwise searches that do not coordinate and readily reuse the same resources, while a Steiner tree alone works in ideal geometric space, knows nothing about capacity or congestion, and can only say the net *should* connect, not that it *can*. The interface between them is the tree edge.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Tree first, then paths: the tree is A*'s input](../assets/figures/routing/steiner-02-flow.webp)
+  <figcaption>Three steps: build the Steiner tree (pin coordinates in, $n-1$ tree edges out); run A* on each tree edge (endpoints, resource graph, and $\text{cost}(n)$ in, the actual path out); then merge the paths and update $\text{usage}(n)$ — sharing at Steiner points is deduplicated so the resources are counted once. The footnote: A*'s endpoints come from the Steiner tree, and A*'s cost function comes from the router's congestion and timing models.</figcaption>
+</figure>
+
+<figure markdown>
+  ![How tree and A* influence each other](../assets/figures/routing/steiner-03-interplay.webp)
+  <figcaption>Tree → A*: shorter tree edges that hug routable geometry shrink A*'s search space; the placement of shared trunks decides which resources are reused and therefore the congestion pattern; and a tree close to its theoretical lower bound leaves more room for A* to detour. A* → tree: a tree edge that fails repeatedly shows the topology is infeasible on the resource graph, so the tree can be rebuilt, the shared trunk moved, or the edge order changed, and the next round builds the tree with the updated congestion information $h(n)$ and $p(n)$. The two layers iterate in alternation.</figcaption>
+</figure>
+
+<figure markdown>
+  ![One net: the tree fixes topology, A* fixes routes](../assets/figures/routing/steiner-04-example.webp)
+  <figcaption>A four-pin net walked through once: p1–p4 are first joined into a tree centred on the Steiner point S(3,2); A* then runs edge by edge, detouring around obstacles (the p4 branch is pushed away by one at the bottom right); finally the paths are merged and deduplicated at S, counting capacity once. The footnote explains a detail: A* keeps the Manhattan heuristic, matching the Steiner tree's metric, which keeps it admissible.</figcaption>
+</figure>
+
 ## Next
 
 The wires are drawn, `route_drc.rpt` is empty, and timing has been re-reported. But this is still an in-process estimate: the router used a simplified RC model and checked only part of the rules. The real verdict comes from an independent signoff flow, in [3.5 Signoff and Handoff](12-signoff.md).

@@ -44,6 +44,20 @@ description: 时序图只说明谁连谁，每个延迟数都是查出来的：�
   <figcaption>一个 MMCM 同时给出 83.33 MHz 与 166.67 MHz 两个输出：若模型只覆盖其中一个域，或者把跨域那条 6 ns 的路径整个漏掉，工具照样会打印「时序满足」，而硬件读 ROM 会读错。工具说满足，前提是模型覆盖到了那条路径——频率的可信度不会超过模型的可信度。</figcaption>
 </figure>
 
+## 两种时钟模式与沿对
+
+延迟给了边，还差一件事：时钟沿从哪算、跟哪个沿比。
+
+<figure markdown>
+  ![时序传播：时钟、到达时间与要求时间](../assets/figures/sta/timing-model-06-clock-modes.webp)
+  <figcaption>上半部分对比两种时钟模式：Ideal（理想，默认，布局布线之前用）把时钟网络延迟破弃、skew 记 0；Propagated（传播，布局布线之后用）把时钟从源到发射与捕获触发器引脚的真实延迟都算进去，于是 $\text{clock skew}=t_d\text{ 捕获}-t_d\text{ 发射}$ 变成实测量。下半部分是两个方向：到达时间前向传播（每级用前一级的 transition 查本征延迟，形成「转换时间 → 延迟 → 新转换时间」的级联），要求时间后向传播（从输出端口/数据引脚出发，按建立或保持约束逐段扣减）。底部 $\text{slack}=\text{required}-\text{arrival}$，且两者都相对发射时钟沿记录。</figcaption>
+</figure>
+
+<figure markdown>
+  ![建立与保持检查：沿对、预算与多周期](../assets/figures/sta/timing-model-07-edge-pairs.webp)
+  <figcaption>检查的本质是「为每个终点找一对最接近的有效沿」：同一时钟下发射沿在 0、捕获沿在 period，相隔一个周期；setup 的预算是 $period$ 减去不确定性，判据是 $\text{slack}=\text{required}-\text{arrival}$，检查数据是否在捕获沿之前稳定；hold 方向相反，判据是 $\text{slack}=\text{arrival}-\text{required}$，检查数据不会过早覆盖。底部是 `set_multicycle_path N`：建立把捕获沿后移 $N-1$ 个周期，保持默认不变，显式 `-hold` 时把保持的捕获沿前移 $N$ 个周期；路径报告里能直接看到 `launch_edge`、`capture_edge`、`clock_skew` 与 `multicycle`，说明这条路径被给了几个周期。</figcaption>
+</figure>
+
 ## 下一步
 
 时序模型给的是名义值，真实硅片上还有偏差要计入，见 [3.7 OCV：片上变异](18-ocv.md)；而模型拿到的 RC 本身来自几何，见 [3.6 寄生提取（PEX）](17-pex.md)。
