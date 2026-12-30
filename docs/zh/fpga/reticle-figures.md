@@ -1,6 +1,6 @@
 ---
 title: 图解：reticle 后端
-description: 27 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，再到前端的统一 IR、工具链与时序模型。
+description: 31 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，再到前端的统一 IR、工具链与时序模型。
 ---
 
 # 图解：reticle 后端
@@ -16,6 +16,13 @@ description: 27 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA �
 
 两条路径共用同一份器件原语网表，区别只在谁来收尾：through 路径还要 `place::place()`、`route::route()`、`bitstream::generate()` 三步，最后得到 Bitstream。
 
+这张补上这些出路在代码里的组织方式：两条路径共用同一份统一中间表示。
+
+<figure markdown>
+  ![reticle 代码架构](../assets/figures/reticle/reticle-28-code-architecture.webp)
+  <figcaption>四层结构：输入层收 Verilog-2005 / SystemVerilog 与 VHDL-2008；前端层做词法、语法、语义分析与细化（Elaboration），两种语言都降级到同一个统一中间表示 IR；IR 层是架构枢纽——设计模型、验证器、可读 ID 与文本格式，仿真、综合、形式验证都从这里出发；再往下分成仿真路径（事件驱动 4-state、VCD/FST 输出、Rust 协同仿真 API）与综合实现路径（触发器/存储器/FSM 推断、AIG 逻辑优化、LUT/单元映射、综合后等价性检查，后端目标包括 FPGA 布局布线和 ASIC 的 Liberty/LEF/DEF/STA，以及 X-Ray/Apicula 比特流），形式验证另列有界模型检验、k-归纳与等价性检查。底注是贯穿支撑：IP 集成、工具链（LSP、构建缓存、HTML 原理图查看器）、C ABI 与 WebAssembly。</figcaption>
+</figure>
+
 ## 布局与布线：为 Cell 找 Site，为 Net 找 Pip
 
 <figure markdown>
@@ -24,6 +31,18 @@ description: 27 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA �
 </figure>
 
 布局的输出是 Placement（Cell → Site），布线的输出是每条 Net 使用的 Pip 集合。约束也在图上：LUT 只能落在 `kind = lut` 的 Site 上。
+
+布局在这套实现里展开成四步，从全局规划走到局部退火。
+
+<figure markdown>
+  ![reticle 布局：从全局规划到局部退火](../assets/figures/reticle/reticle-30-placement-stages.webp)
+  <figcaption>四行对应四件事：全局布局用解析法求解连续优化，快速给出单元的大致区域，提供确定性的下降能力；模拟退火随机移动单元、计算代价变化，以一定概率接受变差的解来跳出局部最优，代价函数为半周长线长 HPWL，随温度下降从全局探索收敛到局部最优；阈值接受与概率接受不同，只确定性地接受差值在阈值范围内的移动，由 `--place-refine wander` 启用，在最终布局前做一轮微调；时序驱动把时钟路径、时钟偏斜与多周期路径约束纳入布局估算，让关键路径优先优化。底部是这四步的执行顺序。</figcaption>
+</figure>
+
+<figure markdown>
+  ![reticle 布线：协商拥塞与拆线重布](../assets/figures/reticle/reticle-31-routing-loop.webp)
+  <figcaption>以 PathFinder 式的协商拥塞为顶层策略、A* 搜索具体路径，循环四步：构建 Steiner 树 → A* 路径搜索 → 拥塞代价更新 → 拆线重布，迭代直至无冲突。左侧说明协商拥塞：迭代初期允许网线过度使用共享资源，拥塞资源的代价随迭代上升，迫使后续搜索选择更宽松的路径；右侧说明拆线重布：当网线布不通、或关键网线需要被占用的资源时，拆掉不重要的网线让关键线先布，被拆网线重新排队重试并有上限保证终止。底注：Steiner 树为多引脚网线构建近似最优的最短连接树，A* 与 Gridless 支持无网格布线，按占用地图与线间距规则生成拆线走线。</figcaption>
+</figure>
 
 ## 四个基础名词：BEL / Tile / Pip / RTBS
 
@@ -208,6 +227,13 @@ RTBS 是比特流容器：4 字节魔数、紧凑自描述、内容与 `.asc` �
 <figure markdown>
   ![核心流程：从网表到时序收敛](../assets/figures/reticle/reticle-27-core-flow.webp)
   <figcaption>网表先进 pack（把细粒度单元装进 BEL），再 place（模拟退火式布局，代价含线长与时序），然后 route（协商式布线主循环，资源冲突时反复拆线重布），最后进 timing_closure 做时序收敛；收敛不达标就带着时序反馈回到布局与布线，形成闭环。四个阶段共享同一份架构数据（.arch 里的 grid 与 TileType），所以每一步都能算出真实的延迟与占用。</figcaption>
+</figure>
+
+把这条闭环再画成一张流水线，能看清每一步的输出是什么。
+
+<figure markdown>
+  ![子图 A：总流水线](../assets/figures/reticle/reticle-29-pipeline.webp)
+  <figcaption>综合后网表（IR + 约束）分三段：① 解析布局 → 模拟退火 → 阈值接受细化，输出每个单元的坐标 $(x,y)$；② 协商拥塞迭代（A* 搜索 + 拆线重布），输出每根网线的资源路径，也就是实际走线；③ 时序提取与 STA，算出每条路径的 slack、识别关键路径。若 slack 小于 0，就带着时序反馈回到布局与布线再跑，最后才输出比特流与报告。</figcaption>
 </figure>
 
 ## 时序模型：DelayModel 与三种实现

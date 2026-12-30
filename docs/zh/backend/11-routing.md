@@ -29,6 +29,28 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 全局布线把上面这个约束尽量满足；满足不了的格子就是溢出（overflow），会在报告里标成热点。
 
+布线真正要跑的是五步，全局与详细只是其中相邻的两步。
+
+<figure markdown>
+  ![布线的五个步骤](../assets/figures/routing/route-steps-01-five-steps.webp)
+  <figcaption>五步：布线前准备（读 DEF、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。下面一行是这张图的要点：相邻两步之间都会来回迭代，实际不是单向流水线。</figcaption>
+</figure>
+
+<figure markdown>
+  ![全局布线：先在网格上规划路径](../assets/figures/routing/route-steps-02-global.webp)
+  <figcaption>全局布线把芯片切成 G-cell 网格，只决定每根网线大致经过哪些格子、每格的容量占多少，不画实际金属线。它关心的是容量与拥塞：每根网线标出「已用容量 / 总容量」，超过容量的格子就是之后详细布线会失败的预警。</figcaption>
+</figure>
+
+<figure markdown>
+  ![详细布线：把路径变成真实金属线](../assets/figures/routing/route-steps-03-detailed.webp)
+  <figcaption>详细布线把全局路线落成真实的几何：在具体轨道上分配线段、在换层处插入通孔、把线接到标准单元的引脚上。这一步必须遵守每一层的设计规则，所以全局布线里「看起来有路」的走法，到这一层可能完全走不通。</figcaption>
+</figure>
+
+<figure markdown>
+  ![布线后检查：间距违规与修复](../assets/figures/routing/route-steps-04-post-check.webp)
+  <figcaption>布完要逐项检查：间距违例（两条线靠得太近）、短路（不同网络连到一起）、开路（本该连的没连上）。修复手段是局部改道或换层，每改一次都要重新检查受影响的区域——这也是布线很少一次收敛的原因。</figcaption>
+</figure>
+
 ## 术语
 
 | 术语 | 含义 |
@@ -43,6 +65,23 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 | DRC / DRV | 设计规则违例，前者指几何，后者也泛指时序侧的规则越限 |
 
 层方向交替的约定很关键：它让相邻层的走线天然正交，减少同向平行走线造成的串扰，也让「换层 = 转向」成为布线器的基本动作。
+
+网线（net）是整个布线问题的主角，它的计量口径值得先弄清楚。
+
+<figure markdown>
+  ![什么是网线](../assets/figures/routing/net-01-definition.webp)
+  <figcaption>一根网线 = 一个驱动端与它所有负载端共用的电气连接。左图例子里 A 驱动 B、C，算一根（net1，fanout=2）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。底部写明口径：网线数按连接关系统计，与引脚数不同，同一信号的多个负载仍算同一根网线。</figcaption>
+</figure>
+
+<figure markdown>
+  ![有多少网线：按 fanout 统计](../assets/figures/routing/net-02-count.webp)
+  <figcaption>网线数用 $\text{N\_net}=\text{引脚总数}-\text{驱动端重复计数}$ 算，例子里 4 个引脚、3 个连接关系，所以是 3 根网线。右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树与协商拥塞去分配资源。</figcaption>
+</figure>
+
+<figure markdown>
+  ![布线区域：层、轨道与通孔](../assets/figures/routing/route-layers-01-track-via.webp)
+  <figcaption>布线发生在堆叠的金属层里：相邻层的首选方向交替（横向、纵向），每条线只能走在自己层上的轨道里，跨层必须打通孔；标准单元占用的区域在上方留出布线通道。高层线宽大、电阻低，适合长距离与全局网络，但通孔本身也是电阻与良率风险。</figcaption>
+</figure>
 
 ## 一条规则有多细
 
@@ -144,6 +183,13 @@ report_wire_length
   <figcaption>STA 输出的每条路径 slack 被四处消费：时序报告按 slack 排序，列出最差的 N 条；布线反馈把 slack 变成网线权重 $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$，slack 越小权重越大；时序抢占判据是 $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$，满足时关键线可以抢非关键线的资源；拆线重布按 slack 排序，先拆 slack 大的。同一份 slack，驱动报告、权重、抢占与重布四处决策。</figcaption>
 </figure>
 
+同一个 slack，除了排序与权重，还会被当成回路里的反馈信号。
+
+<figure markdown>
+  ![时序反馈闭环](../assets/figures/routing/feedback-01-slack-loop.webp)
+  <figcaption>布局布线出结果后提取实际走线与单元延时，算出每条路径的 $\text{slack}=T_{\text{req}}-T_{\text{arr}}$；只要存在负 slack 的关键路径，就按 $w_e=1+\beta\cdot(1/\max(\varepsilon,\text{slack}_e))$ 提升关键网线权重，回填给布局代价 $C$ 与 A* 的 $h(n)$，重新布局布线，直到全部非负才判定时序收敛。底注：$\beta$ 控制时序驱动强度，$\varepsilon$ 防止除零，只有负 slack 或最紧的路径才被加权。</figcaption>
+</figure>
+
 ## 光晕：为什么要给邻近的线留空
 
 间距不是审美问题，而是电容问题：两条线靠得越近，耦合电容越大，串扰与延迟都跟着变。
@@ -199,6 +245,13 @@ report_wire_length
   <figcaption>一个 3×3 的可算例子：$\text{cap}=1$、$b=1$、$\mu=0.5$、$\gamma=1$，按优先级 e3→e2→e1 布线。迭代 0 允许冲突，e2 被放进 n5，$over=1$ 未收敛；于是 $h(n5)=0+0.5\times1=0.5$、$p(n5)=1+1\times1=2$、$\text{cost}(n5)=(1+0.5)\times2=3$，迭代 1 里 e2 绕行，$over=0$。底注一句话：协商没有禁止 e2 走 n5，只把价格从 1 抬到 3，让 e2 自己算账改道。</figcaption>
 </figure>
 
+把协商拥塞写成流程图，就是 PathFinder 那一套。
+
+<figure markdown>
+  ![布线协商拥塞（PathFinder）](../assets/figures/routing/negotiate-03-pathfinder-flow.webp)
+  <figcaption>初始化 $h(n)=0$、$p(n)=1$、$\text{usage}(n)=0$；对每根网线跑 A*，代价 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$；统计 $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$；全部归零即布线成功，否则更新历史与当前代价 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$、$p(n)=1+\gamma\cdot\text{over}(n)$ 后进入下一轮，直到收敛或达到迭代上限。底部把四个符号的口径固定下来：$b$ 基础代价、$h$ 历史拥塞、$p$ 当前惩罚、$u$ 使用量、$c$ 容量。</figcaption>
+</figure>
+
 ## 拆线重布与抢占：什么时候硬拆
 
 协商是「等下一轮让线自己改道」；当关键线根本无路可走时，必须当场拆掉阻挡它的线。
@@ -216,6 +269,13 @@ report_wire_length
 <figure markdown>
   ![时序驱动抢占的例子](../assets/figures/routing/preempt-01-example.webp)
   <figcaption>抢占的判据是 $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$，例子里 margin 取 0.2 ns。情形一：关键线 e3 的 slack 为 −0.8 ns、非关键线 e2 为 +1.5 ns，$-0.8+0.2=-0.6<1.5$ 成立，e3 保留 n5，e2 不得抢占。情形二：e3 虽不违例但已经很紧，$0.1+0.2=0.3<2.0$ 同样成立，于是拆 e2 让 e3 保住短路径。底注纠正一个常见误解：抢占保护的是已经违例（或即将违例）的关键线，不是让非关键线去抢它。</figcaption>
+</figure>
+
+单根网线的完整搜索过程可以画成一条判定链。
+
+<figure markdown>
+  ![A* 单网搜索与拆线重布](../assets/figures/routing/ripup-03-astar-flow.webp)
+  <figcaption>待布网线先由多引脚折成 Steiner 树拓扑，再对每条树边跑 A*：$f(n)=g(n)+h(n)$，$h(n)$ 取曼哈顿距离作为下界。找到路径就 $\text{usage}(n)$ 加一并继续；找不到就启动拆线重布——拆掉阻挡它的非关键网线，把它们放回搜索队列，重试次数受 $N_{\text{cap}}$ 限制。左下角的 Gridless 扩展说明无网格布线时还要给候选拐点加间距光晕项 $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$。</figcaption>
 </figure>
 
 ## Steiner 树与 A*：先定拓扑，再定路径
@@ -240,6 +300,15 @@ report_wire_length
 <figure markdown>
   ![同一根网线：树定拓扑，A* 定走线](../assets/figures/routing/steiner-04-example.webp)
   <figcaption>四引脚网线走一遍：先把 p1~p4 连成一棵以 Steiner 点 S(3,2) 为中心的树；再逐边跑 A*，遇到障碍就绕（右下角的 p4 分支被障碍顶开）；最后合并路径、在 S 处去重，容量只计一次。底注解释一个细节：A* 的启发函数仍用曼哈顿距离，与 Steiner 树的度量一致，从而保证可采纳性（admissible）。</figcaption>
+</figure>
+
+## 布线后优化：压缩线长与修时序
+
+线全部布通不等于结束，最后还有一轮不改拓扑的收尾优化。
+
+<figure markdown>
+  ![布线后优化：时序与线长](../assets/figures/routing/route-opt-01-post-route.webp)
+  <figcaption>四类动作：压缩线长（把多余的绕行拉直）、时序修复（对关键路径改道或插缓冲）、线长压缩带来的附带收益（绕行减少，走容与功耗一起下降）、电迁移修复（对电流密度超限的线加宽或换到更高层）。底注提醒：每一次改动之后都要重新检查间距、短路与开路，优化不能以引入新违例为代价。</figcaption>
 </figure>
 
 ## 下一步

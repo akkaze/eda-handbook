@@ -29,6 +29,28 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 Global routing satisfies this as far as it can; cells it cannot satisfy are overflow, reported as hotspots.
 
+Routing really runs five steps, and global and detailed are only two adjacent ones.
+
+<figure markdown>
+  ![The five steps of routing](../assets/figures/routing/route-steps-01-five-steps.webp)
+  <figcaption>Five steps: preparation (read the DEF, process files, and timing constraints; build the grid and resource graph) → global routing (plan the rough path on the grid) → detailed routing (assign concrete tracks and vias) → spacing and short repair (local detours or layer changes) → post-route optimization (compress wirelength, fix timing). The line underneath is the point: adjacent steps loop back into each other, so this is not a one-way pipeline.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Global routing: planning the path on a grid](../assets/figures/routing/route-steps-02-global.webp)
+  <figcaption>Global routing cuts the die into G-cell tiles and decides only which tiles each net roughly passes through and how much capacity it consumes per tile — no actual metal is drawn. Capacity and congestion are what it cares about: each net is annotated with used over total capacity, and an over-capacity tile is a warning that detailed routing will fail there later.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Detailed routing: turning paths into real metal](../assets/figures/routing/route-steps-03-detailed.webp)
+  <figcaption>Detailed routing turns the global path into real geometry: assign segments to specific tracks, insert vias where layers change, and connect the wire to the standard-cell pins. This step must obey every layer's design rules, which is why a route that "looked available" in global routing can be impossible here.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Post-route checks: spacing violations and repair](../assets/figures/routing/route-steps-04-post-check.webp)
+  <figcaption>After routing, check item by item: spacing violations (two wires too close), shorts (different nets joined), and opens (a connection that should exist and does not). Repair means local detours or layer changes, and each change forces a re-check of the affected region — which is why routing rarely converges in one pass.</figcaption>
+</figure>
+
 ## Vocabulary
 
 | Term | Meaning |
@@ -43,6 +65,23 @@ Global routing satisfies this as far as it can; cells it cannot satisfy are over
 | DRC / DRV | design rule violations: the former geometric, the latter also covering timing-side limits |
 
 The alternating-direction convention matters: adjacent layers are naturally orthogonal, which reduces parallel-run crosstalk and makes "change layer = turn" the router's basic move.
+
+A net is the protagonist of the whole routing problem, so its accounting is worth pinning down first.
+
+<figure markdown>
+  ![What a net is](../assets/figures/routing/net-01-definition.webp)
+  <figcaption>A net is the electrical connection shared by one driver and all of its loads. In the example, A drives B and C, which counts as one net (net1, fanout=2); D drives a flip-flop, another net (net2); the segment crossing a module boundary is net3. The footnote states the convention: nets are counted from connection relationships, not pin counts, so several loads on one signal remain one net.</figcaption>
+</figure>
+
+<figure markdown>
+  ![How many nets, counted by fanout](../assets/figures/routing/net-02-count.webp)
+  <figcaption>Nets are counted as $\text{N\_net}=\text{total pins}-\text{repeated driver count}$; the example has 4 pins and 3 connection relationships, hence 3 nets. The fanout histogram on the right (values illustrative, not measured) shows that most nets drive only one or two loads and the average fanout is small, while the few high-fanout nets are exactly the ones that need Steiner trees and negotiated congestion to allocate resources.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The routing region: layers, tracks, and vias](../assets/figures/routing/route-layers-01-track-via.webp)
+  <figcaption>Routing happens in a stack of metal layers: the preferred direction alternates between adjacent layers (horizontal, vertical), every wire must sit on a track in its own layer, and changing layers requires a via; the area occupied by standard cells leaves routing channels above. Upper layers have wider wires and lower resistance, which suits long-distance and global nets, but a via is itself a source of resistance and yield risk.</figcaption>
+</figure>
 
 ## How fine a rule really is
 
@@ -144,6 +183,13 @@ A router does not treat every wire equally; the global priority signal it works 
   <figcaption>The slack of every path from STA is consumed in four places: the timing report sorts by slack and lists the worst N paths; routing feedback turns slack into a net weight $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$, the smaller the slack the larger the weight; the timing preemption test $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$ lets a critical wire take resources from a non-critical one; and rip-up and re-route orders by slack, tearing up the largest first. One slack number, four decisions.</figcaption>
 </figure>
 
+Beyond ordering and weighting, the same slack also acts as the feedback signal in the loop.
+
+<figure markdown>
+  ![The timing feedback loop](../assets/figures/routing/feedback-01-slack-loop.webp)
+  <figcaption>Once placement and routing produce a result, real wire and cell delays are extracted and every path's $\text{slack}=T_{\text{req}}-T_{\text{arr}}$ is computed; as long as critical paths have negative slack, net weights are raised by $w_e=1+\beta\cdot(1/\max(\varepsilon,\text{slack}_e))$ and fed back into the placement cost $C$ and A*'s $h(n)$, then placement and routing run again until everything is non-negative and timing is declared closed. Footnotes: $\beta$ sets the timing-driven strength, $\varepsilon$ prevents division by zero, and only negative or tightest paths get extra weight.</figcaption>
+</figure>
+
 ## Halo: why neighbouring wires need room
 
 Spacing is not an aesthetic question but a capacitance one: the closer two wires run, the larger the coupling capacitance, and crosstalk and delay follow it.
@@ -199,6 +245,13 @@ Congestion is not a synonym for "routing failed"; it is a bill that arrives in l
   <figcaption>A computable 3×3 example: $\text{cap}=1$, $b=1$, $\mu=0.5$, $\gamma=1$, routing in priority order e3 → e2 → e1. Round 0 allows the conflict, so e2 lands on n5 and $over=1$ is not yet converged; then $h(n5)=0+0.5\times1=0.5$, $p(n5)=1+1\times1=2$, $\text{cost}(n5)=(1+0.5)\times2=3$, and in round 1 e2 detours, giving $over=0$. One sentence at the bottom: negotiation never forbids e2 from using n5, it only raises the price from 1 to 3 and lets e2 do its own arithmetic.</figcaption>
 </figure>
 
+Written as a flow chart, negotiated congestion is the PathFinder scheme.
+
+<figure markdown>
+  ![Negotiated congestion (PathFinder)](../assets/figures/routing/negotiate-03-pathfinder-flow.webp)
+  <figcaption>Initialise $h(n)=0$, $p(n)=1$, $\text{usage}(n)=0$; run A* for every net with cost $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$; tally $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$; if everything is zero routing succeeded, otherwise update history and present cost with $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ and $p(n)=1+\gamma\cdot\text{over}(n)$ and go round again until convergence or the iteration limit. The footer fixes the four symbols: $b$ base cost, $h$ historical congestion, $p$ present penalty, $u$ usage, $c$ capacity.</figcaption>
+</figure>
+
 ## Rip-up and preemption: when to break things
 
 Negotiation waits a round and lets the net re-route itself; when a critical net has no path at all, the wires in its way must be torn up on the spot.
@@ -216,6 +269,13 @@ Negotiation waits a round and lets the net re-route itself; when a critical net 
 <figure markdown>
   ![A timing-driven preemption example](../assets/figures/routing/preempt-01-example.webp)
   <figcaption>The test is $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$ with margin 0.2 ns in the example. Case one: the critical net e3 has slack −0.8 ns and the non-critical e2 +1.5 ns, so $-0.8+0.2=-0.6<1.5$ holds and e3 keeps n5 while e2 may not preempt. Case two: e3 is not violating but already tight, and $0.1+0.2=0.3<2.0$ holds as well, so e2 is torn up to let e3 keep the short path. The footnote corrects a common misunderstanding: preemption protects the net that is already violating (or about to), it does not let a non-critical net steal from it.</figcaption>
+</figure>
+
+The full search for a single net becomes a chain of decisions.
+
+<figure markdown>
+  ![A* search for one net and rip-up](../assets/figures/routing/ripup-03-astar-flow.webp)
+  <figcaption>The pending net is first collapsed into a Steiner tree topology over its pins, then A* runs on each tree edge with $f(n)=g(n)+h(n)$ and $h(n)$ the Manhattan distance as the lower bound. Find a path and $\text{usage}(n)$ increments and work continues; find none and rip-up starts — the non-critical nets blocking it are torn up and put back in the search queue, with retries bounded by $N_{\text{cap}}$. The Gridless note at the bottom left adds that without a grid every candidate bend also needs a spacing halo term $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$.</figcaption>
 </figure>
 
 ## Steiner trees and A*: topology first, paths second
@@ -240,6 +300,15 @@ A multi-pin net answers two questions at once — what shape to build (topology)
 <figure markdown>
   ![One net: the tree fixes topology, A* fixes routes](../assets/figures/routing/steiner-04-example.webp)
   <figcaption>A four-pin net walked through once: p1–p4 are first joined into a tree centred on the Steiner point S(3,2); A* then runs edge by edge, detouring around obstacles (the p4 branch is pushed away by one at the bottom right); finally the paths are merged and deduplicated at S, counting capacity once. The footnote explains a detail: A* keeps the Manhattan heuristic, matching the Steiner tree's metric, which keeps it admissible.</figcaption>
+</figure>
+
+## Post-route optimization: compress wirelength, fix timing
+
+Routing everything does not end the job; a final pass tidies up without changing the topology.
+
+<figure markdown>
+  ![Post-route optimization: timing and wirelength](../assets/figures/routing/route-opt-01-post-route.webp)
+  <figcaption>Four kinds of action: compress wirelength (straighten unnecessary detours), repair timing (re-route or insert buffers on critical paths), collect the side benefits of compression (less detouring means lower routing demand and power), and repair electromigration (widen wires over the current-density limit or move them to a higher layer). The footnote warns that every change must be followed by a fresh spacing, short, and open check — optimization may not introduce new violations.</figcaption>
 </figure>
 
 ## Next

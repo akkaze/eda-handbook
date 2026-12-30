@@ -90,6 +90,23 @@ A floorplan fixes the site before placement. Four jobs belong to this step:
 
 They share one skeleton: solve ignoring overlap → measure density overflow → add the penalty and solve again → repeat until overflow is below threshold, then hand over to legalization. The differences are mostly how density is measured and which optimiser is used.
 
+Analytic placement gives the global view and annealing the local one; in an implementation that division is three stages.
+
+<figure markdown>
+  ![Three placement stages: analytic, annealing, threshold accepting](../assets/figures/place/anneal-01-three-stages.webp)
+  <figcaption>B1 global analytic placement solves the continuous optimisation $\min\sum_e w_e\cdot\text{HPWL}(e)$ to get each cell's rough region quickly; B2 simulated annealing accepts worse solutions with probability $P=\exp(-\Delta C/T)$ and converges as the temperature falls with $T_{k+1}=\alpha\cdot T_k$; B3 threshold-accepting refinement (Wander) deterministically accepts moves with $\Delta C\le\theta$ for a final pass that avoids annealing prematurely. On the right is the placement cost shared by all three: $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$, where the timing weight $w_c$ comes from critical-path slack.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The simulated annealing inner loop](../assets/figures/place/anneal-02-inner-loop.webp)
+  <figcaption>Each inner step: pick a random cell, move it to a random new position, and compute $\Delta C=C(S')-C(S)$; accept outright if $\Delta C\le0$, otherwise accept with probability $P=\exp(-\Delta C/T)$ — that is what lets annealing escape a local optimum. After the inner steps are exhausted the temperature drops by $T\leftarrow\alpha\cdot T$ ($\alpha\approx0.95$), and the run ends at $T<T_{\min}$ or after no improvement for a long stretch. The three parameters on the right: $T_0$ chosen for an initial acceptance rate near 0.8, $T_{\min}$ the stopping temperature, and $N_{\text{inner}}$ the inner steps per temperature.</figcaption>
+</figure>
+
+<figure markdown>
+  ![How the layout evolves as the temperature falls](../assets/figures/place/anneal-03-temperature.webp)
+  <figcaption>The same cells at four temperatures: while hot, almost every move is accepted and the layout roams widely through the solution space; as the temperature falls, worse moves are accepted less often and the layout gathers into clusters; when cold, only improvements are accepted and it settles into a local optimum. The figure explains one thing: annealing's result depends on the cooling schedule and the random seed, so the same netlist can produce different placements.</figcaption>
+</figure>
+
 ## A pass through OpenROAD
 
 ```tcl

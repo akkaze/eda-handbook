@@ -1,6 +1,6 @@
 ---
 title: Figures: the reticle back end
-description: Twenty-seven reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — then the front end's unified IR, toolchain, and timing model.
+description: Thirty-one reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — then the front end's unified IR, toolchain, and timing model.
 ---
 
 # Figures: the reticle back end
@@ -16,6 +16,13 @@ This page collects the reference slides behind [4.3 Why FPGA Routing Is Slow](ro
 
 Both paths share the same primitive netlist; only the finisher differs. The through path still needs `place::place()`, `route::route()`, and `bitstream::generate()` before it has a Bitstream.
 
+This one adds how those exits are organised in code: both paths share the same unified IR.
+
+<figure markdown>
+  ![The reticle code architecture](../assets/figures/reticle/reticle-28-code-architecture.webp)
+  <figcaption>Four layers: the input layer takes Verilog-2005 / SystemVerilog and VHDL-2008; the front-end layer does lexing, parsing, semantics, and elaboration, lowering both languages into one unified IR; the IR layer is the structural hub — design model, verifier, readable IDs, and text format, with simulation, synthesis, and formal verification all starting from it; below that it splits into a simulation path (event-driven 4-state, VCD/FST output, a Rust co-simulation API) and a synthesis/implementation path (flip-flop, memory, and FSM inference, AIG logic optimisation, LUT/cell mapping, post-synthesis equivalence checking, with back-end targets for FPGA place-and-route and ASIC Liberty/LEF/DEF/STA, plus X-Ray/Apicula bitstreams), while formal verification is listed separately with bounded model checking, k-induction, and equivalence checking. The footer lists the cross-cutting support: IP integration, tooling (LSP, build cache, HTML schematic viewer), the C ABI, and WebAssembly.</figcaption>
+</figure>
+
 ## Placement and routing: a Site for each Cell, a Pip path for each Net
 
 <figure markdown>
@@ -24,6 +31,18 @@ Both paths share the same primitive netlist; only the finisher differs. The thro
 </figure>
 
 Placement emits a Placement (Cell → Site); routing emits the set of Pips each Net uses. The constraint is visible in the picture too: a LUT can only sit in a Site with `kind = lut`.
+
+In this implementation placement unfolds into four steps, from global planning down to local annealing.
+
+<figure markdown>
+  ![reticle placement: from global planning to local annealing](../assets/figures/reticle/reticle-30-placement-stages.webp)
+  <figcaption>Four rows, four jobs: global placement solves the continuous optimisation analytically to get rough regions quickly and offers deterministic descent; simulated annealing moves cells at random, evaluates the cost change, and accepts worse solutions with some probability to escape local optima, with half-perimeter wirelength HPWL as the cost, converging from global exploration to a local optimum as the temperature falls; threshold accepting differs from probabilistic acceptance in that it only takes moves within a threshold deterministically, enabled by `--place-refine wander`, as a final touch-up before the last placement round; and timing-driven placement folds clock paths, clock skew, and multicycle constraints into the placement estimate so critical paths are optimised first. The bottom row is the execution order of those four steps.</figcaption>
+</figure>
+
+<figure markdown>
+  ![reticle routing: negotiated congestion and rip-up](../assets/figures/reticle/reticle-31-routing-loop.webp)
+  <figcaption>PathFinder-style negotiated congestion on top and A* searching concrete paths below, in a four-step loop: build the Steiner tree → A* path search → congestion cost update → rip-up and re-route, iterating until there are no conflicts. The left note explains negotiation: early iterations allow nets to overuse shared resources, and the cost of congested resources rises with each iteration, forcing later searches onto looser paths. The right note explains rip-up: when a net cannot be routed, or a critical net needs resources that are taken, unimportant nets are torn up so the critical one goes first, and the torn-up nets rejoin the queue with a retry cap that guarantees termination. Footnotes: the Steiner tree builds an approximately optimal shortest connection tree for multi-pin nets, and A* with Gridless mode supports gridless routing, generating torn-up routes from an occupancy map and spacing rules.</figcaption>
+</figure>
 
 ## Four basic nouns: BEL / Tile / Pip / RTBS
 
@@ -208,6 +227,13 @@ The earlier sections split the stages apart; this one joins all four into a sing
 <figure markdown>
   ![The core flow: from netlist to timing closure](../assets/figures/reticle/reticle-27-core-flow.webp)
   <figcaption>The netlist goes into pack (fine-grained cells pushed into BELs), then place (annealing-style placement whose cost includes wirelength and timing), then route (the negotiated routing loop that rips up and re-routes while resources conflict), and finally into timing_closure; if closure is not met, timing feedback sends it back to placement and routing, closing the loop. All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.</figcaption>
+</figure>
+
+Drawn as a pipeline, the same loop shows what each stage produces.
+
+<figure markdown>
+  ![Sub-figure A: the overall pipeline](../assets/figures/reticle/reticle-29-pipeline.webp)
+  <figcaption>The post-synthesis netlist (IR plus constraints) runs through three stages: (1) analytic placement → simulated annealing → threshold-accepting refinement, producing a coordinate $(x,y)$ for every cell; (2) the negotiated congestion loop (A* search plus rip-up and re-route), producing each net's resource path — the actual routing; (3) timing extraction and STA, computing every path's slack and identifying the critical paths. If slack is negative, timing feedback sends the design back to placement and routing for another pass, and only then are the bitstream and reports emitted.</figcaption>
 </figure>
 
 ## The timing model: DelayModel and its three implementations
