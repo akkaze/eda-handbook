@@ -158,6 +158,54 @@ Reasons an ASIC is mandatory:
 
 One rule of thumb worth keeping: **validate on an FPGA before you tape out.** Nearly every successful ASIC shipped its first working version on an FPGA; going straight to silicon with an unproven architecture is an expensive way to learn.
 
+## 8. How fast, and at which layer
+
+"FPGAs are fast" is usually used at the wrong layer: it can mean the tools run quickly, or it can mean the time from idea to a working board is short. Those are not the same question.
+
+<figure markdown>
+  ![First ask which kind of fast you mean](../assets/figures/fpga-basics/fpga-speed-01-what-kind.webp)
+  <figcaption>The word "fast" split into two measures: tool runtime (how long one place-and-route takes) and overall turnaround (from a frozen design to a usable result). FPGA and ASIC answer differently under each, and mixing them produces contradictory conclusions.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Pure tool runtime](../assets/figures/fpga-basics/fpga-speed-02-tool-runtime.webp)
+  <figcaption>Comparing tool runtime alone: the FPGA toolchain is quicker, but the ASIC side has the higher ceiling. Each curve wins over a range, and the larger the design the more the answer tilts toward ASIC.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Overall turnaround](../assets/figures/fpga-basics/fpga-speed-03-turnaround.webp)
+  <figcaption>On overall turnaround the FPGA wins outright: no masks, no tapeout — a new revision means re-running the tools and re-programming the board, while the ASIC path also carries fabrication and packaging time.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The root of the difference: problem structure and constraint dimensions](../assets/figures/fpga-basics/fpga-speed-04-why-different.webp)
+  <figcaption>The gap is not about which tool is better written but about the problem: an FPGA is a combinatorial optimisation over fixed discrete resources (LUTs, FFs, pips), an ASIC a physical optimisation over continuous geometry — the first has a discrete, parallelisable search space, the second carries real continuous constraints.</figcaption>
+</figure>
+
+## 9. Clock networks and BUFG
+
+An FPGA clock does not travel on ordinary routing, and this is where it differs most from an ASIC clock tree.
+
+<figure markdown>
+  ![Why a BUFG is inserted](../assets/figures/fpga-clock/fpga-clock-06-why-bufg.webp)
+  <figcaption>One clock source, two ways to connect it: without a BUFG the four branches each run on their own fabric wire, giving large skew and long delay; with a BUFG they run on the global clock network, which is physically symmetric, so skew is small. The rules below are practical: insert a BUFG when fanout exceeds 8, force one when the target is an MMCM/PLL input, and do not insert one on the MMCM feedback path (CLKFBOUT to CLKFBIN) — keep it direct.</figcaption>
+</figure>
+
+<figure markdown>
+  ![BUFG: the global clock buffer](../assets/figures/fpga-clock/fpga-clock-07-bufg.webp)
+  <figcaption>A BUFG feeds the clock into the global clock network laid out at manufacture and fans it out to hundreds of flip-flops. Against an ordinary buffer it uses dedicated global wiring and is physically symmetric, so skew is guaranteed by device structure rather than computed in software; the price is scarcity (about 32 in a 7-series device, for example), and once they are gone no more can be allocated.</figcaption>
+</figure>
+
+<figure markdown>
+  ![A buffer and a BUFG side by side](../assets/figures/fpga-clock/fpga-clock-08-buffer-vs-bufg.webp)
+  <figcaption>Six rows separate them: a plain gate circuit that can sit anywhere versus a hard resource at fixed positions; any signal (data, address, reset) versus clocks only; ordinary fabric wiring versus a dedicated symmetric network; skew that follows path length versus skew guaranteed by hardware; unlimited versus limited (32, for example); and the typical use — raising fanout and drive versus fanout above 8 or an MMCM/PLL input. A BUFG trades quantity and flexibility for low skew across the whole device.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Costs and limits](../assets/figures/fpga-clock/fpga-clock-09-cost-limits.webp)
+  <figcaption>More buffers is not better: each inserted stage adds its own delay, so over-inserting slows the path; BUFGs are finite and cannot be reallocated once used; and different buffer instances carry process variation that STA must account for from real propagation delay. The two checklists below give the cases to insert (fanout above 8, an MMCM/PLL input, a clock that must cover a large area) and the cases not to (the MMCM feedback path, small fanout on a short path, ordinary data signals).</figcaption>
+</figure>
+
 ## Next
 
 That is the theory. [4.2 A full pass with nextpnr](14-nextpnr.md) walks this chain on the command line: from a JSON netlist to an `.asc`, and then to a `.bin` you can load onto a board.

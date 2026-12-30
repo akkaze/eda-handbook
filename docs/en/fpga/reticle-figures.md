@@ -1,6 +1,6 @@
 ---
 title: Figures: the reticle back end
-description: Twenty-two reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — closing with the front end's unified IR and toolchain.
+description: Twenty-six reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — then the front end's unified IR, toolchain, and timing model.
 ---
 
 # Figures: the reticle back end
@@ -199,6 +199,30 @@ Everything above is the back end. These last two figures go back upstream: Veril
 <figure markdown>
   ![Four tool faces: synthesis, formal, timing, and IP integration](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
   <figcaption>Four cards for the four tool faces built on that IR: synth in three steps (behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates; an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG; technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping); formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD; timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers); IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.</figcaption>
+</figure>
+
+## The timing model: DelayModel and its three implementations
+
+A timing graph only says who connects to whom; knowing how slow each edge is requires weights on the edges, and those weights come from the timing model.
+
+<figure markdown>
+  ![Where the timing model sits in the reticle flow](../assets/figures/reticle/reticle-23-timing-model-position.webp)
+  <figcaption>Starting from the post-synthesis netlist: build the timing graph (nodes are pins, edges are cell arcs and net arcs) — at this point the edges carry connectivity only, no delay numbers; query DelayModel for each arc to get rising/falling × max/min plus slew, producing a weighted timing graph; STA then propagates arrival times forward and required times backward to obtain slack and $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$, $f_{\max}=1/T_{\min}$. Footnote: without a timing model the graph only says who connects to whom, and neither delay nor frequency can be produced.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The DelayModel interface answers only four questions](../assets/figures/reticle/reticle-24-delaymodel-interface.webp)
+  <figcaption>The interface is deliberately narrow: cell_arc (cell type, input pin, output pin, input slew, output load → rising/falling max, min, slew), net_arc (net and load → max_delay, min_delay), pin_capacitance (capacitance that affects the driver's delay), and constraint (flip-flop → setup, hold). The model does not know the graph topology, it is only queried; traversal belongs to STA, numbers belong to the model. The footnote: UnitModel, LibertyModel, and FpgaModel all implement these four queries.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The delay parameters each arc carries](../assets/figures/reticle/reticle-25-arc-delay-params.webp)
+  <figcaption>One cell arc's return value splits into two columns: rising max_delay 0.313 ns, min_delay 0.201 ns, slew 0.045 ns; falling 0.297 ns, 0.188 ns, 0.041 ns. The lower half shows chained propagation — cell A's output slew becomes cell B's input slew, so delay → slew → next delay forms a chain of dependencies. The footnote explains the split into max/min (setup walks the slowest path, hold the fastest) and into rising/falling (pull-up and pull-down may not be symmetric, so single-edge modelling misses violations).</figcaption>
+</figure>
+
+<figure markdown>
+  ![Three implementations and their accuracy tiers](../assets/figures/reticle/reticle-26-three-models.webp)
+  <figcaption>One interface, three implementations: UnitModel sets cell arc delay to 1 and net arc delay to 0 — hand-checkable but not the real device, used for unit tests or when no process library exists; LibertyModel reads the `.lib` two-dimensional table (axes are input transition time and output load) and bilinearly interpolates delay and output slew, the ASIC path; FpgaModel indexes by primitive (SB_LUT4, TRELLIS_FF, MUXF7/MUXF8, BRAM) and falls back to UnitModel for primitives outside the table, where the numbers in placeholders are placeholders, not characterisation data. The lower you go, the closer to real silicon and the more it depends on process data.</figcaption>
 </figure>
 
 ## Notes

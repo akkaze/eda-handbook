@@ -158,6 +158,54 @@ $$
 
 还有一条实际经验：**先用 FPGA 验证，再决定是否流片**。绝大多数成功的 ASIC 项目，第一版功能都是在 FPGA 上跑通的；反过来，直接流片赌架构的项目失败代价极高。
 
+## 八、快在哪一层：工具时间与周转时间
+
+「FPGA 快」这句话经常被用错层：同一句话可能指工具跑得快，也可能指从想法到能上板的时间短，两者不是一个量级的问题。
+
+<figure markdown>
+  ![先问清楚：你说的「快」是哪一种](../assets/figures/fpga-basics/fpga-speed-01-what-kind.webp)
+  <figcaption>把「快」拆成两种口径：工具运行时间（一次 P&amp;R 要跑多久）与整体周转时间（从设计定稿到拿到可用结果）。两种口径下 FPGA 与 ASIC 的答案不一样，混着比就会得出互相矛盾的结论。</figcaption>
+</figure>
+
+<figure markdown>
+  ![纯工具运行时间](../assets/figures/fpga-basics/fpga-speed-02-tool-runtime.webp)
+  <figcaption>只比工具运行时间：FPGA 的工具链更快，但 ASIC 的规模上限更高。两条曲线各有一段占优区间，规模越大，结论越偏向 ASIC 一侧。</figcaption>
+</figure>
+
+<figure markdown>
+  ![整体周转时间](../assets/figures/fpga-basics/fpga-speed-03-turnaround.webp)
+  <figcaption>比整体周转时间，FPGA 是绝对优势：没有掩膜、没有流片，改一版就是重跑一遍工具再烧一次板子；ASIC 的周转里还压着制造与封装的时间。</figcaption>
+</figure>
+
+<figure markdown>
+  ![差异的根源：问题结构与约束维度不同](../assets/figures/fpga-basics/fpga-speed-04-why-different.webp)
+  <figcaption>差距的根源不在工具写得好不好，而在问题本身：FPGA 是在固定的离散资源（LUT、FF、Pip）上做组合优化，ASIC 是在连续几何上做物理优化——前者的搜索空间离散、可并行，后者要处理真实的连续约束。</figcaption>
+</figure>
+
+## 九、时钟网络与 BUFG
+
+FPGA 的时钟不走普通布线，这是它和 ASIC 时钟树最不一样的地方。
+
+<figure markdown>
+  ![为什么要插 BUFG](../assets/figures/fpga-clock/fpga-clock-06-why-bufg.webp)
+  <figcaption>同一个时钟源，两种接法：不插 BUFG 时四条分支各走各的 fabric 线，偏斜大、延时长；插入 BUFG 后走全局时钟网络，物理对称，偏斜小。下面的判定规则很实用：扇出大于 8 就插 BUFG，目标是 MMCM/PLL 输入时强制插，而 MMCM 的反馈路径（CLKFBOUT 到 CLKFBIN）不插、保持直连。</figcaption>
+</figure>
+
+<figure markdown>
+  ![BUFG：全局时钟缓冲器](../assets/figures/fpga-clock/fpga-clock-07-bufg.webp)
+  <figcaption>BUFG 把时钟接入芯片出厂时就布好的全局时钟网络，再由它扇出到成百上千个触发器。与普通缓冲器相比，它走的是专用全局网络、物理上对称，所以偏斜由器件结构保证，不是软件算出来的；代价是数量有限（例如 7 系列器件约 32 个），用完无法再分配。</figcaption>
+</figure>
+
+<figure markdown>
+  ![缓冲器与 BUFG 的对照](../assets/figures/fpga-clock/fpga-clock-08-buffer-vs-bufg.webp)
+  <figcaption>六行说清两者区别：本质上一个是可以放在任意逻辑位置的普通门电路、一个是位置固定的硬核资源；用途上一个服务数据/地址/复位/任意信号、一个只用于时钟；布线资源、偏斜、数量与典型用法逐行对应——BUFG 用数量与灵活性换取全芯片的低偏斜。</figcaption>
+</figure>
+
+<figure markdown>
+  ![代价与边界](../assets/figures/fpga-clock/fpga-clock-09-cost-limits.webp)
+  <figcaption>缓冲器不是越多越好：每插一级都贡献自身延迟，得多了反而拖慢路径；BUFG 数量有限，用完无法再分配；不同缓冲器实例之间还有工艺偏差，要由 STA 按实际传播延迟核算。下面两张清单给出该插（扇出大于 8、MMCM/PLL 输入、需要覆盖大面积）与不该插（MMCM 反馈路径、扇出小且路径短、普通数据信号）的场景。</figcaption>
+</figure>
+
 ## 下一步
 
 理论到此为止。接下来用 [4.2 用 nextpnr 走完一条流程](14-nextpnr.md) 把上面这条链在命令行里走一遍：从 JSON 网表到 `.asc`，再到能烧进板子的 `.bin`。

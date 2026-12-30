@@ -92,6 +92,8 @@ $$\text{credit}=(\text{late}-\text{early})\big|_{\text{common path}}$$
 
 AOCV and POCV are finer models: AOCV scales the derate with path depth and physical distance, while POCV treats delay as a random variable and sums statistically (mean plus variance). Different names, same purpose — be less conservative. Excess conservatism makes designs chase violations that do not exist.
 
+The derivation, the CRPR credit formula, and where each generation applies are in [3.7 OCV: on-chip variation](18-ocv.md).
+
 ## DRV: check these three first
 
 A design rule violation (DRV) is not a functional error, but it breaks the assumptions of the timing model:
@@ -184,6 +186,47 @@ The clock is the most frequently switching network on the chip, and we said earl
 
 !!! warning "The timing risk of the enable signal"
     A gating cell wires EN straight into the clock path, so an EN that changes near an active clock edge can chop the output into a half pulse and the downstream flip-flops capture a clock that is too narrow. That is why an integrated clock gating cell (ICG) latches EN while the clock is low: the enable must meet setup and hold like any data signal, and CTS still has to place the gating cell at the right point of the tree without adding skew.
+
+## The clock tree: buffers, fanout, and skew
+
+What CTS really does is build a tree out of buffers, so start by looking at the buffer itself.
+
+<figure markdown>
+  ![A buffer: a circuit that amplifies drive](../assets/figures/clock/clock-tree-01-buffer-basics.webp)
+  <figcaption>A buffer is "one input, several in-phase outputs": the output keeps the input's phase while the drive current is amplified. Top right compares driving one load with driving four — the larger the fanout, the more drive strength is needed. The middle shows hierarchical buffer insertion splitting a high-fanout net into stages of growing drive, and the bottom timeline compares a short and a long branch, whose arrival difference is skew.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Multi-level branching: from one long chain to a tree](../assets/figures/clock/clock-tree-02-fanout-tree.webp)
+  <figcaption>A long chain asked to drive many loads is rewritten as a layered tree: the root buffer drives only a few buffers in the next layer, each of which drives a further layer, so the load is divided stage by stage and every stage keeps a steep edge. That is where the name "clock tree" comes from — not one wire, but a tree.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Skew: making all flip-flops see the clock at nearly the same time](../assets/figures/clock/clock-tree-03-skew.webp)
+  <figcaption>Before insertion, each branch runs on its own fabric wire, path lengths differ, and arrival times scatter; after a BUFG is inserted the branches start from one buffer with symmetric paths and arrivals close up. The timeline in the middle puts the two cases side by side, the formula is $\text{skew}=t_{\text{capture}}-t_{\text{launch}}$, and the footnote notes that the smaller the skew, the more of the timing budget can be left for data.</figcaption>
+</figure>
+
+## Slack: margin, two checks, and the top frequency
+
+<figure markdown>
+  ![The definition of slack](../assets/figures/sta/slack-01-definition.webp)
+  <figcaption>Slack is written as the difference between two times: when the data actually arrives (arrival) and when it is required to arrive (required). The card breaks each side into its components, and the $\text{slack}=\text{required}-\text{arrival}$ at the bottom is the starting point for everything else — positive means margin, negative means violation.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Two checks, two slacks](../assets/figures/sta/slack-02-setup-hold.webp)
+  <figcaption>Setup uses the slowest path: $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$, negative meaning the data cannot settle before the capture edge. Hold uses the fastest path: $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$, negative meaning the new value comes too early while the old one is not yet held. The two formulas point in opposite directions, which is why a timing model must supply both max_delay and min_delay.</figcaption>
+</figure>
+
+<figure markdown>
+  ![What the sign of slack means](../assets/figures/sta/slack-03-positive-negative.webp)
+  <figcaption>The same slack number reads differently depending on sign and size: a large positive value is comfortable margin, a value close to zero means the path is already at the limit, and a negative value is a violation that the reporting tool will list first. Before deciding to fix anything, decide which band it falls in.</figcaption>
+</figure>
+
+<figure markdown>
+  ![From slack to the top frequency](../assets/figures/sta/slack-04-fmax.webp)
+  <figcaption>Four paths laid out by slack: the most negative one is the critical path (path C here). Substituting it into $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ gives $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$, and $f_{\max}=1/T_{\min}$ then gives the frequency of the whole design — a design's fmax is decided by its single worst path.</figcaption>
+</figure>
 
 ## Next
 

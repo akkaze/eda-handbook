@@ -1,6 +1,6 @@
 ---
 title: 图解：reticle 后端
-description: 22 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，末尾回到前端的统一 IR 与工具链。
+description: 26 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，再到前端的统一 IR、工具链与时序模型。
 ---
 
 # 图解：reticle 后端
@@ -199,6 +199,30 @@ RTBS 是比特流容器：4 字节魔数、紧凑自描述、内容与 `.asc` �
 <figure markdown>
   ![综合、形式验证、时序与 IP 集成四个工具面](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
   <figcaption>四张卡片对应 IR 之上的四个工具面：synth 分三步（行为降级把 Process 与连续赋值重写为组合网络、把算术单元降为门；优化循环 Fsm 推断 → Merge → ConstFold → WReduce → FFopt → Dce 产出 AIG；工艺映射把 AIG 映到 LUT 或原语网络，再用 miter 与模拟做映射后验证）；formal 用自研 CDCL SAT，含 bit-blaster 编码 CNF、有界模型检验与 k-归纳、等价性检查，Trace 可导出 VCD；timing 有 sta（到达/要求时间、ClockSpec、TimingOptions、ClockMode）与 cdc（回溯时钟源、找跨域交叉、判断是否被同步器保护）；ip 集成给出 manifest、resolve（依赖图与版本选择，产出 `reticle.lock`）、bus、interconnect 与 interface 宏。</figcaption>
+</figure>
+
+## 时序模型：DelayModel 与三种实现
+
+时序图只说明「谁连谁」，要知道「多慢」，边上必须有权重；而权重来自时序模型。
+
+<figure markdown>
+  ![Timing 模型在 reticle 流程中的位置](../assets/figures/reticle/reticle-23-timing-model-position.webp)
+  <figcaption>从综合后网表出发：先构建时序图（节点是引脚，边是 cell arc / net arc），此时边上只有连接关系、没有延迟数值；再对每条弧查询 DelayModel，得到 rising/falling × max/min 以及 slew，成为带权时序图；最后由 STA 做前向到达时间、后向要求时间，得到 slack 与 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$、$f_{\max}=1/T_{\min}$。底注：没有 Timing 模型，时序图只说明谁连谁，算不出多慢、更给不出频率。</figcaption>
+</figure>
+
+<figure markdown>
+  ![DelayModel 接口只回答四类问题](../assets/figures/reticle/reticle-24-delaymodel-interface.webp)
+  <figcaption>接口被刻意做窄：cell_arc（单元类型、输入引脚、输出引脚、输入 slew、输出负载 → rising/falling 的 max、min、slew）、net_arc（线网与负载 → max_delay、min_delay）、pin_capacitance（引脚电容，影响前级延迟）、constraint（触发器 → setup、hold）。模型不知道时序图拓扑，只被查询；遍历归 STA，给数归模型。底部点明：UnitModel、LibertyModel、FpgaModel 都实现这四个查询。</figcaption>
+</figure>
+
+<figure markdown>
+  ![每条弧携带的延迟参数](../assets/figures/reticle/reticle-25-arc-delay-params.webp)
+  <figcaption>一条 cell arc 的返回结构拆成两列：rising 的 max_delay 0.313 ns、min_delay 0.201 ns、slew 0.045 ns，falling 的 0.297 ns、0.188 ns、0.041 ns。下半部分画级联传播——单元 A 的输出 slew 成为单元 B 的输入 slew，延迟 → slew → 下一级延迟形成链式依赖。底注解释为什么分 max/min（setup 走最慢、hold 走最快）与 rising/falling（拉高拉低可能不对称，单边沿建模会漏掉违例）。</figcaption>
+</figure>
+
+<figure markdown>
+  ![三种模型实现与精度层级](../assets/figures/reticle/reticle-26-three-models.webp)
+  <figcaption>同一接口、三种实现：UnitModel 令 cell arc delay = 1、net arc delay = 0，手算可验证但不反映真实器件，用于单元测试或无工艺库时的默认；LibertyModel 读 `.lib` 二维查找表（轴为输入转换时间与输出负载），双线性插值得到延迟与输出 slew，是 ASIC 路径；FpgaModel 按原语索引 SB_LUT4、TRELLIS_FF、MUXF7/MUXF8、BRAM，表外原语回退 UnitModel，占位符中的数字只是占位，不是表征数据。越往下越贴近真实硅片，也越依赖工艺数据。</figcaption>
 </figure>
 
 ## 说明

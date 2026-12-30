@@ -135,6 +135,15 @@ report_wire_length
 !!! tip "布线失败最常见的两个原因"
     一是**利用率过高**：core 里没有白空间，布线器无路可绕。二是**pin 太密**：某个 gcell 里挤了太多引脚，无论怎么拆线都出不来。对策分别是回到布局降低利用率/放大 core、以及调整 floorplan 或 macro 位置把引脚分散开。在布线阶段硬修，通常是徒劳的。
 
+## slack 如何驱动布线决策
+
+布线器并不把所有线平等对待，它拿到的全局优先级信号就是 slack。
+
+<figure markdown>
+  ![slack 是布局布线的全局优先级信号](../assets/figures/sta/slack-05-routing-priority.webp)
+  <figcaption>STA 输出的每条路径 slack 被四处消费：时序报告按 slack 排序，列出最差的 N 条；布线反馈把 slack 变成网线权重 $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$，slack 越小权重越大；时序抢占判据是 $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$，满足时关键线可以抢非关键线的资源；拆线重布按 slack 排序，先拆 slack 大的。同一份 slack，驱动报告、权重、抢占与重布四处决策。</figcaption>
+</figure>
+
 ## 下一步
 
 线画完了，`route_drc.rpt` 为空，时序也重新报了一遍。但这只是「过程中的估算」：布线器用的是简化 RC 模型，DRC 只查了它自己关心的一部分规则。真正的结论要由独立的签核流程给出，见 [3.5 签核与交付](12-signoff.md)。

@@ -92,6 +92,8 @@ $$\text{credit}=(\text{late}-\text{early})\big|_{\text{common path}}$$
 
 AOCV 与 POCV 是两种更细的模型：前者按级数与物理距离给出随路径长度变化的 derate，后者把延迟当成随机变量做统计求和（均值 + 方差）。名字不同，目的都是「少一点保守」——保守过头会让设计为了不存在的违例反复返工。
 
+推导细节、CRPR 的返还公式与三代的适用范围，见 [3.7 OCV：片上变异](18-ocv.md)。
+
 ## DRV：先看这三条
 
 设计规则违例（DRV，design rule violation）不是功能错误，但会破坏时序模型的假设：
@@ -184,6 +186,47 @@ report_check_types -violators
 
 !!! warning "使能信号的时序风险"
     门控单元把 EN 直接接进时钟路径，EN 若在时钟有效沿附近变化，输出可能被削出半个脉冲，下游触发器就会采到宽度不足的时钟。所以集成时钟门控单元（ICG）内部用「时钟低电平期间采样」的锁存器锁住 EN：使能信号必须像数据一样满足建立/保持要求，CTS 阶段还要确认门控单元被放在树上的正确位置，不引入额外 skew。
+
+## 时钟树：缓冲、扇出与偏斜
+
+CTS 干的事说白了是「用缓冲器把一棵树搭出来」，所以先把缓冲器本身看清楚。
+
+<figure markdown>
+  ![缓冲器：放大驱动能力的电路](../assets/figures/clock/clock-tree-01-buffer-basics.webp)
+  <figcaption>缓冲器是「一个输入、多个同相输出」的电路：输出与输入同相，驱动电流被放大。右上对比「1 驱动 1」与「1 驱动 4」——扇出越大，需要的驱动能力越强；中部分层插入缓冲器，把高扇出网络拆成多级、逐级增大驱动；底部时间轴对比短路径与长路径的到达差，那段差就是 skew。</figcaption>
+</figure>
+
+<figure markdown>
+  ![多级分叉：从一条长链到一棵树](../assets/figures/clock/clock-tree-02-fanout-tree.webp)
+  <figcaption>一条要驱动大量负载的长链，会被改写成一根分层的树：根缓冲器只驱动下一层的少数几个缓冲器，它们再各自驱动更下一层，负载被逐级拆小，每一级的上升沿仍然陡。这也是「时钟树」这个名字的来历——不是一条线，而是一棵树。</figcaption>
+</figure>
+
+<figure markdown>
+  ![偏斜：让所有触发器尽量同时收到时钟](../assets/figures/clock/clock-tree-03-skew.webp)
+  <figcaption>插入前，各分支走各自 fabric 线，路径长短不齐，到达时间散开；插入 BUFG 后各分支从同一个缓冲器出发、路径对称，到达时间靠拢。中间的时间轴把两种情形画在一起对比，公式是 $\text{skew}=t_{\text{capture}}-t_{\text{launch}}$，底注说明偏斜越小，时序预算里能留给数据的裕量越多。</figcaption>
+</figure>
+
+## slack：余量、两种检查与最高频率
+
+<figure markdown>
+  ![slack 的定义](../assets/figures/sta/slack-01-definition.webp)
+  <figcaption>slack 被写成两个时间的差：数据实际到达的时间（arrival）与它被要求到达的时间（required）。图里把两边的构成逐项拆开，底部的 $\text{slack}=\text{required}-\text{arrival}$ 是后面所有讨论的起点——正值为余量，负值为违例。</figcaption>
+</figure>
+
+<figure markdown>
+  ![两种检查，两种 slack](../assets/figures/sta/slack-02-setup-hold.webp)
+  <figcaption>setup 用最慢路径算 $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$：为负说明信号来不及在捕获沿之前稳定。hold 用最快路径算 $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$：为负说明新值来得太快、旧值尚未锁稳。两个公式的方向正好相反，所以时序模型必须同时提供 max_delay 与 min_delay。</figcaption>
+</figure>
+
+<figure markdown>
+  ![slack 正负的含义](../assets/figures/sta/slack-03-positive-negative.webp)
+  <figcaption>同一个 slack 数值，正负与量级读起来完全不同：正得越多余量越大；接近零说明这条路径已经贴着极限；负值则是违例，报错工具会把它排在最前面。判断该不该动手修，先看它落在哪一档。</figcaption>
+</figure>
+
+<figure markdown>
+  ![从 slack 到最高频率](../assets/figures/sta/slack-04-fmax.webp)
+  <figcaption>四条路径的 slack 摆在一起，最负的那条就是关键路径（图中的 path C，slack 为负）。由 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 代入它得到 $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$，再由 $f_{\max}=1/T_{\min}$ 得到整个设计的最高频率——一个设计的 fmax 由 slack 最差的那条路径单独决定。</figcaption>
+</figure>
 
 ## 下一步
 

@@ -135,6 +135,15 @@ The result at this scale is equally plain: cells fit in one or two rows, most ne
 !!! tip "The two most common reasons routing fails"
     First, **utilization too high**: there is no white space left to detour through. Second, **pin density too high**: one gcell holds too many pins and no amount of rip-up opens a path. The fixes are to go back to placement and lower utilization or enlarge the core, and to adjust the floorplan or macro positions so pins spread out. Fighting it inside routing is usually wasted effort.
 
+## How slack drives routing decisions
+
+A router does not treat every wire equally; the global priority signal it works from is slack.
+
+<figure markdown>
+  ![Slack is the routing engine's global priority signal](../assets/figures/sta/slack-05-routing-priority.webp)
+  <figcaption>The slack of every path from STA is consumed in four places: the timing report sorts by slack and lists the worst N paths; routing feedback turns slack into a net weight $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$, the smaller the slack the larger the weight; the timing preemption test $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$ lets a critical wire take resources from a non-critical one; and rip-up and re-route orders by slack, tearing up the largest first. One slack number, four decisions.</figcaption>
+</figure>
+
 ## Next
 
 The wires are drawn, `route_drc.rpt` is empty, and timing has been re-reported. But this is still an in-process estimate: the router used a simplified RC model and checked only part of the rules. The real verdict comes from an independent signoff flow, in [3.5 Signoff and Handoff](12-signoff.md).
