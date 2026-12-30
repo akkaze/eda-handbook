@@ -89,13 +89,13 @@ body {
   font-family: var(--eda-sans);
 }
 
-/* 侧栏：深色栏，宽 15rem */
+/* 侧栏：深色栏，宽 16.5rem */
 @media screen and (min-width: 76.25em) {
   .md-sidebar--primary {
     position: sticky;
     top: 0;
     height: 100vh;
-    width: 15rem;
+    width: 16.5rem;
     background: var(--eda-sidebar);
     padding-top: 2.4rem;
   }
@@ -131,6 +131,20 @@ body {
 }
 .md-nav__link {
   line-height: 1.35;
+}
+
+/* 左侧导航：字号与正文一致（15px），行距与内边距相应放大 */
+.md-sidebar--primary .md-nav,
+.md-sidebar--primary .md-nav__link {
+  font-size: 15px;
+}
+.md-sidebar--primary .md-nav__link {
+  line-height: 1.4;
+  padding-top: .3rem;
+  padding-bottom: .3rem;
+}
+.md-sidebar--primary .md-nav__title {
+  font-size: 15px;
 }
 
 /* 正文：15px / 1.6，内容栏约 40rem */
