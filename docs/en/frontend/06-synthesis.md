@@ -17,6 +17,24 @@ Stripped down, synthesis is three steps, and every synthesizer (Yosys, Design Co
 
 The critical constraint is that step three must not change the behaviour that steps one and two established. A synthesizer constantly alternates between rewriting structure and preserving equivalence, and the equivalence half is signed off by [2.4 Formal Verification and LEC](07-formal.md).
 
+## Where the synthesizer sits in the toolchain
+
+There is another layer outside the three steps: synthesis is not a standalone program but one consumer of the intermediate representation the front end produced. reticle's code layering makes that plain — the input layer feeds the front-end layer, both languages merge at the IR layer, and simulation, synthesis, formal verification, and the back end all sit above it.
+
+<figure markdown>
+  ![The reticle code architecture](../assets/figures/reticle/reticle-28-code-architecture.webp)
+  <figcaption>Four layers: the input layer takes Verilog-2005 / SystemVerilog and VHDL-2008; the front-end layer does lexing, parsing, semantics, and elaboration, lowering both languages into one unified IR; the IR layer is the structural hub — design model, verifier, readable IDs, and text format, with simulation, synthesis, and formal verification all starting from it; below that it splits into a simulation path (event-driven 4-state, VCD/FST output, a Rust co-simulation API) and a synthesis/implementation path (flip-flop, memory, and FSM inference, AIG logic optimisation, LUT/cell mapping, post-synthesis equivalence checking, with back-end targets for FPGA place-and-route and ASIC Liberty/LEF/DEF/STA, plus X-Ray/Apicula bitstreams), while formal verification is listed separately with bounded model checking, k-induction, and equivalence checking. The footer lists the cross-cutting support: IP integration, tooling (LSP, build cache, HTML schematic viewer), the C ABI, and WebAssembly.</figcaption>
+</figure>
+
+Four faces sit side by side on that same IR, and synthesis is only one of them:
+
+<figure markdown>
+  ![Four tool faces: synthesis, formal, timing, and IP integration](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
+  <figcaption>Four cards for the four tool faces built on that IR: synth in three steps (behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates; an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG; technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping); formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD; timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers); IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.</figcaption>
+</figure>
+
+That also explains why this handbook puts formal verification right next to synthesis: both consume the same thing — one rewrites it, the other proves the rewrite equivalent.
+
 ## The Yosys flow by hand
 
 ```bash

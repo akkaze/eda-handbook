@@ -17,6 +17,24 @@ description: 综合先展开、后优化、再映射到工艺库；本节跟着 
 
 关键是第三步不能改变前两步定下的行为。综合器在优化时不停地在「改写结构」和「保持等价」之间切换，而等价这件事由[2.4 形式验证与等价检查](07-formal.md)来验收。
 
+## 综合器在工具链里的位置
+
+三步之外还有一层：综合不是独立程序，而是「前端交出的一份中间表示」之上的一个消费者。reticle 的代码分层把这一点摆得很直白——输入层进前端层，两种语言在 IR 层汇合，IR 之上才是仿真、综合、形式验证与后端。
+
+<figure markdown>
+  ![reticle 代码架构](../assets/figures/reticle/reticle-28-code-architecture.webp)
+  <figcaption>四层结构：输入层收 Verilog-2005 / SystemVerilog 与 VHDL-2008；前端层做词法、语法、语义分析与细化（Elaboration），两种语言都降级到同一个统一中间表示 IR；IR 层是架构枢纽——设计模型、验证器、可读 ID 与文本格式，仿真、综合、形式验证都从这里出发；再往下分成仿真路径（事件驱动 4-state、VCD/FST 输出、Rust 协同仿真 API）与综合实现路径（触发器/存储器/FSM 推断、AIG 逻辑优化、LUT/单元映射、综合后等价性检查，后端目标包括 FPGA 布局布线和 ASIC 的 Liberty/LEF/DEF/STA，以及 X-Ray/Apicula 比特流），形式验证另列有界模型检验、k-归纳与等价性检查。底注是贯穿支撑：IP 集成、工具链（LSP、构建缓存、HTML 原理图查看器）、C ABI 与 WebAssembly。</figcaption>
+</figure>
+
+同一层 IR 之上并排放着四张面孔，综合只占其中一个：
+
+<figure markdown>
+  ![综合、形式验证、时序与 IP 集成四个工具面](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
+  <figcaption>四张卡片对应 IR 之上的四个工具面：synth 分三步（行为降级把 Process 与连续赋值重写为组合网络、把算术单元降为门；优化循环 Fsm 推断 → Merge → ConstFold → WReduce → FFopt → Dce 产出 AIG；工艺映射把 AIG 映到 LUT 或原语网络，再用 miter 与模拟做映射后验证）；formal 用自研 CDCL SAT，含 bit-blaster 编码 CNF、有界模型检验与 k-归纳、等价性检查，Trace 可导出 VCD；timing 有 sta（到达/要求时间、ClockSpec、TimingOptions、ClockMode）与 cdc（回溯时钟源、找跨域交叉、判断是否被同步器保护）；ip 集成给出 manifest、resolve（依赖图与版本选择，产出 `reticle.lock`）、bus、interconnect 与 interface 宏。</figcaption>
+</figure>
+
+这也解释了为什么本书把形式验证紧挨着综合讲：两者吃的是同一份东西，一个改写它，一个证明改写前后等价。
+
 ## Yosys 手工流程
 
 ```bash

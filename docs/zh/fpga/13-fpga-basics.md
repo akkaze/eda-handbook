@@ -39,6 +39,15 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
   <figcaption>BEL 声明在每个同类型 tile 上实例化为一个 site（如 X3Y5/lc0_lut）；Pip 是 src wire → dst wire 的有向连接，bits 为空表示常开。</figcaption>
 </figure>
 
+四个名词之间是包含与并列关系，摊开画是这样：
+
+<figure markdown>
+  ![Device → Tile → BEL / Wire / Pip 的包含关系](../assets/figures/reticle/reticle-13-tile-container.webp)
+  <figcaption>BEL（查找表与触发器）和 Pip（可编程开关）都属于 Tile，二者并列、互不包含，中间靠 Wire（路由线）发生联系。</figcaption>
+</figure>
+
+这一层包含关系决定了后端所有"位置"的粒度：布局把 Cell 放到 Tile 里的 BEL site，布线在 Tile 之间的 Pip 上连线。
+
 把上面四个名词画成电路，就是下面这样：
 
 <figure markdown>
@@ -47,6 +56,15 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 </figure>
 
 这四层的分工正好对应后面每一步在改什么：综合决定 BEL 里填什么逻辑，布局决定 BEL 放进哪个 tile 的哪个位置，布线决定 Pip 的通断，生成比特流只是把结果翻译成配置位。
+
+同一个 tile 类型只声明一次，网格里有多少个同类型 tile 就实例化多少份：
+
+<figure markdown>
+  ![多个 tile 实例共享同一个 TileType 声明](../assets/figures/reticle/reticle-14-tiletype-reuse.webp)
+  <figcaption>tile type 的数量由架构文件决定，不由网格大小决定：14×18 的网格只需要 3 个声明，而不是 252 个拷贝。每个 tile 实例由 tile type 加坐标确定，例如 `X3Y5/lc0_lut`。</figcaption>
+</figure>
+
+`TileType` 的字段就是蓝图本身：`name`、`keyword`、`bit_rows / bit_cols`、`wires`、`bels`、`pips`。
 
 ### 从 tile 到图
 
@@ -58,6 +76,15 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 </figure>
 
 这也解释了 4.3 里那些数字的来源：容量（cap）是一条边能并行走几根线，FPGA 里通常就是 1；超容（over）就是 usage − cap。
+
+把这条引用链一路画到比特位，起点是架构声明，终点是一个坐标：
+
+<figure markdown>
+  ![Arch → TileType → wires / bels / pips → ConfigBit 的引用关系图](../assets/figures/reticle/reticle-16-reference-chain.webp)
+  <figcaption>一条引用链贯穿语义与比特位：`bels` 的 `pins` 指向 `WireRef`，`config` 是 `Vec<ConfigEntry>`（`Cell(primitive, bits)` 或 `Tied(pin, value, bits)`）；`pips` 的 `bits: Vec<ConfigBit>` 与它们汇到同一个原子。</figcaption>
+</figure>
+
+`ConfigBit` 是贯穿 BEL 配置与 Pip 配置的统一原子，位流生成不过是往这些坐标上写位。
 
 ## 二、为什么一张查找表能装下任意组合函数
 
@@ -212,6 +239,43 @@ FPGA 的时钟不走普通布线，这是它和 ASIC 时钟树最不一样的地
   ![代价与边界](../assets/figures/fpga-clock/fpga-clock-09-cost-limits.webp)
   <figcaption>缓冲器不是越多越好：每插一级都贡献自身延迟，得多了反而拖慢路径；BUFG 数量有限，用完无法再分配；不同缓冲器实例之间还有工艺偏差，要由 STA 按实际传播延迟核算。下面两张清单给出该插（扇出大于 8、MMCM/PLL 输入、需要覆盖大面积）与不该插（MMCM 反馈路径、扇出小且路径短、普通数据信号）的场景。</figcaption>
 </figure>
+
+## 十、器件是怎么描述的：从 .arch 到内存模型
+
+前面把 FPGA 拆成 tile、BEL、Pip 看了一遍。工具链同样需要一份「这个器件长什么样」的描述，而且必须是机器可读的。在 reticle 那类实现里，它是一份文本 `.arch` 文件，解析后变成 Rust 里的内存模型。
+
+<figure markdown>
+  ![`.arch` 文本声明解析成 `src/fpga/device.rs` 中的 Rust 内存模型](../assets/figures/reticle/reticle-04-arch-to-memory.webp)
+  <figcaption>`.arch` 一份文件描述一个器件（如 `tile logic keyword logic_tile bits 118 40`），解析后进入 Rust 内存模型：`Arch` 顶层容器、`TileType` 蓝图、`BelRole` 角色、`PipDecl` 连接。</figcaption>
+</figure>
+
+文本声明负责「可编辑」，内存模型负责「可消费」，两者一一对应；工具链各阶段真正消费的是后者。
+
+架构级还有两个字段不属于任何单个 tile，它们只说明这份描述覆盖多大的网格、覆盖哪些型号：
+
+<figure markdown>
+  ![Arch 结构树，标出 grid 与 parts 的位置](../assets/figures/reticle/reticle-08-arch-grid-parts.webp)
+  <figcaption>`grid` 与 `parts` 是架构级元数据：不在 `TileType` 内部，也不直接参与 BEL 或 Pip 的声明，只给 tile_type 的实例化提供空间框架和器件归属。</figcaption>
+</figure>
+
+<figure markdown>
+  ![14 列 × 18 行的 tile 网格，左上 (0,0)、右下 (13,17)](../assets/figures/reticle/reticle-09-grid.webp)
+  <figcaption>`grid 14 18` 就是 14 列 × 18 行，左上角 `(0, 0)`、右下角 `(13, 17)`；它只有两个数字，不含任何逻辑信息。</figcaption>
+</figure>
+
+<figure markdown>
+  ![`.arch` 里声明多个 part，共用同一份架构描述](../assets/figures/reticle/reticle-10-parts.webp)
+  <figcaption>`parts: Vec<String>` 每个型号占一行，如 `part "xc7a35t"`、`part "xc7a50t"`：两个型号共享同一份 fabric 结构，也就是相同的 tile type 集合与 grid 尺寸。</figcaption>
+</figure>
+
+两者的分工可以并排看：
+
+<figure markdown>
+  ![grid 与 parts 的类型、角色与资源关系对照表](../assets/figures/reticle/reticle-11-grid-vs-parts.webp)
+  <figcaption>两者角色不同：`grid: (u32, u32)` 是空间边界，决定 tile_types 实例化的坐标范围；`parts: Vec<String>` 是器件清单，不影响资源但决定架构的适用范围。</figcaption>
+</figure>
+
+关键在最后一行：两者都不存放 BEL、Pip，只为逻辑资源提供容器与索引。于是「换一个器件」只是换一份 `.arch`：布局、布线与位流生成都不必为某个器件做特殊修改。
 
 ## 下一步
 

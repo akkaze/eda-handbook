@@ -39,6 +39,15 @@ An FPGA die is not one uniform block; it is cut into regular rectangles called *
   <figcaption>A BEL declaration is instantiated as one site on every tile of its type (e.g. X3Y5/lc0_lut); a Pip is a directed src wire → dst wire connection, and an empty bits list means it is always on.</figcaption>
 </figure>
 
+Laid out flat, the four nouns contain and sit beside each other like this:
+
+<figure markdown>
+  ![Device → Tile → BEL / Wire / Pip containment](../assets/figures/reticle/reticle-13-tile-container.webp)
+  <figcaption>BELs (lookup tables and flip-flops) and Pips (programmable switches) both belong to a Tile; they sit side by side and do not contain one another, meeting only through Wires (routing lines).</figcaption>
+</figure>
+
+This containment fixes the granularity of every "position" in the back end: placement puts a Cell into a BEL site inside a Tile, and routing wires between Tiles over Pips.
+
 Drawn as a circuit, those four nouns look like this:
 
 <figure markdown>
@@ -47,6 +56,15 @@ Drawn as a circuit, those four nouns look like this:
 </figure>
 
 Those layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides Pip connections, and bitstream generation merely translates the result into configuration bits.
+
+A tile type is declared once; the grid then instantiates as many copies as it needs:
+
+<figure markdown>
+  ![Several tile instances sharing one TileType declaration](../assets/figures/reticle/reticle-14-tiletype-reuse.webp)
+  <figcaption>The number of tile types is set by the architecture file, not by grid size: a 14×18 grid needs 3 declarations, not 252 copies. Each tile instance is identified by its tile type plus coordinates, e.g. `X3Y5/lc0_lut`.</figcaption>
+</figure>
+
+A `TileType`'s fields are the blueprint itself: `name`, `keyword`, `bit_rows / bit_cols`, `wires`, `bels`, `pips`.
 
 ### From tile to graph
 
@@ -58,6 +76,15 @@ The router never looks at tiles directly. It follows BEL pin → Wire → Pip �
 </figure>
 
 This also explains the numbers in 4.3: capacity (cap) is how many nets may share one edge — usually 1 in an FPGA — and overuse (over) is usage − cap.
+
+Follow the same chain all the way to a bit: it starts at an architecture declaration and ends at a coordinate.
+
+<figure markdown>
+  ![The reference graph Arch → TileType → wires / bels / pips → ConfigBit](../assets/figures/reticle/reticle-16-reference-chain.webp)
+  <figcaption>One chain links meaning to bits: a BEL's `pins` point at a `WireRef`, its `config` is a `Vec<ConfigEntry>` (`Cell(primitive, bits)` or `Tied(pin, value, bits)`), and a Pip's `bits: Vec<ConfigBit>` converges on the same atom.</figcaption>
+</figure>
+
+`ConfigBit` is the single atom shared by BEL configuration and Pip configuration; bitstream generation does nothing more than write bits at those coordinates.
 
 ## 2. Why one lookup table can hold any combinational function
 
@@ -212,6 +239,43 @@ An FPGA clock does not travel on ordinary routing, and this is where it differs 
   ![Costs and limits](../assets/figures/fpga-clock/fpga-clock-09-cost-limits.webp)
   <figcaption>More buffers is not better: each inserted stage adds its own delay, so over-inserting slows the path; BUFGs are finite and cannot be reallocated once used; and different buffer instances carry process variation that STA must account for from real propagation delay. The two checklists below give the cases to insert (fanout above 8, an MMCM/PLL input, a clock that must cover a large area) and the cases not to (the MMCM feedback path, small fanout on a short path, ordinary data signals).</figcaption>
 </figure>
+
+## 10. How a device gets described: from .arch to the in-memory model
+
+So far the FPGA has been taken apart into tiles, BELs, and Pips. A toolchain needs the same thing in machine-readable form: a description of the device. In implementations such as reticle that is a text `.arch` file, parsed into a Rust in-memory model.
+
+<figure markdown>
+  ![`.arch` text declarations parsed into the Rust model in `src/fpga/device.rs`](../assets/figures/reticle/reticle-04-arch-to-memory.webp)
+  <figcaption>A `.arch` file describes one device (e.g. `tile logic keyword logic_tile bits 118 40`); parsing yields the Rust model in `src/fpga/device.rs`: `Arch` as the top container, `TileType` as the blueprint, `BelRole` for roles, `PipDecl` for connections.</figcaption>
+</figure>
+
+The text declaration is what humans edit, the in-memory model is what the tools consume, and the two correspond one to one.
+
+Two more fields sit at architecture level and belong to no single tile: they only say how large a grid the description covers and which part numbers it applies to.
+
+<figure markdown>
+  ![The Arch structure tree with grid and parts marked](../assets/figures/reticle/reticle-08-arch-grid-parts.webp)
+  <figcaption>`grid` and `parts` are architecture-level metadata: they are not inside `TileType` and do not take part in BEL or Pip declarations; they only give tile_type instantiation a spatial frame and a device owner.</figcaption>
+</figure>
+
+<figure markdown>
+  ![A 14-column by 18-row tile grid, (0,0) top-left and (13,17) bottom-right](../assets/figures/reticle/reticle-09-grid.webp)
+  <figcaption>`grid 14 18` means 14 columns by 18 rows, with `(0, 0)` at the top left and `(13, 17)` at the bottom right; it is just two numbers and carries no logic.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Several part declarations in one `.arch` sharing the same architecture description](../assets/figures/reticle/reticle-10-parts.webp)
+  <figcaption>`parts: Vec<String>` takes one part number per line, such as `part "xc7a35t"` and `part "xc7a50t"`: the two share one fabric structure, meaning the same tile type set and grid size.</figcaption>
+</figure>
+
+Their division of labour reads well side by side:
+
+<figure markdown>
+  ![Type, role, and resource relation for grid and parts](../assets/figures/reticle/reticle-11-grid-vs-parts.webp)
+  <figcaption>The two play different roles: `grid: (u32, u32)` is the spatial boundary and fixes the coordinate range of tile_types instantiation; `parts: Vec<String>` is the device list, which does not affect resources but limits where the architecture applies.</figcaption>
+</figure>
+
+The key line is the last one: neither stores BELs or Pips; both merely provide a container and an index for the logic resources. So "switching to another device" is just switching a `.arch` file — placement, routing, and bitstream generation need no device-specific changes.
 
 ## Next
 

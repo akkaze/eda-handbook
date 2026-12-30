@@ -18,6 +18,26 @@ $$
 !!! note "这一章在讲哪个布线器"
     对照对象是 [reticle](https://github.com/KarpelesLab/reticle)（KarpelesLab）：一个用 Rust 从零实现的 VHDL / Verilog 工具链，自带 FPGA 后端——布局用解析法加模拟退火，布线用 PathFinder 协商拥塞加 A* 迷宫扩展（见其 `docs/fpga.md`）。它和 nextpnr 属于同一类框架，所以四个根源对两者都成立；具体数字来自该项目的实测记录，会随版本与器件变化。
 
+## 先看两段代码：place 与 route
+
+四个根源都落在同一段代码上。reticle 的后端把它拆成两个函数：`place::place()` 决定每个 Cell 落在哪个 Site，`route::route()` 决定每条 Net 走哪串 Pip。
+
+<figure markdown>
+  ![布局合法化与模拟退火，布线的协商拥塞与 Pip 路径](../assets/figures/reticle/reticle-02-place-and-route.webp)
+  <figcaption>左边 `place::place()` 先合法化到最近的 kind 匹配 Site，再用模拟退火（交换 / 移动 / 宏移动）最小化 HPWL；右边 `route::route()` 的每条 Net 路径都是一串 Pip，拥塞靠「初期允许超容、每轮抬高被超容资源的代价」迭代消除。</figcaption>
+</figure>
+
+布局的输出是 Placement（Cell → Site），布线的输出是每条 Net 使用的 Pip 集合。约束也在图上：LUT 只能落在 `kind = lut` 的 Site 上。
+
+布局这一侧展开成四步，从全局规划走到局部退火：
+
+<figure markdown>
+  ![reticle 布局：从全局规划到局部退火](../assets/figures/reticle/reticle-30-placement-stages.webp)
+  <figcaption>四行对应四件事：全局布局用解析法求解连续优化，快速给出单元的大致区域，提供确定性的下降能力；模拟退火随机移动单元、计算代价变化，以一定概率接受变差的解来跳出局部最优，代价函数为半周长线长 HPWL，随温度下降从全局探索收敛到局部最优；阈值接受与概率接受不同，只确定性地接受差值在阈值范围内的移动，由 `--place-refine wander` 启用，在最终布局前做一轮微调；时序驱动把时钟路径、时钟偏斜与多周期路径约束纳入布局估算，让关键路径优先优化。底部是这四步的执行顺序。</figcaption>
+</figure>
+
+布线那一侧是一个循环，下面四个根源里有三个都在解释它为什么慢。
+
 ## 根源一：组合复杂性——一根线要和上万根线抢地盘
 
 FPGA 布线要在 wire 与 switch 构成的**离散有向图**上，为每根网线找一条合法路径，且不同网线不能共享同一资源。它和 ASIC 布线有本质区别：ASIC 通常在连续空间里用 Steiner 树优化线长，FPGA 只能在**预先固定、容量有限、连通关系离散**的资源图上做路径搜索。
@@ -84,6 +104,13 @@ FPGA 布线要在 wire 与 switch 构成的**离散有向图**上，为每根网
 
 协商拥塞的主循环是：**布完全部网线 → 统计超容 → 抬高拥塞代价 → 重新布线**，直到不再有资源超容。收敛速度取决于代价更新策略。
 
+循环内部是四个动作：以 PathFinder 式的协商拥塞为顶层策略，A* 搜索具体路径。
+
+<figure markdown>
+  ![reticle 布线：协商拥塞与拆线重布](../assets/figures/reticle/reticle-31-routing-loop.webp)
+  <figcaption>以 PathFinder 式的协商拥塞为顶层策略、A* 搜索具体路径，循环四步：构建 Steiner 树 → A* 路径搜索 → 拥塞代价更新 → 拆线重布，迭代直至无冲突。左侧说明协商拥塞：迭代初期允许网线过度使用共享资源，拥塞资源的代价随迭代上升，迫使后续搜索选择更宽松的路径；右侧说明拆线重布：当网线布不通、或关键网线需要被占用的资源时，拆掉不重要的网线让关键线先布，被拆网线重新排队重试并有上限保证终止。底注：Steiner 树为多引脚网线构建近似最优的最短连接树，A* 与 Gridless 支持无网格布线，按占用地图与线间距规则生成拆线走线。</figcaption>
+</figure>
+
 <figure markdown>
   ![超容量随迭代下降，末段可能回升](../assets/figures/fig-routing-convergence.svg)
   <figcaption>先快后慢，还可能在后期回升——这不是绘图夸张，是协商布线的真实收敛形态。</figcaption>
@@ -125,6 +152,20 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 | A* 搜索代价 | 拥塞区扩展节点爆炸 | 单根线的搜索就不便宜 | 单根线内部可并行，收益有限 |
 | 迭代收敛 | 价格逐轮抬升，改道引发新冲突 | 轮次多且不保证单调改善 | 轮与轮之间强依赖 |
 
+把整条流水线串成闭环，就是下面这张图：布局与布线不是一次性的，时序不达标还要回去再来一轮。
+
+<figure markdown>
+  ![核心流程：从网表到时序收敛](../assets/figures/reticle/reticle-27-core-flow.webp)
+  <figcaption>网表先进 pack（把细粒度单元装进 BEL），再 place（模拟退火式布局，代价含线长与时序），然后 route（协商式布线主循环，资源冲突时反复拆线重布），最后进 timing_closure 做时序收敛；收敛不达标就带着时序反馈回到布局与布线，形成闭环。四个阶段共享同一份架构数据（.arch 里的 grid 与 TileType），所以每一步都能算出真实的延迟与占用。</figcaption>
+</figure>
+
+再画成一张流水线，能看清每一步的输出是什么：
+
+<figure markdown>
+  ![子图 A：总流水线](../assets/figures/reticle/reticle-29-pipeline.webp)
+  <figcaption>综合后网表（IR + 约束）分三段：① 解析布局 → 模拟退火 → 阈值接受细化，输出每个单元的坐标 $(x,y)$；② 协商拥塞迭代（A* 搜索 + 拆线重布），输出每根网线的资源路径，也就是实际走线；③ 时序提取与 STA，算出每条路径的 slack、识别关键路径。若 slack 小于 0，就带着时序反馈回到布局与布线再跑，最后才输出比特流与报告。</figcaption>
+</figure>
+
 ## 和 ASIC 布线对比
 
 同样的"给网线找路"，ASIC 与 FPGA 的处境完全不同。
@@ -137,7 +178,7 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 - **ASIC**：连续几何空间，可以任意角度与位置走线，容量约束相对宽松，优化目标以线长和 RC 为主，全局阶段可用解析或近似方法快速求解；
 - **FPGA**：预固定的离散资源图，只能走已有的 wire 与 pip，容量多为 1，冲突尖锐，每根线的选择直接改变别人的可用资源，必须靠迭代协商消除冲突。
 
-完整的 20 张后端图解见 [4.4 图解：reticle 后端](reticle-figures.md)。
+这一章的图来自 reticle 项目的后端讲解。器件结构与架构数据库见 [4.1 FPGA 与 ASIC](13-fpga-basics.md)，工具链与位流生成见 [4.2 用 nextpnr 走完一条流程](14-nextpnr.md)，延迟数值从哪来见 [3.8 时序模型：延迟从哪来](../backend/19-timing-model.md)。
 
 ## 一句话总结
 

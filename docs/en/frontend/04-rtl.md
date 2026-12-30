@@ -25,6 +25,15 @@ Given this equation, a synthesizer only has to do two things: find a set of gate
 
 The handbook stays inside a Verilog-2005 subset for a practical reason: it is the smallest common intersection of iverilog, Verilator, Yosys, and the commercial tools. You do not have to fight tool differences, and you will not mistake SystemVerilog verification features (`class`, UVM, constrained random) for synthesizable hardware.
 
+Both languages end up in the same intermediate representation: the real dividing line is not syntax but what the front end hands over. Toolchains written from scratch, such as reticle, draw it plainly — the verilog and vhdl front ends each run lexing, parsing, semantics, and elaboration, then merge into one design IR, and simulation, synthesis, and formal verification all start from it.
+
+<figure markdown>
+  ![The unified design IR: front-end production, the IR, back-end consumption](../assets/figures/reticle/reticle-21-frontend-ir.webp)
+  <figcaption>On the left both front ends take the same road — the verilog and vhdl front ends each run "lexing → parsing → semantics → elaboration" and merge into the unified design IR in the middle. The IR is centred on `Design = an arena of Modules` (with an optional top), holding eight parallel node kinds: Net / NetId, Memory / MemoryId, Expr /, Instance / InstanceId, MetainfoId, ProcessId, Cell / CellId, each with its own typed values. On the right sit the consumers: sim, synth, formal, timing, fpga, viewer, cache. The footnotes make two points: mixed-language designs need no special handling (what you simulate is what I synthesise), and arena plus Copy-id makes cloning, serialising, and diff comparison cheap — the basis for incremental compilation.</figcaption>
+</figure>
+
+So sticking to Verilog-2005 does not stop you from reading VHDL: past one front end, the two are the same thing.
+
 ## The synthesizable subset
 
 A synthesizer is not a compiler. It does not "run" your code; it translates the structure you wrote into gates. So the test is not "is the syntax legal" but "does this description have a hardware counterpart".

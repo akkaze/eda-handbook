@@ -22,6 +22,50 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 !!! note "输入只有两样东西"
     一是 Yosys `write_json` 出来的 JSON 网表（有哪些单元、怎么连），二是约束文件（哪个端口绑到哪个物理引脚、时钟频率多少）。没有版图，没有 LEF，没有 Liberty——FPGA 的资源是固定的，不需要“选单元”。
 
+### 同一份网表，两条出路
+
+把工具链换个组织方式，架构插件这一步可以提前：综合完先决定由谁收尾。reticle 的 `synthesize_for` 就是这样分叉的。
+
+<figure markdown>
+  ![reticle FPGA 后端流程图：综合、导出与自研后端两条路径](../assets/figures/reticle/reticle-01-backend-flow.webp)
+  <figcaption>`synthesize_for` 把 IR 展平、综合、映射到 LUT 后清理重命名，输出器件原语网表；此后分成 out 路径（`export_nextpnr()` / `export_vendor()` 交给 nextpnr、Vivado）和 through 路径（Arch 指导的 `place_and_route()`）。</figcaption>
+</figure>
+
+两条路径共用同一份器件原语网表，区别只在谁来收尾：through 路径还要 `place::place()`、`route::route()`、`bitstream::generate()` 三步。本章走的是 out 路径——nextpnr 接手网表。
+
+### 一个 arch 插件里装的是什么
+
+「arch 插件」听起来抽象，落到实处就是一份器件数据库：每种原语、每根 wire、每个开关，以及它们对应的比特位置。上面那种实现把它写成 `.arch` 文本，解析进内存。
+
+<figure markdown>
+  ![`device.rs` 中的 Arch、TileType、BelRole、BramModeLayout、WireDecl/PipDecl](../assets/figures/reticle/reticle-05-device-rs-types.webp)
+  <figcaption>`Arch` 持 `parts`、`grid: (width, height)`、`tile_types: Vec<TileType>`；`TileType` 的 `bit_rows / bit_cols` 决定该 tile 位图大小；`BelRole` 用枚举为 BEL 赋语义角色（Lut、Mmcm、Bscan、Icap 等）。</figcaption>
+</figure>
+
+<figure markdown>
+  ![`.arch` 关键字与内存类型的对应表](../assets/figures/reticle/reticle-06-arch-decl-to-type.webp)
+  <figcaption>每个 `.arch` 关键字都落到一个内存类型：`device / arch` → `Arch`，`tile` → `TileType`，`wire` → `WireDecl`，`bel` → `BelDecl`（含 kind 与 role），`pip` → `PipDecl`，`config` / `tied` → `ConfigEntry`。</figcaption>
+</figure>
+
+<figure markdown>
+  ![Arch 与 TileType 的字段结构](../assets/figures/reticle/reticle-07-arch-tiletype-blueprint.webp)
+  <figcaption>`.arch` 刻意扁平：成员之间用显式的 tile type 名称互相引用。`TileType` 下是三类成员 `wires` / `bels` / `pips`，wire 的 `span` 还能跨 tile 延伸，如 `span 4 0` 向列方向延伸 4 个 tile。</figcaption>
+</figure>
+
+<figure markdown>
+  ![三种架构描述对应的 tile type 数量](../assets/figures/reticle/reticle-12-tiletype-count.webp)
+  <figcaption>`tile_types.len()` 只由文件里的声明条目数决定：合成测试架构只有 1 个；7 系列 tilegrid 有 CLB、IO、BRAM、DSP、CMT 等；UltraScale+ 再加上 CAR 与时钟。</figcaption>
+</figure>
+
+所以换器件只是换文件，Rust 类型不必为某个器件做特殊修改。这份知识被四个阶段共用：
+
+<figure markdown>
+  ![设备数据库被布局器、布线器、比特流生成器、时序分析器四处消费](../assets/figures/reticle/reticle-17-four-consumers.webp)
+  <figcaption>同一份器件知识，各取所需：布局器用 `BelRole` 判断 BEL 能否容纳该类逻辑（决定放在哪），布线器用 `PipDecl` 建资源图（决定怎么连），比特流生成器收集 `ConfigBit`（决定写哪些位），时序分析器按 `BelRole` 选延迟模型（决定每条弧多快）。</figcaption>
+</figure>
+
+器件知识的唯一来源是 `Arch`，四个阶段只读不改——这也是这套后端能把「器件支持」和「算法」解耦的原因。
+
 ## 二、约束文件：iCE40 的 PCF
 
 PCF（physical constraints file）每行一条约束，语法简单到可以手写。下面是全书那个 `and_or` 的约束：
@@ -71,6 +115,29 @@ openFPGALoader -b ice40_generic and_or.bin
 - `--freq 25` 是**目标频率约束**（MHz），供时序驱动的布局与布线评分使用。它不是“设定芯片跑 25 MHz”，而是“请朝 25 MHz 优化，并在结束时告诉我达没达到”。
 
 **没有板子也能走完前三步。** `icepack` 之后流程就结束了，`.asc` 与 `.bin` 都是可以留档的产物；只有第 4 步需要硬件。如果连 nextpnr 都跑不动（比如机器上没有装、或者只是想看综合结果），停在第 1 步也完全说得过去。
+
+### 位流里到底写什么
+
+`.asc` 是文本、`.bin` 是打包后的二进制，两者携带的配置位完全一样。另一种容器形式把这件事讲得更清楚：位流生成本质上就是把「配置语义」翻译成「比特坐标」。
+
+<figure markdown>
+  ![Pip 开关与 LUT4 / DFF 需要置位的比特，ConfigBit 是 tile 位图中的一个格子](../assets/figures/reticle/reticle-18-configbit-coord.webp)
+  <figcaption>LUT4 与 DFF 只占选中原语时需要置位的那几位，常开连接干脆不需要配置位；`ConfigBit (row, col)` 最终只是 tile 位图里的一格。</figcaption>
+</figure>
+
+比特流模块只按坐标写位，不理解位的含义；语义全在架构数据库那边。
+
+<figure markdown>
+  ![ConfigEntry::Cell / Tied / PipDecl.bits 归一到 ConfigBit，以及 RTBS 文件格式](../assets/figures/reticle/reticle-19-configbit-to-bit.webp)
+  <figcaption>语义侧三种来源（`ConfigEntry::Cell`、`ConfigEntry::Tied`、`PipDecl.bits`）归一到 `ConfigBit (row, col)`，落进「行主序、每字节低位优先」的 tile 位图；右侧是 RTBS 布局：4 字节魔数、1 字节版本、device 字符串、tile 数量，每个 tile 再写坐标、keyword、位图行列与 `rows × cols / 8` 字节数据。</figcaption>
+</figure>
+
+<figure markdown>
+  ![比特流生成：从 Placement 与 Pip 集合收集 ConfigBit，输出 .asc 与 RTBS](../assets/figures/reticle/reticle-20-bitstream.webp)
+  <figcaption>输入是 Placement（Cell → Site，如 `INIT`）和每条 Net 的 Pip 集合；收集阶段按 Arch 查表——`BelDecl.ConfigEntry` 给出该 BEL 上原语对应的位，`PipDecl.bits` 给出使用该 Pip 需置位的位，按 `bit_rows × bit_cols` 摆进位图。</figcaption>
+</figure>
+
+输出两种形式：IceStorm 风格的 `.asc` 文本，以及带 `magic: RTBS` 头的二进制容器（小端序、行主序、低位优先）。生成器不需要理解 LUT 或 Pip 的语义，只按 `ConfigEntry` 与 `Pip.bits` 写入——上面第 3 步的 `icepack` 做的正是同一件事，只是它面对的是已知的器件格式。
 
 ## 四、内部三阶段：pack、place、route
 

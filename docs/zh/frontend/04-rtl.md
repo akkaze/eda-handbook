@@ -25,6 +25,15 @@ $$q^{(n+1)} = f\big(q^{(n)}, x^{(n)}\big)$$
 
 本书只用 Verilog-2005 子集，理由很实际：它是 iverilog、Verilator、Yosys 与商用工具的最小公共交集。你不需要为工具差异分心，也不会把 SystemVerilog 的验证特性（`class`、UVM、约束随机）误当成可综合的硬件描述。
 
+两种语言最终落到同一份中间表示上，真正的分界不在语法，而在前端交出了什么。reticle 这类从零实现的工具链把它画得很清楚：Verilog 与 VHDL 各自走完词法、语法、语义与细化，汇入同一个设计 IR，仿真、综合与形式验证都从这份 IR 出发。
+
+<figure markdown>
+  ![统一设计 IR：前端生产、IR、后端消费](../assets/figures/reticle/reticle-21-frontend-ir.webp)
+  <figcaption>左侧两条前端都走同一条路：verilog / vhdl 前端各自「词法 → 语法 → 语义 → 细化」，汇入中间的统一设计 IR。IR 的中心是 `Design = Module 的 arena`（带可选 top），里面并列八类节点：Net / NetId、Memory / MemoryId、Expr /、Instance / InstanceId、MetainfoId、ProcessId、Cell / CellId，每类各带自己的类型化值。右侧是消费方：sim、synth、formal、timing、fpga、viewer、cache。底注两点：混合语言设计无需特殊处理（你仿真的就是我所综合的）；arena + Copy id 让克隆、序列化、差分比较都便宜，也是增量编译的基础。</figcaption>
+</figure>
+
+所以本书只讲 Verilog-2005，并不妨碍你读 VHDL 代码：两者在一个前端之后是同一种东西。
+
 ## 可综合子集
 
 综合器不是编译器，它不会「执行」你的代码，只会把你写下的结构翻译成门。所以判断标准不是「语法对不对」，而是「这段描述有没有对应的硬件」。

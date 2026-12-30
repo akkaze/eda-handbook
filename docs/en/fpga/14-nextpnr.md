@@ -22,6 +22,50 @@ nextpnr is the general-purpose FPGA place-and-route tool maintained by YosysHQ. 
 !!! note "The input is only two things"
     A JSON netlist from Yosys `write_json` (which cells exist, what connects to what) and a constraint file (which port sits on which physical pin, and the clock frequency). No layout, no LEF, no Liberty — FPGA resources are fixed, so there are no cells to choose.
 
+### One netlist, two exits
+
+Organise the toolchain differently and the arch step moves earlier: right after synthesis you decide who finishes the job. reticle's `synthesize_for` forks exactly there.
+
+<figure markdown>
+  ![The reticle FPGA back-end flow: synthesis, export, and the in-house back end](../assets/figures/reticle/reticle-01-backend-flow.webp)
+  <figcaption>`synthesize_for` flattens the IR, generalises, maps to primitives, maps LUTs, then cleans up and renames, emitting a device-primitive netlist; after that the flow splits into the out path (`export_nextpnr()` / `export_vendor()` handing over to nextpnr or Vivado) and the through path (`place_and_route()` guided by Arch).</figcaption>
+</figure>
+
+Both paths share the same primitive netlist; only the finisher differs. The through path still needs `place::place()`, `route::route()`, and `bitstream::generate()`. This chapter walks the out path — nextpnr takes the netlist.
+
+### What an arch plugin actually holds
+
+"Arch plugin" sounds abstract; concretely it is a device database: every primitive, every wire, every switch, and the bit positions behind them. The implementation above writes it as `.arch` text and parses it into memory.
+
+<figure markdown>
+  ![Arch, TileType, BelRole, BramModeLayout, and WireDecl/PipDecl in `device.rs`](../assets/figures/reticle/reticle-05-device-rs-types.webp)
+  <figcaption>`Arch` holds `parts`, `grid: (width, height)`, and `tile_types: Vec<TileType>`; a `TileType`'s `bit_rows / bit_cols` fix the size of that tile's bit image; `BelRole` is an enum that gives each BEL a semantic role (Lut, Mmcm, Bscan, Icap, and so on).</figcaption>
+</figure>
+
+<figure markdown>
+  ![A table mapping `.arch` keywords to memory types](../assets/figures/reticle/reticle-06-arch-decl-to-type.webp)
+  <figcaption>Every `.arch` keyword lands on a type: `device / arch` → `Arch`, `tile` → `TileType`, `wire` → `WireDecl`, `bel` → `BelDecl` (with kind and role), `pip` → `PipDecl`, and `config` / `tied` → `ConfigEntry`.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The field structure of Arch and TileType](../assets/figures/reticle/reticle-07-arch-tiletype-blueprint.webp)
+  <figcaption>`.arch` is deliberately flat and members refer to each other by explicit tile type name. A `TileType` holds three kinds of member — `wires`, `bels`, `pips` — and a wire's `span` can cross tiles, as in `span 4 0` extending four tiles in the column direction.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Tile type counts for three architecture descriptions](../assets/figures/reticle/reticle-12-tiletype-count.webp)
+  <figcaption>`tile_types.len()` depends only on how many entries the file declares: a synthetic test architecture has exactly 1; the 7-series tilegrid has CLB, IO, BRAM, DSP, and CMT tiles; UltraScale+ adds CAR and clock tiles.</figcaption>
+</figure>
+
+So a new device is just a new file: one declaration file is enough, and the Rust types need no device-specific changes. That knowledge is shared by four stages:
+
+<figure markdown>
+  ![The device database consumed by placer, router, bitstream generator, and timing analyser](../assets/figures/reticle/reticle-17-four-consumers.webp)
+  <figcaption>One body of device knowledge, each stage taking what it needs: the placer uses `BelRole` to decide whether a BEL can host a logic type (where to put it), the router builds its resource graph from `PipDecl` (how to connect), the bitstream generator collects `ConfigBit` (which bits to write), and the timing analyser picks a delay model per `BelRole` (how fast each arc is).</figcaption>
+</figure>
+
+`Arch` is the single source of device knowledge and all four stages only read it — which is what lets this back end keep device support and algorithms apart.
+
 ## 2. Constraints: a PCF for iCE40
 
 A PCF (physical constraints file) holds one constraint per line, simple enough to write by hand. Here is the constraint for this handbook's `and_or`:
@@ -71,6 +115,29 @@ Three of those options deserve their own explanation:
 - `--freq 25` is a **target frequency constraint** in MHz, used to score timing-driven placement and routing. It does not "set the chip to 25 MHz"; it says "optimize toward 25 MHz and tell me at the end whether you got there".
 
 **You can complete the first three steps without a board.** The flow ends after `icepack`; both `.asc` and `.bin` are artifacts worth keeping, and only step 4 needs hardware. If you cannot even run nextpnr — the machine does not have it, or you only care about synthesis — stopping after step 1 is perfectly reasonable.
+
+### What actually goes into a bitstream
+
+`.asc` is text and `.bin` is the packed binary, and both carry exactly the same configuration bits. A third container makes the point clearly: generating a bitstream is nothing but translating "configuration meaning" into "bit coordinates".
+
+<figure markdown>
+  ![Pip switches, the bits needed by LUT4 and DFF, and ConfigBit as one cell in a tile bitmap](../assets/figures/reticle/reticle-18-configbit-coord.webp)
+  <figcaption>LUT4 and DFF occupy only the bits that must be set when the primitive is selected, and always-on connections need no configuration bit at all; `ConfigBit (row, col)` is ultimately a single cell of the tile bit image.</figcaption>
+</figure>
+
+The bitstream module writes bits by coordinate and never interprets them; all meaning lives in the architecture database.
+
+<figure markdown>
+  ![ConfigEntry::Cell / Tied and PipDecl.bits reduced to ConfigBit, plus the RTBS layout](../assets/figures/reticle/reticle-19-configbit-to-bit.webp)
+  <figcaption>Three semantic sources (`ConfigEntry::Cell`, `ConfigEntry::Tied`, `PipDecl.bits`) reduce to `ConfigBit (row, col)` inside a row-major, low-bit-first tile image; on the right is the RTBS layout — 4-byte magic, 1-byte format version, the device string, the tile count, then per tile its coordinates, keyword, bitmap rows and columns, and `rows × cols / 8` bytes of data.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Bitstream generation: collecting ConfigBits from the Placement and Pip sets, emitting .asc and RTBS](../assets/figures/reticle/reticle-20-bitstream.webp)
+  <figcaption>The inputs are the Placement (Cell → Site, such as `INIT`) and each Net's Pip set; collection looks everything up in Arch — `BelDecl.ConfigEntry` supplies the bits a primitive on that BEL needs, `PipDecl.bits` the bits a Pip needs — and lays them out as a `bit_rows × bit_cols` image.</figcaption>
+</figure>
+
+Two output forms follow: IceStorm-style `.asc` text, and a binary container with a `magic: RTBS` header (little-endian, row-major, low-bit-first). The generator never needs to understand LUT or Pip semantics; it only writes `ConfigEntry` and `Pip.bits` — which is what `icepack` in step 3 does too, except that it faces a known device format.
 
 ## 4. The three internal stages: pack, place, route
 

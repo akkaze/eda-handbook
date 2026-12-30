@@ -67,6 +67,36 @@ The arcs provide the delays; one thing is still missing — which clock edge to 
   <figcaption>The check is essentially "find the closest pair of valid edges for each endpoint": with one clock, the launch edge sits at 0 and the capture edge at the period, one cycle apart; the setup budget is the period minus uncertainty, the test is $\text{slack}=\text{required}-\text{arrival}$, and it asks whether the data is stable before the capture edge; hold runs the other way, $\text{slack}=\text{arrival}-\text{required}$, asking whether the data arrives too early. At the bottom, `set_multicycle_path N` moves the setup capture edge $N-1$ cycles later, leaves hold unchanged by default, and with an explicit `-hold` moves the hold capture edge $N$ cycles earlier; the path report shows `launch_edge`, `capture_edge`, `clock_skew`, and `multicycle` directly, so you can see how many cycles the path was given.</figcaption>
 </figure>
 
+## reticle's timing model: one interface, three implementations
+
+The numbers earlier in this chapter come from Liberty tables. The Rust implementation described in part 4 abstracts the same job behind a much narrower interface: the timing graph only traverses, and every delay is queried from the model.
+
+<figure markdown>
+  ![Where the timing model sits in the reticle flow](../assets/figures/reticle/reticle-23-timing-model-position.webp)
+  <figcaption>Starting from the post-synthesis netlist: build the timing graph (nodes are pins, edges are cell arcs and net arcs) — at this point the edges carry connectivity only, no delay numbers; query DelayModel for each arc to get rising/falling × max/min plus slew, producing a weighted timing graph; STA then propagates arrival times forward and required times backward to obtain slack and $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$, $f_{\max}=1/T_{\min}$. Footnote: without a timing model the graph only says who connects to whom, and neither delay nor frequency can be produced.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The DelayModel interface answers only four questions](../assets/figures/reticle/reticle-24-delaymodel-interface.webp)
+  <figcaption>The interface is deliberately narrow: cell_arc (cell type, input pin, output pin, input slew, output load → rising/falling max, min, slew), net_arc (net and load → max_delay, min_delay), pin_capacitance (capacitance that affects the driver's delay), and constraint (flip-flop → setup, hold). The model does not know the graph topology, it is only queried; traversal belongs to STA, numbers belong to the model. The footnote: UnitModel, LibertyModel, and FpgaModel all implement these four queries.</figcaption>
+</figure>
+
+One cell arc's return value, in numbers, is six values:
+
+<figure markdown>
+  ![The delay parameters each arc carries](../assets/figures/reticle/reticle-25-arc-delay-params.webp)
+  <figcaption>One cell arc's return value splits into two columns: rising max_delay 0.313 ns, min_delay 0.201 ns, slew 0.045 ns; falling 0.297 ns, 0.188 ns, 0.041 ns. The lower half shows chained propagation — cell A's output slew becomes cell B's input slew, so delay → slew → next delay forms a chain of dependencies. The footnote explains the split into max/min (setup walks the slowest path, hold the fastest) and into rising/falling (pull-up and pull-down may not be symmetric, so single-edge modelling misses violations).</figcaption>
+</figure>
+
+One interface, three implementations, with accuracy rising step by step:
+
+<figure markdown>
+  ![Three implementations and their accuracy tiers](../assets/figures/reticle/reticle-26-three-models.webp)
+  <figcaption>One interface, three implementations: UnitModel sets cell arc delay to 1 and net arc delay to 0 — hand-checkable but not the real device, used for unit tests or when no process library exists; LibertyModel reads the `.lib` two-dimensional table (axes are input transition time and output load) and bilinearly interpolates delay and output slew, the ASIC path; FpgaModel indexes by primitive (SB_LUT4, TRELLIS_FF, MUXF7/MUXF8, BRAM) and falls back to UnitModel for primitives outside the table, where the numbers in placeholders are placeholders, not characterisation data. The lower you go, the closer to real silicon and the more it depends on process data.</figcaption>
+</figure>
+
+Back to the sentence this chapter opened with: every delay is looked up. Whom you ask, what shape of table you ask for, and what you degrade to when there is no table — that is the model's business; and the credibility of the model is the credibility of the frequency.
+
 ## Next
 
 The timing model gives nominal values, and real silicon adds variation on top: see [3.7 OCV - On-Chip Variation](18-ocv.md). The RC the model consumes comes from geometry: see [3.6 Parasitic Extraction (PEX)](17-pex.md).

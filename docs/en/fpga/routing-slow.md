@@ -18,6 +18,26 @@ All three factors are large, and they **multiply**.
 !!! note "Which router this chapter describes"
     The reference is [reticle](https://github.com/KarpelesLab/reticle) (KarpelesLab), a VHDL / Verilog toolchain written from scratch in Rust with its own FPGA back end: analytic placement plus simulated annealing, and PathFinder negotiated congestion with A* maze expansion (see its `docs/fpga.md`). It belongs to the same family as nextpnr, so all four causes apply to both; the concrete numbers come from that project's own measurements and shift with version and device.
 
+## First, the two functions: place and route
+
+All four causes land in the same piece of code. reticle's back end splits it into two functions: `place::place()` decides which Site each Cell occupies, `route::route()` decides which chain of Pips each Net uses.
+
+<figure markdown>
+  ![Placement legalisation plus annealing, and negotiated-congestion routing over Pips](../assets/figures/reticle/reticle-02-place-and-route.webp)
+  <figcaption>On the left `place::place()` legalises each cell to the nearest kind-matching Site, then runs simulated annealing (swap / move / macro move) to minimise HPWL; on the right every Net in `route::route()` becomes a chain of Pips, with congestion removed by allowing overuse early and raising the cost of overused resources each round.</figcaption>
+</figure>
+
+Placement emits a Placement (Cell → Site); routing emits the set of Pips each Net uses. The constraint is visible in the picture too: a LUT can only sit in a Site with `kind = lut`.
+
+On the placement side the work unfolds into four steps, from global planning down to local annealing:
+
+<figure markdown>
+  ![reticle placement: from global planning to local annealing](../assets/figures/reticle/reticle-30-placement-stages.webp)
+  <figcaption>Four rows, four jobs: global placement solves the continuous optimisation analytically to get rough regions quickly and offers deterministic descent; simulated annealing moves cells at random, evaluates the cost change, and accepts worse solutions with some probability to escape local optima, with half-perimeter wirelength HPWL as the cost, converging from global exploration to a local optimum as the temperature falls; threshold accepting differs from probabilistic acceptance in that it only takes moves within a threshold deterministically, enabled by `--place-refine wander`, as a final touch-up before the last placement round; and timing-driven placement folds clock paths, clock skew, and multicycle constraints into the placement estimate so critical paths are optimised first. The bottom row is the execution order of those four steps.</figcaption>
+</figure>
+
+Routing is a loop, and three of the four causes below explain why that loop is slow.
+
 ## Cause 1: combinatorial complexity — one net competes with tens of thousands
 
 FPGA routing must find a legal path for every net on a **discrete directed graph** of wires and switches, and two nets cannot share the same resource. This differs fundamentally from ASIC routing: ASICs usually optimise wirelength with Steiner trees in continuous space, while FPGAs can only search a **pre-fixed graph with limited capacity and discrete connectivity**.
@@ -84,6 +104,13 @@ The heuristic has its own tension: admissibility (never overestimating) limits h
 
 The main loop is: **route all nets → count overuse → raise congestion costs → reroute**, until no resource is overused. How fast that converges depends on the cost update policy.
 
+Inside the loop are four moves: PathFinder-style negotiated congestion on top, A* searching concrete paths below.
+
+<figure markdown>
+  ![reticle routing: negotiated congestion and rip-up](../assets/figures/reticle/reticle-31-routing-loop.webp)
+  <figcaption>PathFinder-style negotiated congestion on top and A* searching concrete paths below, in a four-step loop: build the Steiner tree → A* path search → congestion cost update → rip-up and re-route, iterating until there are no conflicts. The left note explains negotiation: early iterations allow nets to overuse shared resources, and the cost of congested resources rises with each iteration, forcing later searches onto looser paths. The right note explains rip-up: when a net cannot be routed, or a critical net needs resources that are taken, unimportant nets are torn up so the critical one goes first, and the torn-up nets rejoin the queue with a retry cap that guarantees termination. Footnotes: the Steiner tree builds an approximately optimal shortest connection tree for multi-pin nets, and A* with Gridless mode supports gridless routing, generating torn-up routes from an occupancy map and spacing rules.</figcaption>
+</figure>
+
 <figure markdown>
   ![Overflow falls, then crawls, and can rebound](../assets/figures/fig-routing-convergence.svg)
   <figcaption>Fast at first, then slow — and it can turn upward. That is the real shape of negotiated routing, not an exaggeration.</figcaption>
@@ -125,6 +152,20 @@ Put them on one chain and it becomes clear why every stage looks acceptable whil
 | A* search cost | Node expansion explodes in congestion | Even one search is expensive | Inside one net, with limited gain |
 | Iterative convergence | Prices rise per round; rerouting breeds conflicts | Many rounds, no monotone improvement | Rounds are strongly coupled |
 
+Join the whole pipeline into one closed loop and placement and routing are not one-shot: miss timing and the design goes back around.
+
+<figure markdown>
+  ![The core flow: from netlist to timing closure](../assets/figures/reticle/reticle-27-core-flow.webp)
+  <figcaption>The netlist goes into pack (fine-grained cells pushed into BELs), then place (annealing-style placement whose cost includes wirelength and timing), then route (the negotiated routing loop that rips up and re-routes while resources conflict), and finally into timing_closure; if closure is not met, timing feedback sends it back to placement and routing, closing the loop. All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.</figcaption>
+</figure>
+
+Drawn as a pipeline, the same loop shows what each stage produces:
+
+<figure markdown>
+  ![Sub-figure A: the overall pipeline](../assets/figures/reticle/reticle-29-pipeline.webp)
+  <figcaption>The post-synthesis netlist (IR plus constraints) runs through three stages: (1) analytic placement → simulated annealing → threshold-accepting refinement, producing a coordinate $(x,y)$ for every cell; (2) the negotiated congestion loop (A* search plus rip-up and re-route), producing each net's resource path — the actual routing; (3) timing extraction and STA, computing every path's slack and identifying the critical paths. If slack is negative, timing feedback sends the design back to placement and routing for another pass, and only then are the bitstream and reports emitted.</figcaption>
+</figure>
+
 ## Compared with ASIC routing
 
 The same "find a path" task looks very different on the two sides.
@@ -137,7 +178,7 @@ The same "find a path" task looks very different on the two sides.
 - **ASIC**: continuous geometry, any angle and position, looser capacity constraints, wirelength and RC as objectives, and fast analytical global routing;
 - **FPGA**: a fixed discrete graph, only existing wires and pips, capacity mostly 1, sharp conflicts, and every choice changes what others can use — so conflicts must be negotiated iteratively.
 
-The full set of 20 back-end figures is in [4.4 Figures: the reticle back end](reticle-figures.md).
+The figures in this chapter come from reticle's own back-end walkthrough. Device structure and the architecture database are in [4.1 FPGA versus ASIC](13-fpga-basics.md), the toolchain and bitstream generation in [4.2 A Full Pass with nextpnr](14-nextpnr.md), and where the delay numbers come from in [3.8 Timing Models - Where Delay Comes From](../backend/19-timing-model.md).
 
 ## One sentence
 
