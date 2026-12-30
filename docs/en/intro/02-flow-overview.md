@@ -23,12 +23,7 @@ The main line of digital IC design is fixed; only the tools change. The table fo
 | 8. Signoff | `5_route.def` + `.spef` | `6_final.gds`, signoff reports | OpenSTA, KLayout, Magic + Netgen | DRC / LVS fail; the chip is scrap |
 
 !!! note "Why eight rows when the heading says seven stages"
-    The main line is seven stages (RTL, synthesis, floorplan and power, placement, CTS and STA, routing, signoff). Simulation is listed as row 2 on its own because it is the one station that both produces independent artifacts and can be skipped entirely (at the price of debugging on silicon). The figure is counted the same way: seven stage boxes, plus a simulation box and GDSII as the endpoint. The "seven-step flow" you hear in a project and this eight-row table are the same thing.
-
-<figure markdown>
-  ![The ASIC flow](../assets/figures/fig-flow-asic.svg)
-  <figcaption>The spine is a top-to-bottom chain of arrows; the three red dashed edges are re-work loops. Read the box names first, then see where each dashed edge returns.</figcaption>
-</figure>
+    The main line is seven stages (RTL, synthesis, floorplan and power, placement, CTS and STA, routing, signoff). Simulation is listed as row 2 on its own because it is the one station that both produces independent artifacts and can be skipped entirely (at the price of debugging on silicon). The full-flow figure below is counted the same way: seven stage boxes, plus a simulation box and GDSII as the endpoint. The "seven-step flow" you hear in a project and this eight-row table are the same thing.
 
 ## FPGA: same front end, different back end
 
@@ -65,11 +60,16 @@ Every stage's output is the next stage's input, so **the format is the interface
 
 A straight line only exists in the ideal case. In a real project every step can send the result back, and the three red dashed edges in the figure are the three most common returns:
 
+<figure markdown>
+  ![The ASIC flow with its three re-work loops](../assets/figures/fig-flow-asic.svg)
+  <figcaption>The spine is a left-to-right row of boxes (nine of them, simulation counted separately); the three red dashed edges are re-work loops — ①② drawn below, ③ above, numbered to match the table. Follow where each dashed edge leaves and lands to see which stage learned something new.</figcaption>
+</figure>
+
 | Re-work loop | Trigger | Usual fix |
 |---|---|---|
-| Synthesis ↔ placement | WNS collapses after placement; synthesis was too optimistic about wirelength | Go back to synthesis: tighten constraints, change strategy, resize cells, sometimes restructure RTL |
-| Routing ↔ placement | The router cannot finish; congestion or a pile of DRC violations | Go back to placement: lower utilization, add halos around macros, move pins and macros |
-| Signoff ↔ placement (including CTS) | Timing degrades once real RC is extracted; signoff is more pessimistic than the router's estimate | Redo CTS or placement, or revisit the constraints themselves |
+| ① Synthesis ↔ placement | WNS collapses after placement; synthesis was too optimistic about wirelength | Go back to synthesis: tighten constraints, change strategy, resize cells, sometimes restructure RTL |
+| ② Routing ↔ placement | The router cannot finish; congestion or a pile of DRC violations | Go back to placement: lower utilization, add halos around macros, move pins and macros |
+| ③ Signoff ↔ placement (including CTS) | Timing degrades once real RC is extracted; signoff is more pessimistic than the router's estimate | Redo CTS or placement, or revisit the constraints themselves |
 
 All three share one cause: **information only becomes accurate late**. Synthesis does not know real wirelength, placement does not know the real routing topology, routing does not know real parasitics. So the flow is not "converging on the truth step by step" but "replacing a cheap estimate with a more expensive, more accurate model" — and every replacement can force a redo.
 
