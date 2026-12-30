@@ -37,7 +37,7 @@ $$
 
 <figure markdown>
   ![RTL 到网表](assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>四行 RTL 综合后变成 5 个标准单元；这个网表会一直「活」到 GDS。</figcaption>
+  <figcaption markdown="1">四行 RTL 综合后变成 5 个标准单元；这个网表会一直「活」到 GDS。</figcaption>
 </figure>
 
 **坑**：网表里的连线是**理想线**——没有长度、没有电阻，所以网表阶段的时序结果永远偏乐观。
@@ -66,7 +66,7 @@ $$
 
 <figure markdown>
   ![AIG 到 NAND](assets/figures/fig-aig-mapping.svg)
-  <figcaption>库里没有 OR 门，但 NAND-NAND 结构天然实现 OR，映射器就利用这一点。</figcaption>
+  <figcaption markdown="1">库里没有 OR 门，但 NAND-NAND 结构天然实现 OR，映射器就利用这一点。</figcaption>
 </figure>
 
 **坑**：映射目标通常是「面积最小」或「延迟最小」二选一，二者不可同时最优；脚本参数一改，网表结构就完全不同。
@@ -93,7 +93,7 @@ $$
 
 <figure markdown>
   ![setup 与 hold](assets/figures/fig-setup-hold.svg)
-  <figcaption>红色窗口是 setup，蓝色窗口是 hold；数据变化点落进窗口就是违例。</figcaption>
+  <figcaption markdown="1">红色窗口是 setup，蓝色窗口是 hold；数据变化点落进窗口就是违例。</figcaption>
 </figure>
 
 **公式**（单周期路径的约束）：
@@ -116,7 +116,7 @@ $$
 
 <figure markdown>
   ![时序路径](assets/figures/fig-sta-path.svg)
-  <figcaption>一条 reg-to-reg 路径的四个时间量：Tclk2q、Tlogic、Tskew、Tsetup。</figcaption>
+  <figcaption markdown="1">一条 reg-to-reg 路径的四个时间量：Tclk2q、Tlogic、Tskew、Tsetup。</figcaption>
 </figure>
 
 **坑**：报告里的 WNS 是**所有路径中最差的 slack**（Worst Negative Slack），TNS 是所有负 slack 之和。WNS 为 0 而 TNS 很负，说明违例路径多但都不严重。
@@ -183,7 +183,7 @@ $$
 
 <figure markdown>
   ![HPWL 包围盒](assets/figures/fig-hpwl.svg)
-  <figcaption>五个单元被一个包围盒框住，宽 + 高就是这条 net 的 HPWL。</figcaption>
+  <figcaption markdown="1">五个单元被一个包围盒框住，宽 + 高就是这条 net 的 HPWL。</figcaption>
 </figure>
 
 **坑**：HPWL 对小 net 准、对大 net 偏乐观；它也不反映拥塞，所以布局还要加密度与拥塞惩罚项。
@@ -225,7 +225,7 @@ $$
 
 <figure markdown>
   ![布线流程](assets/figures/fig-routing.svg)
-  <figcaption>全局布线只决定"大致走哪"，详细布线才落到具体 track 与 via。</figcaption>
+  <figcaption markdown="1">全局布线只决定"大致走哪"，详细布线才落到具体 track 与 via。</figcaption>
 </figure>
 
 **坑**：局部拥塞常常是布局造成的。正确做法是回退布局并加密度惩罚，而不是在布线器里死磕。
@@ -245,7 +245,7 @@ $$
 
 <figure markdown>
   ![时钟树](assets/figures/fig-clock-tree.svg)
-  <figcaption>三级 buffer 把时钟分到三个叶子；不同深度的路径天然产生 skew。</figcaption>
+  <figcaption markdown="1">三级 buffer 把时钟分到三个叶子；不同深度的路径天然产生 skew。</figcaption>
 </figure>
 
 **坑**：CTS 之后所有时序都要重算，因为时钟不再是理想网络。CTS 前看到的 slack 只能当参考。
@@ -289,7 +289,7 @@ $$
 
 <figure markdown>
   ![签核检查](assets/figures/fig-signoff.svg)
-  <figcaption>签核是六项独立检查的集合；任何一项不过都要回到布局布线。</figcaption>
+  <figcaption markdown="1">签核是六项独立检查的集合；任何一项不过都要回到布局布线。</figcaption>
 </figure>
 
 **坑**：DRC 规则有上千条，且随工艺节点爆炸式增长；「我本地 KLayout 跑过」不等于「工厂认定通过」，因为规则文件版本可能不同。
@@ -347,7 +347,7 @@ $$
 
 <figure markdown>
   ![格式与工具](assets/figures/fig-formats.svg)
-  <figcaption>格式就是阶段之间的接口：上一阶段的输出文件，就是下一阶段的输入。</figcaption>
+  <figcaption markdown="1">格式就是阶段之间的接口：上一阶段的输出文件，就是下一阶段的输入。</figcaption>
 </figure>
 
 ## 六、单位与缩写

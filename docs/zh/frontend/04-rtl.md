@@ -29,7 +29,7 @@ $$q^{(n+1)} = f\big(q^{(n)}, x^{(n)}\big)$$
 
 <figure markdown>
   ![统一设计 IR：前端生产、IR、后端消费](../assets/figures/reticle/reticle-21-frontend-ir.webp)
-  <figcaption>左侧两条前端都走同一条路：verilog / vhdl 前端各自「词法 → 语法 → 语义 → 细化」，汇入中间的统一设计 IR。IR 的中心是 `Design = Module 的 arena`（带可选 top），里面并列八类节点：Net / NetId、Memory / MemoryId、Expr /、Instance / InstanceId、MetainfoId、ProcessId、Cell / CellId，每类各带自己的类型化值。右侧是消费方：sim、synth、formal、timing、fpga、viewer、cache。底注两点：混合语言设计无需特殊处理（你仿真的就是我所综合的）；arena + Copy id 让克隆、序列化、差分比较都便宜，也是增量编译的基础。</figcaption>
+  <figcaption markdown="1">左侧两条前端都走同一条路：verilog / vhdl 前端各自「词法 → 语法 → 语义 → 细化」，汇入中间的统一设计 IR。IR 的中心是 `Design = Module 的 arena`（带可选 top），里面并列八类节点：Net / NetId、Memory / MemoryId、Expr /、Instance / InstanceId、MetainfoId、ProcessId、Cell / CellId，每类各带自己的类型化值。右侧是消费方：sim、synth、formal、timing、fpga、viewer、cache。底注两点：混合语言设计无需特殊处理（你仿真的就是我所综合的）；arena + Copy id 让克隆、序列化、差分比较都便宜，也是增量编译的基础。</figcaption>
 </figure>
 
 所以本书只讲 Verilog-2005，并不妨碍你读 VHDL 代码：两者在一个前端之后是同一种东西。
@@ -126,14 +126,14 @@ endmodule
 
 <figure markdown>
   ![从 RTL 到门级网表](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>左框是 RTL，右框是工艺映射后的门级网表。数一数：3 个 nand2、1 个 inv、1 个 dff；注意 y 在网表里被拆成几条中间连线——结构被改写了，行为没有。</figcaption>
+  <figcaption markdown="1">左框是 RTL，右框是工艺映射后的门级网表。数一数：3 个 nand2、1 个 inv、1 个 dff；注意 y 在网表里被拆成几条中间连线——结构被改写了，行为没有。</figcaption>
 </figure>
 
 映射之后，这个设计在原理图层面长这样：
 
 <figure markdown>
   ![门级网表的实际连线](../assets/figures/fig-gate-netlist.svg)
-  <figcaption>a、b 进第一个 nand2 得到 n1；c 先过 inv 再与 d 进第二个 nand2 得到 n2；n1 与 n2 进第三个 nand2 得到 y，y 在时钟沿被 dfxtp 收进 q。三个 nand2 加一个 inv 就是 $(a\&b)\mid(\sim c\&d)$ 的完整实现，中间那两根线 n1、n2 在原 RTL 里根本不存在。</figcaption>
+  <figcaption markdown="1">a、b 进第一个 nand2 得到 n1；c 先过 inv 再与 d 进第二个 nand2 得到 n2；n1 与 n2 进第三个 nand2 得到 y，y 在时钟沿被 dfxtp 收进 q。三个 nand2 加一个 inv 就是 $(a\&b)\mid(\sim c\&d)$ 的完整实现，中间那两根线 n1、n2 在原 RTL 里根本不存在。</figcaption>
 </figure>
 
 ## 常见坑清单

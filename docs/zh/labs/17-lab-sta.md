@@ -9,7 +9,7 @@ description: 用 OpenSTA 读实验一的网表，把 arrival、required 与 slac
 
 <figure markdown>
   ![时序路径](../assets/figures/fig-sta-path.svg)
-  <figcaption>报告里的 Startpoint 与 Endpoint 就是图上的 FF1 与 FF2；arrival、required、slack 三个量都标在图上。</figcaption>
+  <figcaption markdown="1">报告里的 Startpoint 与 Endpoint 就是图上的 FF1 与 FF2；arrival、required、slack 三个量都标在图上。</figcaption>
 </figure>
 
 ## 一、前置条件
@@ -105,7 +105,7 @@ Path Type: max
 
 <figure markdown>
   ![setup 与 hold](../assets/figures/fig-setup-hold.svg)
-  <figcaption>报告里的 library setup time 与 library hold time 就是波形上那两个红色、蓝色窗口的宽度。</figcaption>
+  <figcaption markdown="1">报告里的 library setup time 与 library hold time 就是波形上那两个红色、蓝色窗口的宽度。</figcaption>
 </figure>
 
 `report_checks -path_delay min` 的报告结构相同，但检查的是数据“来得太早”：数据必须在时钟沿之后的 hold 窗口结束之后才能变化。

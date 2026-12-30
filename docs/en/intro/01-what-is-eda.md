@@ -95,7 +95,7 @@ The result of that timeline is the tool map you can reproduce on your own machin
 
 <figure markdown>
   ![Open-source EDA tool map](../assets/figures/fig-tools.svg)
-  <figcaption>Three containers are three routes: front end for verification and synthesis, back end for physical implementation, FPGA for a different back end; boxes inside each container follow data flow order.</figcaption>
+  <figcaption markdown="1">Three containers are three routes: front end for verification and synthesis, back end for physical implementation, FPGA for a different back end; boxes inside each container follow data flow order.</figcaption>
 </figure>
 
 The quickest way to check whether you have the toolchain is to synthesize a small circuit:

@@ -37,7 +37,7 @@ It is small enough to read on one screen, and complete enough to contain combina
 
 <figure markdown>
   ![The ASIC flow](assets/figures/fig-flow-asic.svg)
-  <figcaption>The seven stages of digital IC design; the red dashed edges are real re-work loops, not decoration.</figcaption>
+  <figcaption markdown="1">The seven stages of digital IC design; the red dashed edges are real re-work loops, not decoration.</figcaption>
 </figure>
 
 ## Who this is for
@@ -55,7 +55,7 @@ Six parts. Parts I and IV are the map and the comparison; Parts II and III are t
 
 <div class="grid cards" markdown>
 
--   **Part I · Meet EDA**
+-   **Part I · Meet EDA\**
 
     ---
 

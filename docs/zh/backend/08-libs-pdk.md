@@ -81,7 +81,7 @@ LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功
 
 <figure markdown>
   ![设计数据与库文件的三组划分](../assets/figures/fig-formats.svg)
-  <figcaption>左边是「你写的/综合出的」设计数据，右边是「PDK 给的」库文件；中间的 .def / .spef / .gds 是后端一路产出的中间与最终结果。看每组文件属于谁产生、谁消费。</figcaption>
+  <figcaption markdown="1">左边是「你写的/综合出的」设计数据，右边是「PDK 给的」库文件；中间的 .def / .spef / .gds 是后端一路产出的中间与最终结果。看每组文件属于谁产生、谁消费。</figcaption>
 </figure>
 
 | 文件 | 内容 | 谁产生 | 谁读取 |

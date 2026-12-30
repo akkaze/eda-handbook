@@ -31,7 +31,7 @@ Replace everything after row 3 and you get the FPGA flow. After synthesis the de
 
 <figure markdown>
   ![The FPGA flow](../assets/figures/fig-flow-fpga.svg)
-  <figcaption>The top half (RTL and synthesis) is identical to ASIC; the fork is at technology mapping — one branch into a standard-cell library, the other into LUT4 + FF + BRAM + DSP.</figcaption>
+  <figcaption markdown="1">The top half (RTL and synthesis) is identical to ASIC; the fork is at technology mapping — one branch into a standard-cell library, the other into LUT4 + FF + BRAM + DSP.</figcaption>
 </figure>
 
 Three sentences cover the difference:
@@ -46,7 +46,7 @@ Every stage's output is the next stage's input, so **the format is the interface
 
 <figure markdown>
   ![Design data formats](../assets/figures/fig-formats.svg)
-  <figcaption>The left group is design data (RTL, constraints, netlist), the middle is libraries and PDK, the right is physical and parasitic; synthesis and place-and-route read the left and middle groups together.</figcaption>
+  <figcaption markdown="1">The left group is design data (RTL, constraints, netlist), the middle is libraries and PDK, the right is physical and parasitic; synthesis and place-and-route read the left and middle groups together.</figcaption>
 </figure>
 
 - **Design data**: `.v` / `.sv` are human-written, `.sdc` / `.xdc` are constraints, `.v` / `.blif` / `.json` are netlists — the same `.v` extension means different things at the two ends, RTL at the front and gates at the back.
@@ -62,7 +62,7 @@ A straight line only exists in the ideal case. In a real project every step can 
 
 <figure markdown>
   ![The ASIC flow with its three re-work loops](../assets/figures/fig-flow-asic.svg)
-  <figcaption>The spine is a left-to-right row of boxes (nine of them, simulation counted separately); the three red dashed edges are re-work loops — ①② drawn below, ③ above, numbered to match the table. Follow where each dashed edge leaves and lands to see which stage learned something new.</figcaption>
+  <figcaption markdown="1">The spine is a left-to-right row of boxes (nine of them, simulation counted separately); the three red dashed edges are re-work loops — ①② drawn below, ③ above, numbered to match the table. Follow where each dashed edge leaves and lands to see which stage learned something new.</figcaption>
 </figure>
 
 | Re-work loop | Trigger | Usual fix |

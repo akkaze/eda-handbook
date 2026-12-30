@@ -13,7 +13,7 @@ Open-source EDA is not a pile of loose binaries. It is organized around three ro
 
 <figure markdown>
   ![Open-source EDA tool map](../assets/figures/fig-tools.svg)
-  <figcaption>Count the boxes in each container: six on the front end cover verification and synthesis, seven on the back end cover physical implementation, four under FPGA form a complete alternative back end.</figcaption>
+  <figcaption markdown="1">Count the boxes in each container: six on the front end cover verification and synthesis, seven on the back end cover physical implementation, four under FPGA form a complete alternative back end.</figcaption>
 </figure>
 
 ## Task-to-tool table

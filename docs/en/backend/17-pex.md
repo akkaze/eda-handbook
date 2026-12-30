@@ -13,7 +13,7 @@ Parasitic extraction (PEX, also written RCX) fills exactly that one slot: it tra
 
 <figure markdown>
   ![synthesis → placement → CTS → routing → PEX → signoff → power → SI → EM-IR, plus the loop after a geometry change](../assets/figures/fig-pex-flow.svg)
-  <figcaption>PEX sits immediately after routing and hands its SPEF to signoff STA, power, SI and EM-IR. Anything that comes back red returns to ECO (DRC fixes, fill, macro moves); as soon as the geometry changes, last round's extraction is void and the loop restarts at PEX. On this ring PEX is the only node that both depends on geometry and is depended on by everything downstream.</figcaption>
+  <figcaption markdown="1">PEX sits immediately after routing and hands its SPEF to signoff STA, power, SI and EM-IR. Anything that comes back red returns to ECO (DRC fixes, fill, macro moves); as soon as the geometry changes, last round's extraction is void and the loop restarts at PEX. On this ring PEX is the only node that both depends on geometry and is depended on by everything downstream.</figcaption>
 </figure>
 
 Sitting after routing is not a convention but a physical necessity: before routing, layer, width, spacing, and neighbour relationships are all undecided, so there is nothing to translate. Conversely, after any event that changes the geometry, the SPEF computed last round is stale and must be redone — which is why an ECO night in a signoff flow tends to run till morning.

@@ -19,7 +19,7 @@ description: 在层栈与设计规则约束下把每条网画成金属：全局�
 
 <figure markdown>
   ![布线的四个阶段](../assets/figures/fig-routing.svg)
-  <figcaption>从引脚出发，先在 gcell 粗网格上分配通道（global routing），再在 track 上确定精确几何与 via（detailed routing），最后跑 DRC 与天线检查。红色回环是 rip-up & reroute：违例的网被拆掉重布，直到收敛。</figcaption>
+  <figcaption markdown="1">从引脚出发，先在 gcell 粗网格上分配通道（global routing），再在 track 上确定精确几何与 via（detailed routing），最后跑 DRC 与天线检查。红色回环是 rip-up & reroute：违例的网被拆掉重布，直到收敛。</figcaption>
 </figure>
 
 - **全局布线（global routing）**：把 core 切成 gcell，只决定每条网穿过哪些 gcell、进出哪个边。此时还不知道精确坐标，但能算出每格的用量与容量，从而做拥塞控制。它决定了详细布线有没有解。
@@ -33,22 +33,22 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 <figure markdown>
   ![布线的五个步骤](../assets/figures/routing/route-steps-01-five-steps.webp)
-  <figcaption>五步：布线前准备（读 DEF、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。下面一行是这张图的要点：相邻两步之间都会来回迭代，实际不是单向流水线。</figcaption>
+  <figcaption markdown="1">五步：布线前准备（读 DEF、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。下面一行是这张图的要点：相邻两步之间都会来回迭代，实际不是单向流水线。</figcaption>
 </figure>
 
 <figure markdown>
   ![全局布线：先在网格上规划路径](../assets/figures/routing/route-steps-02-global.webp)
-  <figcaption>全局布线把芯片切成 G-cell 网格，只决定每根网线大致经过哪些格子、每格的容量占多少，不画实际金属线。它关心的是容量与拥塞：每根网线标出「已用容量 / 总容量」，超过容量的格子就是之后详细布线会失败的预警。</figcaption>
+  <figcaption markdown="1">全局布线把芯片切成 G-cell 网格，只决定每根网线大致经过哪些格子、每格的容量占多少，不画实际金属线。它关心的是容量与拥塞：每根网线标出「已用容量 / 总容量」，超过容量的格子就是之后详细布线会失败的预警。</figcaption>
 </figure>
 
 <figure markdown>
   ![详细布线：把路径变成真实金属线](../assets/figures/routing/route-steps-03-detailed.webp)
-  <figcaption>详细布线把全局路线落成真实的几何：在具体轨道上分配线段、在换层处插入通孔、把线接到标准单元的引脚上。这一步必须遵守每一层的设计规则，所以全局布线里「看起来有路」的走法，到这一层可能完全走不通。</figcaption>
+  <figcaption markdown="1">详细布线把全局路线落成真实的几何：在具体轨道上分配线段、在换层处插入通孔、把线接到标准单元的引脚上。这一步必须遵守每一层的设计规则，所以全局布线里「看起来有路」的走法，到这一层可能完全走不通。</figcaption>
 </figure>
 
 <figure markdown>
   ![布线后检查：间距违规与修复](../assets/figures/routing/route-steps-04-post-check.webp)
-  <figcaption>布完要逐项检查：间距违例（两条线靠得太近）、短路（不同网络连到一起）、开路（本该连的没连上）。修复手段是局部改道或换层，每改一次都要重新检查受影响的区域——这也是布线很少一次收敛的原因。</figcaption>
+  <figcaption markdown="1">布完要逐项检查：间距违例（两条线靠得太近）、短路（不同网络连到一起）、开路（本该连的没连上）。修复手段是局部改道或换层，每改一次都要重新检查受影响的区域——这也是布线很少一次收敛的原因。</figcaption>
 </figure>
 
 ## 术语
@@ -70,17 +70,17 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 <figure markdown>
   ![什么是网线](../assets/figures/routing/net-01-definition.webp)
-  <figcaption>一根网线 = 一个驱动端与它所有负载端共用的电气连接。左图例子里 A 驱动 B、C，算一根（net1，fanout=2）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。底部写明口径：网线数按连接关系统计，与引脚数不同，同一信号的多个负载仍算同一根网线。</figcaption>
+  <figcaption markdown="1">一根网线 = 一个驱动端与它所有负载端共用的电气连接。左图例子里 A 驱动 B、C，算一根（net1，fanout=2）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。底部写明口径：网线数按连接关系统计，与引脚数不同，同一信号的多个负载仍算同一根网线。</figcaption>
 </figure>
 
 <figure markdown>
   ![有多少网线：按 fanout 统计](../assets/figures/routing/net-02-count.webp)
-  <figcaption>网线数用 $\text{N\_net}=\text{引脚总数}-\text{驱动端重复计数}$ 算，例子里 4 个引脚、3 个连接关系，所以是 3 根网线。右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树与协商拥塞去分配资源。</figcaption>
+  <figcaption markdown="1">网线数用 $\text{N\_net}=\text{引脚总数}-\text{驱动端重复计数}$ 算，例子里 4 个引脚、3 个连接关系，所以是 3 根网线。右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树与协商拥塞去分配资源。</figcaption>
 </figure>
 
 <figure markdown>
   ![布线区域：层、轨道与通孔](../assets/figures/routing/route-layers-01-track-via.webp)
-  <figcaption>布线发生在堆叠的金属层里：相邻层的首选方向交替（横向、纵向），每条线只能走在自己层上的轨道里，跨层必须打通孔；标准单元占用的区域在上方留出布线通道。高层线宽大、电阻低，适合长距离与全局网络，但通孔本身也是电阻与良率风险。</figcaption>
+  <figcaption markdown="1">布线发生在堆叠的金属层里：相邻层的首选方向交替（横向、纵向），每条线只能走在自己层上的轨道里，跨层必须打通孔；标准单元占用的区域在上方留出布线通道。高层线宽大、电阻低，适合长距离与全局网络，但通孔本身也是电阻与良率风险。</figcaption>
 </figure>
 
 ## 一条规则有多细
@@ -180,14 +180,14 @@ report_wire_length
 
 <figure markdown>
   ![slack 是布局布线的全局优先级信号](../assets/figures/sta/slack-05-routing-priority.webp)
-  <figcaption>STA 输出的每条路径 slack 被四处消费：时序报告按 slack 排序，列出最差的 N 条；布线反馈把 slack 变成网线权重 $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$，slack 越小权重越大；时序抢占判据是 $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$，满足时关键线可以抢非关键线的资源；拆线重布按 slack 排序，先拆 slack 大的。同一份 slack，驱动报告、权重、抢占与重布四处决策。</figcaption>
+  <figcaption markdown="1">STA 输出的每条路径 slack 被四处消费：时序报告按 slack 排序，列出最差的 N 条；布线反馈把 slack 变成网线权重 $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$，slack 越小权重越大；时序抢占判据是 $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$，满足时关键线可以抢非关键线的资源；拆线重布按 slack 排序，先拆 slack 大的。同一份 slack，驱动报告、权重、抢占与重布四处决策。</figcaption>
 </figure>
 
 同一个 slack，除了排序与权重，还会被当成回路里的反馈信号。
 
 <figure markdown>
   ![时序反馈闭环](../assets/figures/routing/feedback-01-slack-loop.webp)
-  <figcaption>布局布线出结果后提取实际走线与单元延时，算出每条路径的 $\text{slack}=T_{\text{req}}-T_{\text{arr}}$；只要存在负 slack 的关键路径，就按 $w_e=1+\beta\cdot(1/\max(\varepsilon,\text{slack}_e))$ 提升关键网线权重，回填给布局代价 $C$ 与 A* 的 $h(n)$，重新布局布线，直到全部非负才判定时序收敛。底注：$\beta$ 控制时序驱动强度，$\varepsilon$ 防止除零，只有负 slack 或最紧的路径才被加权。</figcaption>
+  <figcaption markdown="1">布局布线出结果后提取实际走线与单元延时，算出每条路径的 $\text{slack}=T_{\text{req}}-T_{\text{arr}}$；只要存在负 slack 的关键路径，就按 $w_e=1+\beta\cdot(1/\max(\varepsilon,\text{slack}_e))$ 提升关键网线权重，回填给布局代价 $C$ 与 A\* 的 $h(n)$，重新布局布线，直到全部非负才判定时序收敛。底注：$\beta$ 控制时序驱动强度，$\varepsilon$ 防止除零，只有负 slack 或最紧的路径才被加权。</figcaption>
 </figure>
 
 ## 光晕：为什么要给邻近的线留空
@@ -196,17 +196,17 @@ report_wire_length
 
 <figure markdown>
   ![光晕从哪里来](../assets/figures/routing/routing-halo-01-origin.webp)
-  <figcaption>左边是网格布线：每条线被固定在轨道上，间距由轨道决定，耦合量可算；右边是 gridless 的可变间距：线可以放在任意位置，间距 $s$ 变成一个连续变量，而耦合电容随 $1/s$ 上升——自由度越高，越要靠一个显式的惩罚项把线推开，否则优化器会把它们挤在最短路径上。</figcaption>
+  <figcaption markdown="1">左边是网格布线：每条线被固定在轨道上，间距由轨道决定，耦合量可算；右边是 gridless 的可变间距：线可以放在任意位置，间距 $s$ 变成一个连续变量，而耦合电容随 $1/s$ 上升——自由度越高，越要靠一个显式的惩罚项把线推开，否则优化器会把它们挤在最短路径上。</figcaption>
 </figure>
 
 <figure markdown>
   ![光晕惩罚项怎么写](../assets/figures/routing/routing-halo-02-cost-term.webp)
-  <figcaption>总代价里加一项：$\text{cost}(e)=w_{\text{len}}\cdot\text{length}+w_{\text{cong}}\cdot\text{congestion}+w_{\text{halo}}\cdot\text{halo}(e)$，其中 $\text{halo}(e)=\sum_i 1/\max(s_{\min},s_i)^2$，把每条邻线的间距折算成一个随距离衰减的罚分。底注给出调参的两种失败：$w_{\text{halo}}$ 太小等于没有约束，线会挤成一束；太大则布线器宁可绕远也不肯靠近，线长与拥塞一起变差。</figcaption>
+  <figcaption markdown="1">总代价里加一项：$\text{cost}(e)=w_{\text{len}}\cdot\text{length}+w_{\text{cong}}\cdot\text{congestion}+w_{\text{halo}}\cdot\text{halo}(e)$，其中 $\text{halo}(e)=\sum_i 1/\max(s_{\min},s_i)^2$，把每条邻线的间距折算成一个随距离衰减的罚分。底注给出调参的两种失败：$w_{\text{halo}}$ 太小等于没有约束，线会挤成一束；太大则布线器宁可绕远也不肯靠近，线长与拥塞一起变差。</figcaption>
 </figure>
 
 <figure markdown>
   ![惩罚项如何推动迭代](../assets/figures/routing/routing-halo-03-iteration.webp)
-  <figcaption>迭代过程可以量化：第 0 轮线被挤到 $s=1.0\,s_{\min}$，halo 罚分最高；第 $k$ 轮线被推开到 $s=1.8\,s_{\min}$，罚分下降但仍在微调；收敛时 $s\ge 2.5\,s_{\min}$，没有间距违例，$\sum\text{halo}(e)$ 沿迭代单调下降。终止条件写在最下面：间距违例数为零，或连续 $K$ 轮总代价变化小于阈值。</figcaption>
+  <figcaption markdown="1">迭代过程可以量化：第 0 轮线被挤到 $s=1.0\,s_{\min}$，halo 罚分最高；第 $k$ 轮线被推开到 $s=1.8\,s_{\min}$，罚分下降但仍在微调；收敛时 $s\ge 2.5\,s_{\min}$，没有间距违例，$\sum\text{halo}(e)$ 沿迭代单调下降。终止条件写在最下面：间距违例数为零，或连续 $K$ 轮总代价变化小于阈值。</figcaption>
 </figure>
 
 ## 拥塞的四层代价
@@ -215,41 +215,41 @@ report_wire_length
 
 <figure markdown>
   ![拥塞的第一层影响：绕线变长](../assets/figures/routing/congestion-01-detour.webp)
-  <figcaption>热点区域的线被挤到外围：线变长、通孔变多、被迫占用更高的金属层。图中给的两组量级是线长 +20%~40%、通孔 +15%~30%，底注点明这一层的本质——拥塞不会让布线直接失败，它先让每一根线都变贵。</figcaption>
+  <figcaption markdown="1">热点区域的线被挤到外围：线变长、通孔变多、被迫占用更高的金属层。图中给的两组量级是线长 +20%~40%、通孔 +15%~30%，底注点明这一层的本质——拥塞不会让布线直接失败，它先让每一根线都变贵。</figcaption>
 </figure>
 
 <figure markdown>
   ![拥塞的第二层影响：迭代收敛变慢甚至失败](../assets/figures/routing/congestion-02-convergence.webp)
-  <figcaption>每轮抬高拥塞代价、迫使网线改道，直到所有节点的 $over(n)$ 归零：迭代 0 时 $over=3$，迭代 1~3 降到 $over=1$，迭代 4~6 才收敛到 0。下面的曲线画的是总溢出量沿迭代下降；拥塞越重曲线下降越慢，轮次与运行时间一起增加，超过迭代上限仍未归零就判定布线失败。</figcaption>
+  <figcaption markdown="1">每轮抬高拥塞代价、迫使网线改道，直到所有节点的 $over(n)$ 归零：迭代 0 时 $over=3$，迭代 1~3 降到 $over=1$，迭代 4~6 才收敛到 0。下面的曲线画的是总溢出量沿迭代下降；拥塞越重曲线下降越慢，轮次与运行时间一起增加，超过迭代上限仍未归零就判定布线失败。</figcaption>
 </figure>
 
 <figure markdown>
   ![拥塞的第三层影响：时序预算被绕行吃掉](../assets/figures/routing/congestion-03-timing-budget.webp)
-  <figcaption>同一条关键路径：无拥塞时延迟 1.2 ns、slack 为 +0.6 ns；有拥塞时被迫绕行，延迟涨到 2.1 ns、slack 变成 −0.3 ns。时间轴上把「绕行吃掉的部分」单独标出来——拥塞不只是绕路问题，它直接把关键路径的余量消耗掉，之后只能靠时序驱动抢占去抢资源。</figcaption>
+  <figcaption markdown="1">同一条关键路径：无拥塞时延迟 1.2 ns、slack 为 +0.6 ns；有拥塞时被迫绕行，延迟涨到 2.1 ns、slack 变成 −0.3 ns。时间轴上把「绕行吃掉的部分」单独标出来——拥塞不只是绕路问题，它直接把关键路径的余量消耗掉，之后只能靠时序驱动抢占去抢资源。</figcaption>
 </figure>
 
 <figure markdown>
   ![拥塞的第四层影响：DRC 与良率风险](../assets/figures/routing/congestion-04-drc-yield.webp)
-  <figcaption>空间不够时线只能挤在一起：相邻线过近导致串扰与短路风险上升（间距违例）；过孔堆叠过多带来天线效应，需要插二极管或跳层；反复跳层又让通孔数量与电阻上升。底部把这条链条写全：拥塞 → 绕线与挤压 → DRC 违例 → 修复迭代 → 面积与成本上升。</figcaption>
+  <figcaption markdown="1">空间不够时线只能挤在一起：相邻线过近导致串扰与短路风险上升（间距违例）；过孔堆叠过多带来天线效应，需要插二极管或跳层；反复跳层又让通孔数量与电阻上升。底部把这条链条写全：拥塞 → 绕线与挤压 → DRC 违例 → 修复迭代 → 面积与成本上升。</figcaption>
 </figure>
 
 ## 协商拥塞：用价格代替禁令
 
 <figure markdown>
   ![协商拥塞：用价格代替禁令](../assets/figures/routing/negotiate-01-price.webp)
-  <figcaption>资源 $n$ 上只维护三个量：$\text{usage}(n)$ 当前被几根线占用、$\text{cap}(n)$ 容量、$\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$。代价取 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$，其中 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ 累积历史代价、$p(n)=1+\gamma\cdot\text{over}(n)$ 是当前惩罚。迭代 0 允许三条线都挤在 n5（$over=3$），迭代 1~2 代价抬高、e2 自己改道，迭代 3 收敛到 $over=0$。底注是调参经验：$\mu$ 太小收敛慢，太大则过早把线推离合理区域；$\gamma$ 控制即时惩罚强度。</figcaption>
+  <figcaption markdown="1">资源 $n$ 上只维护三个量：$\text{usage}(n)$ 当前被几根线占用、$\text{cap}(n)$ 容量、$\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$。代价取 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$，其中 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ 累积历史代价、$p(n)=1+\gamma\cdot\text{over}(n)$ 是当前惩罚。迭代 0 允许三条线都挤在 n5（$over=3$），迭代 1~2 代价抬高、e2 自己改道，迭代 3 收敛到 $over=0$。底注是调参经验：$\mu$ 太小收敛慢，太大则过早把线推离合理区域；$\gamma$ 控制即时惩罚强度。</figcaption>
 </figure>
 
 <figure markdown>
   ![协商拥塞两轮收敛的例子](../assets/figures/routing/negotiate-02-example.webp)
-  <figcaption>一个 3×3 的可算例子：$\text{cap}=1$、$b=1$、$\mu=0.5$、$\gamma=1$，按优先级 e3→e2→e1 布线。迭代 0 允许冲突，e2 被放进 n5，$over=1$ 未收敛；于是 $h(n5)=0+0.5\times1=0.5$、$p(n5)=1+1\times1=2$、$\text{cost}(n5)=(1+0.5)\times2=3$，迭代 1 里 e2 绕行，$over=0$。底注一句话：协商没有禁止 e2 走 n5，只把价格从 1 抬到 3，让 e2 自己算账改道。</figcaption>
+  <figcaption markdown="1">一个 3×3 的可算例子：$\text{cap}=1$、$b=1$、$\mu=0.5$、$\gamma=1$，按优先级 e3→e2→e1 布线。迭代 0 允许冲突，e2 被放进 n5，$over=1$ 未收敛；于是 $h(n5)=0+0.5\times1=0.5$、$p(n5)=1+1\times1=2$、$\text{cost}(n5)=(1+0.5)\times2=3$，迭代 1 里 e2 绕行，$over=0$。底注一句话：协商没有禁止 e2 走 n5，只把价格从 1 抬到 3，让 e2 自己算账改道。</figcaption>
 </figure>
 
 把协商拥塞写成流程图，就是 PathFinder 那一套。
 
 <figure markdown>
   ![布线协商拥塞（PathFinder）](../assets/figures/routing/negotiate-03-pathfinder-flow.webp)
-  <figcaption>初始化 $h(n)=0$、$p(n)=1$、$\text{usage}(n)=0$；对每根网线跑 A*，代价 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$；统计 $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$；全部归零即布线成功，否则更新历史与当前代价 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$、$p(n)=1+\gamma\cdot\text{over}(n)$ 后进入下一轮，直到收敛或达到迭代上限。底部把四个符号的口径固定下来：$b$ 基础代价、$h$ 历史拥塞、$p$ 当前惩罚、$u$ 使用量、$c$ 容量。</figcaption>
+  <figcaption markdown="1">初始化 $h(n)=0$、$p(n)=1$、$\text{usage}(n)=0$；对每根网线跑 A\*，代价 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$；统计 $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$；全部归零即布线成功，否则更新历史与当前代价 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$、$p(n)=1+\gamma\cdot\text{over}(n)$ 后进入下一轮，直到收敛或达到迭代上限。底部把四个符号的口径固定下来：$b$ 基础代价、$h$ 历史拥塞、$p$ 当前惩罚、$u$ 使用量、$c$ 容量。</figcaption>
 </figure>
 
 ## 拆线重布与抢占：什么时候硬拆
@@ -258,48 +258,48 @@ report_wire_length
 
 <figure markdown>
   ![拆线重布：直接腾资源](../assets/figures/routing/ripup-01-overview.webp)
-  <figcaption>四步：某根关键线找不到路径 → 比较关键度 $\text{priority}(e)=1/\max(\varepsilon,\text{slack}_e)$（slack 越小越关键、越晚被拆）→ 拆掉不关键的阻挡线 $e_b$、把它重新入队 → 级联处理（$e_b$ 改道可能挤掉 $e_d$），用重试上限 $N_{\text{cap}}$ 保证终止。顶部的对照很重要：协商是软的、全局的、跨轮次的；拆线重布是硬的、局部的、即时的。</figcaption>
+  <figcaption markdown="1">四步：某根关键线找不到路径 → 比较关键度 $\text{priority}(e)=1/\max(\varepsilon,\text{slack}_e)$（slack 越小越关键、越晚被拆）→ 拆掉不关键的阻挡线 $e_b$、把它重新入队 → 级联处理（$e_b$ 改道可能挤掉 $e_d$），用重试上限 $N_{\text{cap}}$ 保证终止。顶部的对照很重要：协商是软的、全局的、跨轮次的；拆线重布是硬的、局部的、即时的。</figcaption>
 </figure>
 
 <figure markdown>
   ![拆线重布的例子](../assets/figures/routing/ripup-02-example.webp)
-  <figcaption>关键线 e3 的两条候选路径都被占满（e1 占 n5、e2 占 n8），A* 找不到合法路径。比较关键度：e3 slack −0.5 ns、e2 +1.0 ns、e1 +2.0 ns，于是拆掉最不关键的 e1，让 e3 走 n5、e1 重新入队；若 e1 重布后又被占，继续拆 slack 更大的线，重试次数加一，超过 $N_{\text{cap}}$（如 50）就标记失败。</figcaption>
+  <figcaption markdown="1">关键线 e3 的两条候选路径都被占满（e1 占 n5、e2 占 n8），A\* 找不到合法路径。比较关键度：e3 slack −0.5 ns、e2 +1.0 ns、e1 +2.0 ns，于是拆掉最不关键的 e1，让 e3 走 n5、e1 重新入队；若 e1 重布后又被占，继续拆 slack 更大的线，重试次数加一，超过 $N_{\text{cap}}$（如 50）就标记失败。</figcaption>
 </figure>
 
 <figure markdown>
   ![时序驱动抢占的例子](../assets/figures/routing/preempt-01-example.webp)
-  <figcaption>抢占的判据是 $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$，例子里 margin 取 0.2 ns。情形一：关键线 e3 的 slack 为 −0.8 ns、非关键线 e2 为 +1.5 ns，$-0.8+0.2=-0.6<1.5$ 成立，e3 保留 n5，e2 不得抢占。情形二：e3 虽不违例但已经很紧，$0.1+0.2=0.3<2.0$ 同样成立，于是拆 e2 让 e3 保住短路径。底注纠正一个常见误解：抢占保护的是已经违例（或即将违例）的关键线，不是让非关键线去抢它。</figcaption>
+  <figcaption markdown="1">抢占的判据是 $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$，例子里 margin 取 0.2 ns。情形一：关键线 e3 的 slack 为 −0.8 ns、非关键线 e2 为 +1.5 ns，$-0.8+0.2=-0.6<1.5$ 成立，e3 保留 n5，e2 不得抢占。情形二：e3 虽不违例但已经很紧，$0.1+0.2=0.3<2.0$ 同样成立，于是拆 e2 让 e3 保住短路径。底注纠正一个常见误解：抢占保护的是已经违例（或即将违例）的关键线，不是让非关键线去抢它。</figcaption>
 </figure>
 
 单根网线的完整搜索过程可以画成一条判定链。
 
 <figure markdown>
-  ![A* 单网搜索与拆线重布](../assets/figures/routing/ripup-03-astar-flow.webp)
-  <figcaption>待布网线先由多引脚折成 Steiner 树拓扑，再对每条树边跑 A*：$f(n)=g(n)+h(n)$，$h(n)$ 取曼哈顿距离作为下界。找到路径就 $\text{usage}(n)$ 加一并继续；找不到就启动拆线重布——拆掉阻挡它的非关键网线，把它们放回搜索队列，重试次数受 $N_{\text{cap}}$ 限制。左下角的 Gridless 扩展说明无网格布线时还要给候选拐点加间距光晕项 $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$。</figcaption>
+  ![A\* 单网搜索与拆线重布](../assets/figures/routing/ripup-03-astar-flow.webp)
+  <figcaption markdown="1">待布网线先由多引脚折成 Steiner 树拓扑，再对每条树边跑 A\*：$f(n)=g(n)+h(n)$，$h(n)$ 取曼哈顿距离作为下界。找到路径就 $\text{usage}(n)$ 加一并继续；找不到就启动拆线重布——拆掉阻挡它的非关键网线，把它们放回搜索队列，重试次数受 $N_{\text{cap}}$ 限制。左下角的 Gridless 扩展说明无网格布线时还要给候选拐点加间距光晕项 $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$。</figcaption>
 </figure>
 
-## Steiner 树与 A*：先定拓扑，再定路径
+## Steiner 树与 A\*：先定拓扑，再定路径
 
 一根多引脚网线要同时解决两个问题：连成什么形状（拓扑），以及每条边具体走哪些格点（路径）。
 
 <figure markdown>
-  ![Steiner 树与 A*：两层分工](../assets/figures/routing/steiner-01-division.webp)
-  <figcaption>左侧 Steiner 树管拓扑骨架：输入是所有引脚坐标，输出是一棵树与若干树边，度量是曼哈顿距离 / HPWL。右侧 A* 管具体走线：输入是一条树边的两个端点、资源图与代价函数，输出是这条边的实际路径，度量是容量、拥塞、延时、光晕。两个「只用一种不行」的理由写得很清楚：只用 A* 要跑 $O(n^2)$ 次两两搜索、彼此不协调、容易重复占用资源；只用 Steiner 树是在理想几何空间里算，不知道容量与拥塞，只能说应该连、不能说能连。底注：树边是两者的接口。</figcaption>
+  ![Steiner 树与 A\*：两层分工](../assets/figures/routing/steiner-01-division.webp)
+  <figcaption markdown="1">左侧 Steiner 树管拓扑骨架：输入是所有引脚坐标，输出是一棵树与若干树边，度量是曼哈顿距离 / HPWL。右侧 A\* 管具体走线：输入是一条树边的两个端点、资源图与代价函数，输出是这条边的实际路径，度量是容量、拥塞、延时、光晕。两个「只用一种不行」的理由写得很清楚：只用 A\* 要跑 $O(n^2)$ 次两两搜索、彼此不协调、容易重复占用资源；只用 Steiner 树是在理想几何空间里算，不知道容量与拥塞，只能说应该连、不能说能连。底注：树边是两者的接口。</figcaption>
 </figure>
 
 <figure markdown>
-  ![先树后路：树是 A* 的输入](../assets/figures/routing/steiner-02-flow.webp)
-  <figcaption>三步流程：先构建 Steiner 树（输入引脚坐标，输出 $n-1$ 条树边）；再对每条树边运行 A*（输入端点、资源图与 $\text{cost}(n)$，输出实际路径）；最后合并路径并更新 $\text{usage}(n)$——共享的 Steiner 点处去重，资源占用只计一次。底注：A* 的端点来自 Steiner 树，A* 的代价函数来自布线器的拥塞与时序模型。</figcaption>
+  ![先树后路：树是 A\* 的输入](../assets/figures/routing/steiner-02-flow.webp)
+  <figcaption markdown="1">三步流程：先构建 Steiner 树（输入引脚坐标，输出 $n-1$ 条树边）；再对每条树边运行 A\*（输入端点、资源图与 $\text{cost}(n)$，输出实际路径）；最后合并路径并更新 $\text{usage}(n)$——共享的 Steiner 点处去重，资源占用只计一次。底注：A\* 的端点来自 Steiner 树，A\* 的代价函数来自布线器的拥塞与时序模型。</figcaption>
 </figure>
 
 <figure markdown>
-  ![树与 A* 如何互相影响](../assets/figures/routing/steiner-03-interplay.webp)
-  <figcaption>树 → A*：树边越短、越接近可布路径，A* 搜索空间越小；共享主干的位置决定哪些资源会被重复占用，影响拥塞分布；树长越接近理论下界，A* 需要绕行的余地越大。A* → 树：某条树边反复失败说明该拓扑在资源图上不可行，可以重建树、改共享主干位置、调整树边顺序，并用更新后的拥塞信息 $h(n)$、$p(n)$ 在下一轮按拥塞加权建树。两层迭代就这样交替进行。</figcaption>
+  ![树与 A\* 如何互相影响](../assets/figures/routing/steiner-03-interplay.webp)
+  <figcaption markdown="1">树 → A\*：树边越短、越接近可布路径，A\* 搜索空间越小；共享主干的位置决定哪些资源会被重复占用，影响拥塞分布；树长越接近理论下界，A\* 需要绕行的余地越大。A\* → 树：某条树边反复失败说明该拓扑在资源图上不可行，可以重建树、改共享主干位置、调整树边顺序，并用更新后的拥塞信息 $h(n)$、$p(n)$ 在下一轮按拥塞加权建树。两层迭代就这样交替进行。</figcaption>
 </figure>
 
 <figure markdown>
-  ![同一根网线：树定拓扑，A* 定走线](../assets/figures/routing/steiner-04-example.webp)
-  <figcaption>四引脚网线走一遍：先把 p1~p4 连成一棵以 Steiner 点 S(3,2) 为中心的树；再逐边跑 A*，遇到障碍就绕（右下角的 p4 分支被障碍顶开）；最后合并路径、在 S 处去重，容量只计一次。底注解释一个细节：A* 的启发函数仍用曼哈顿距离，与 Steiner 树的度量一致，从而保证可采纳性（admissible）。</figcaption>
+  ![同一根网线：树定拓扑，A\* 定走线](../assets/figures/routing/steiner-04-example.webp)
+  <figcaption markdown="1">四引脚网线走一遍：先把 p1~p4 连成一棵以 Steiner 点 S(3,2) 为中心的树；再逐边跑 A\*，遇到障碍就绕（右下角的 p4 分支被障碍顶开）；最后合并路径、在 S 处去重，容量只计一次。底注解释一个细节：A\* 的启发函数仍用曼哈顿距离，与 Steiner 树的度量一致，从而保证可采纳性（admissible）。</figcaption>
 </figure>
 
 ## 布线后优化：压缩线长与修时序
@@ -308,7 +308,7 @@ report_wire_length
 
 <figure markdown>
   ![布线后优化：时序与线长](../assets/figures/routing/route-opt-01-post-route.webp)
-  <figcaption>四类动作：压缩线长（把多余的绕行拉直）、时序修复（对关键路径改道或插缓冲）、线长压缩带来的附带收益（绕行减少，走容与功耗一起下降）、电迁移修复（对电流密度超限的线加宽或换到更高层）。底注提醒：每一次改动之后都要重新检查间距、短路与开路，优化不能以引入新违例为代价。</figcaption>
+  <figcaption markdown="1">四类动作：压缩线长（把多余的绕行拉直）、时序修复（对关键路径改道或插缓冲）、线长压缩带来的附带收益（绕行减少，走容与功耗一起下降）、电迁移修复（对电流密度超限的线加宽或换到更高层）。底注提醒：每一次改动之后都要重新检查间距、短路与开路，优化不能以引入新违例为代价。</figcaption>
 </figure>
 
 ## 下一步

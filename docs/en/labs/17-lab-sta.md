@@ -9,7 +9,7 @@ At the end of Lab 1 you had a netlist and a layout, but no number telling you ho
 
 <figure markdown>
   ![A timing path](../assets/figures/fig-sta-path.svg)
-  <figcaption>Startpoint and Endpoint in the report are FF1 and FF2 in this figure; arrival, required, and slack are all annotated on it.</figcaption>
+  <figcaption markdown="1">Startpoint and Endpoint in the report are FF1 and FF2 in this figure; arrival, required, and slack are all annotated on it.</figcaption>
 </figure>
 
 ## 1. Prerequisites
@@ -105,7 +105,7 @@ Against `fig-sta-path.svg`, the four quantities line up one to one:
 
 <figure markdown>
   ![Setup and hold](../assets/figures/fig-setup-hold.svg)
-  <figcaption>`library setup time` and `library hold time` in the report are exactly the widths of the red and blue windows in this waveform.</figcaption>
+  <figcaption markdown="1">`library setup time` and `library hold time` in the report are exactly the widths of the red and blue windows in this waveform.</figcaption>
 </figure>
 
 `report_checks -path_delay min` produces the same structure but checks the opposite failure: data arriving too early. Data must not change before the hold window after the clock edge has closed.

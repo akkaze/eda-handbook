@@ -13,7 +13,7 @@ description: 一张任务到工具的对照表，开源工具链的三种获取�
 
 <figure markdown>
   ![开源 EDA 工具地图](../assets/figures/fig-tools.svg)
-  <figcaption>看三组容器各自的方框数：前端六个方框对应验证与综合的各个环节，后端七个是物理实现，FPGA 四个是一整条替代后端。</figcaption>
+  <figcaption markdown="1">看三组容器各自的方框数：前端六个方框对应验证与综合的各个环节，后端七个是物理实现，FPGA 四个是一整条替代后端。</figcaption>
 </figure>
 
 ## 任务对照表

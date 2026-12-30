@@ -37,7 +37,7 @@ endmodule
 
 <figure markdown>
   ![ASIC 全流程](assets/figures/fig-flow-asic.svg)
-  <figcaption>数字 IC 的七个阶段；红色虚线是真实的返工回路，不是示意图装饰。</figcaption>
+  <figcaption markdown="1">数字 IC 的七个阶段；红色虚线是真实的返工回路，不是示意图装饰。</figcaption>
 </figure>
 
 ## 适合谁
@@ -55,7 +55,7 @@ endmodule
 
 <div class="grid cards" markdown>
 
--   **第一部分 · 认识 EDA**
+-   **第一部分 · 认识 EDA\**
 
     ---
 

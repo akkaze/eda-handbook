@@ -95,7 +95,7 @@ $$
 
 <figure markdown>
   ![开源 EDA 工具地图](../assets/figures/fig-tools.svg)
-  <figcaption>三组容器就是三条路线：前端做验证与综合，后端做物理实现，FPGA 走另一套后端；每组内部的方框按数据流向排列。</figcaption>
+  <figcaption markdown="1">三组容器就是三条路线：前端做验证与综合，后端做物理实现，FPGA 走另一套后端；每组内部的方框按数据流向排列。</figcaption>
 </figure>
 
 想确认手上有没有这套工具，最省事的办法是直接综合一个小电路：

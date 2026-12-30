@@ -28,7 +28,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 <figure markdown>
   ![reticle FPGA 后端流程图：综合、导出与自研后端两条路径](../assets/figures/reticle/reticle-01-backend-flow.webp)
-  <figcaption>`synthesize_for` 把 IR 展平、综合、映射到 LUT 后清理重命名，输出器件原语网表；此后分成 out 路径（`export_nextpnr()` / `export_vendor()` 交给 nextpnr、Vivado）和 through 路径（Arch 指导的 `place_and_route()`）。</figcaption>
+  <figcaption markdown="1">`synthesize_for` 把 IR 展平、综合、映射到 LUT 后清理重命名，输出器件原语网表；此后分成 out 路径（`export_nextpnr()` / `export_vendor()` 交给 nextpnr、Vivado）和 through 路径（Arch 指导的 `place_and_route()`）。</figcaption>
 </figure>
 
 两条路径共用同一份器件原语网表，区别只在谁来收尾：through 路径还要 `place::place()`、`route::route()`、`bitstream::generate()` 三步。本章走的是 out 路径——nextpnr 接手网表。
@@ -39,29 +39,29 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 <figure markdown>
   ![`device.rs` 中的 Arch、TileType、BelRole、BramModeLayout、WireDecl/PipDecl](../assets/figures/reticle/reticle-05-device-rs-types.webp)
-  <figcaption>`Arch` 持 `parts`、`grid: (width, height)`、`tile_types: Vec<TileType>`；`TileType` 的 `bit_rows / bit_cols` 决定该 tile 位图大小；`BelRole` 用枚举为 BEL 赋语义角色（Lut、Mmcm、Bscan、Icap 等）。</figcaption>
+  <figcaption markdown="1">`Arch` 持 `parts`、`grid: (width, height)`、`tile_types: Vec<TileType>`；`TileType` 的 `bit_rows / bit_cols` 决定该 tile 位图大小；`BelRole` 用枚举为 BEL 赋语义角色（Lut、Mmcm、Bscan、Icap 等）。</figcaption>
 </figure>
 
 <figure markdown>
   ![`.arch` 关键字与内存类型的对应表](../assets/figures/reticle/reticle-06-arch-decl-to-type.webp)
-  <figcaption>每个 `.arch` 关键字都落到一个内存类型：`device / arch` → `Arch`，`tile` → `TileType`，`wire` → `WireDecl`，`bel` → `BelDecl`（含 kind 与 role），`pip` → `PipDecl`，`config` / `tied` → `ConfigEntry`。</figcaption>
+  <figcaption markdown="1">每个 `.arch` 关键字都落到一个内存类型：`device / arch` → `Arch`，`tile` → `TileType`，`wire` → `WireDecl`，`bel` → `BelDecl`（含 kind 与 role），`pip` → `PipDecl`，`config` / `tied` → `ConfigEntry`。</figcaption>
 </figure>
 
 <figure markdown>
   ![Arch 与 TileType 的字段结构](../assets/figures/reticle/reticle-07-arch-tiletype-blueprint.webp)
-  <figcaption>`.arch` 刻意扁平：成员之间用显式的 tile type 名称互相引用。`TileType` 下是三类成员 `wires` / `bels` / `pips`，wire 的 `span` 还能跨 tile 延伸，如 `span 4 0` 向列方向延伸 4 个 tile。</figcaption>
+  <figcaption markdown="1">`.arch` 刻意扁平：成员之间用显式的 tile type 名称互相引用。`TileType` 下是三类成员 `wires` / `bels` / `pips`，wire 的 `span` 还能跨 tile 延伸，如 `span 4 0` 向列方向延伸 4 个 tile。</figcaption>
 </figure>
 
 <figure markdown>
   ![三种架构描述对应的 tile type 数量](../assets/figures/reticle/reticle-12-tiletype-count.webp)
-  <figcaption>`tile_types.len()` 只由文件里的声明条目数决定：合成测试架构只有 1 个；7 系列 tilegrid 有 CLB、IO、BRAM、DSP、CMT 等；UltraScale+ 再加上 CAR 与时钟。</figcaption>
+  <figcaption markdown="1">`tile_types.len()` 只由文件里的声明条目数决定：合成测试架构只有 1 个；7 系列 tilegrid 有 CLB、IO、BRAM、DSP、CMT 等；UltraScale+ 再加上 CAR 与时钟。</figcaption>
 </figure>
 
 所以换器件只是换文件，Rust 类型不必为某个器件做特殊修改。这份知识被四个阶段共用：
 
 <figure markdown>
   ![设备数据库被布局器、布线器、比特流生成器、时序分析器四处消费](../assets/figures/reticle/reticle-17-four-consumers.webp)
-  <figcaption>同一份器件知识，各取所需：布局器用 `BelRole` 判断 BEL 能否容纳该类逻辑（决定放在哪），布线器用 `PipDecl` 建资源图（决定怎么连），比特流生成器收集 `ConfigBit`（决定写哪些位），时序分析器按 `BelRole` 选延迟模型（决定每条弧多快）。</figcaption>
+  <figcaption markdown="1">同一份器件知识，各取所需：布局器用 `BelRole` 判断 BEL 能否容纳该类逻辑（决定放在哪），布线器用 `PipDecl` 建资源图（决定怎么连），比特流生成器收集 `ConfigBit`（决定写哪些位），时序分析器按 `BelRole` 选延迟模型（决定每条弧多快）。</figcaption>
 </figure>
 
 器件知识的唯一来源是 `Arch`，四个阶段只读不改——这也是这套后端能把「器件支持」和「算法」解耦的原因。
@@ -122,19 +122,19 @@ openFPGALoader -b ice40_generic and_or.bin
 
 <figure markdown>
   ![Pip 开关与 LUT4 / DFF 需要置位的比特，ConfigBit 是 tile 位图中的一个格子](../assets/figures/reticle/reticle-18-configbit-coord.webp)
-  <figcaption>LUT4 与 DFF 只占选中原语时需要置位的那几位，常开连接干脆不需要配置位；`ConfigBit (row, col)` 最终只是 tile 位图里的一格。</figcaption>
+  <figcaption markdown="1">LUT4 与 DFF 只占选中原语时需要置位的那几位，常开连接干脆不需要配置位；`ConfigBit (row, col)` 最终只是 tile 位图里的一格。</figcaption>
 </figure>
 
 比特流模块只按坐标写位，不理解位的含义；语义全在架构数据库那边。
 
 <figure markdown>
   ![ConfigEntry::Cell / Tied / PipDecl.bits 归一到 ConfigBit，以及 RTBS 文件格式](../assets/figures/reticle/reticle-19-configbit-to-bit.webp)
-  <figcaption>语义侧三种来源（`ConfigEntry::Cell`、`ConfigEntry::Tied`、`PipDecl.bits`）归一到 `ConfigBit (row, col)`，落进「行主序、每字节低位优先」的 tile 位图；右侧是 RTBS 布局：4 字节魔数、1 字节版本、device 字符串、tile 数量，每个 tile 再写坐标、keyword、位图行列与 `rows × cols / 8` 字节数据。</figcaption>
+  <figcaption markdown="1">语义侧三种来源（`ConfigEntry::Cell`、`ConfigEntry::Tied`、`PipDecl.bits`）归一到 `ConfigBit (row, col)`，落进「行主序、每字节低位优先」的 tile 位图；右侧是 RTBS 布局：4 字节魔数、1 字节版本、device 字符串、tile 数量，每个 tile 再写坐标、keyword、位图行列与 `rows × cols / 8` 字节数据。</figcaption>
 </figure>
 
 <figure markdown>
   ![比特流生成：从 Placement 与 Pip 集合收集 ConfigBit，输出 .asc 与 RTBS](../assets/figures/reticle/reticle-20-bitstream.webp)
-  <figcaption>输入是 Placement（Cell → Site，如 `INIT`）和每条 Net 的 Pip 集合；收集阶段按 Arch 查表——`BelDecl.ConfigEntry` 给出该 BEL 上原语对应的位，`PipDecl.bits` 给出使用该 Pip 需置位的位，按 `bit_rows × bit_cols` 摆进位图。</figcaption>
+  <figcaption markdown="1">输入是 Placement（Cell → Site，如 `INIT`）和每条 Net 的 Pip 集合；收集阶段按 Arch 查表——`BelDecl.ConfigEntry` 给出该 BEL 上原语对应的位，`PipDecl.bits` 给出使用该 Pip 需置位的位，按 `bit_rows × bit_cols` 摆进位图。</figcaption>
 </figure>
 
 输出两种形式：IceStorm 风格的 `.asc` 文本，以及带 `magic: RTBS` 头的二进制容器（小端序、行主序、低位优先）。生成器不需要理解 LUT 或 Pip 的语义，只按 `ConfigEntry` 与 `Pip.bits` 写入——上面第 3 步的 `icepack` 做的正是同一件事，只是它面对的是已知的器件格式。
@@ -155,31 +155,31 @@ route 更接近图搜索：把互连资源建成一张带容量的图，为每�
 
 <figure markdown>
   ![FPGA 流程](../assets/figures/fig-flow-fpga.svg)
-  <figcaption>跑完一次就可以把日志对回这张图：你看到的每一段 Info 就是图里的一个方框。</figcaption>
+  <figcaption markdown="1">跑完一次就可以把日志对回这张图：你看到的每一段 Info 就是图里的一个方框。</figcaption>
 </figure>
 
 打包这一步决定了后面布线有多难，值得多看两张图。
 
 <figure markdown>
   ![打包密度：打包阶段的局部属性](../assets/figures/fpga-pack/fpga-pack-01-density.webp)
-  <figcaption>打包在综合之后、布局之前：把 LUT、FF、进位链、MUX 这些细粒度单元塞进 SLICE、IO、EBR、DSP 等基本物理资源（BEL），输出是每个 BEL 里装了哪些逻辑单元；布局才决定每个单元的坐标。密度定义成 $\rho(R)=\text{已占用的 BEL 数}\div\text{区域 }R\text{ 的 BEL 总数}$，也可以按资源分别算 $\rho_{\text{LUT}}$、$\rho_{\text{FF}}$、$\rho_{\text{pin}}$。底注是本图的关键：$\rho_{\text{pin}}$ 往往比 $\rho_{\text{LUT}}$ 更早成为瓶颈——逻辑能塞得很满，可引出的物理引脚是有限的。</figcaption>
+  <figcaption markdown="1">打包在综合之后、布局之前：把 LUT、FF、进位链、MUX 这些细粒度单元塞进 SLICE、IO、EBR、DSP 等基本物理资源（BEL），输出是每个 BEL 里装了哪些逻辑单元；布局才决定每个单元的坐标。密度定义成 $\rho(R)=\text{已占用的 BEL 数}\div\text{区域 }R\text{ 的 BEL 总数}$，也可以按资源分别算 $\rho_{\text{LUT}}$、$\rho_{\text{FF}}$、$\rho_{\text{pin}}$。底注是本图的关键：$\rho_{\text{pin}}$ 往往比 $\rho_{\text{LUT}}$ 更早成为瓶颈——逻辑能塞得很满，可引出的物理引脚是有限的。</figcaption>
 </figure>
 
 <figure markdown>
   ![引脚瓶颈：为什么打包密度影响布线](../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
-  <figcaption>以 ECP5 的一个 SLICE 为例（数字为示意）：低密度打包 $\rho=0.25$ 时只有一个 LUT 用 F0 引出，其余引脚空闲，布线宽松；高密度打包 $\rho=1.0$ 时四个输出引脚全被占满，四根网线必须从同一个 SLICE 引出。于是 $\text{pin\_density}(R)=\text{从 }R\text{ 引出的网线数}\div\text{pin\_capacity}(R)$ 升高，大量网线从同一小区域涌出，demand/capacity 飙升，成为拥塞热点。</figcaption>
+  <figcaption markdown="1">以 ECP5 的一个 SLICE 为例（数字为示意）：低密度打包 $\rho=0.25$ 时只有一个 LUT 用 F0 引出，其余引脚空闲，布线宽松；高密度打包 $\rho=1.0$ 时四个输出引脚全被占满，四根网线必须从同一个 SLICE 引出。于是 $\text{pin\_density}(R)=\text{从 }R\text{ 引出的网线数}\div\text{pin\_capacity}(R)$ 升高，大量网线从同一小区域涌出，demand/capacity 飙升，成为拥塞热点。</figcaption>
 </figure>
 
 两张图接着说明「密度不是越高越好」，以及同一个网表换一种打包会差多少。
 
 <figure markdown>
   ![打包密度的两面性：太稀和太密都坏](../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
-  <figcaption>三档对比：太低（$\rho\approx0.2$）时资源浪费、单元分散，网线变长、HPWL 增大、搜索空间变大，延时跟着上升；适中（$\rho\approx0.6-0.8$）时资源利用率与引脚压力平衡，线长合理、局部拥塞可控，布线协商轮次少、收敛平稳；太高（$\rho\approx1.0$）时引脚成为瓶颈，$over(n)$ 集中在少数区域，协商轮次与拆线重布都变多，时序恶化。底部的打包目标同时约束面积、线长与拥塞：$\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$。</figcaption>
+  <figcaption markdown="1">三档对比：太低（$\rho\approx0.2$）时资源浪费、单元分散，网线变长、HPWL 增大、搜索空间变大，延时跟着上升；适中（$\rho\approx0.6-0.8$）时资源利用率与引脚压力平衡，线长合理、局部拥塞可控，布线协商轮次少、收敛平稳；太高（$\rho\approx1.0$）时引脚成为瓶颈，$over(n)$ 集中在少数区域，协商轮次与拆线重布都变多，时序恶化。底部的打包目标同时约束面积、线长与拥塞：$\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$。</figcaption>
 </figure>
 
 <figure markdown>
   ![同一个网表，两种打包](../assets/figures/fpga-pack/fpga-pack-04-two-packings.webp)
-  <figcaption>4 个 LUT、每个输出都要送到 SLICE 外部：打包 A 把四个 LUT 塞进同一个 SLICE0，四个输出挤在 F0~F3 上，出 SLICE 的通道 demand=4、capacity=2、$over=2$，四根线被迫分散绕行；打包 B 分成两个 SLICE，每个只需引两根，demand=2、capacity=2、$over=0$。同样的 4 个 LUT、同样的网线，打包 B 的布线难度远低于 A。</figcaption>
+  <figcaption markdown="1">4 个 LUT、每个输出都要送到 SLICE 外部：打包 A 把四个 LUT 塞进同一个 SLICE0，四个输出挤在 F0~F3 上，出 SLICE 的通道 demand=4、capacity=2、$over=2$，四根线被迫分散绕行；打包 B 分成两个 SLICE，每个只需引两根，demand=2、capacity=2、$over=0$。同样的 4 个 LUT、同样的网线，打包 B 的布线难度远低于 A。</figcaption>
 </figure>
 
 ## 五、读时序报告
@@ -246,31 +246,31 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 <figure markdown>
   ![FPGA 缓冲器原语：BUFG / BUFR / BUFCE / IOB](../assets/figures/fpga-clock/fpga-clock-01-primitives.webp)
-  <figcaption>四种原语的区别在覆盖范围与使能方式：BUFG 是全局时钟缓冲器，驱动整个器件、路径对称、偏斜最小，但数量有限；BUFR 只覆盖所在 Bank 或相邻区域，比 BUFG 省资源；BUFCE 在缓冲器上加了使能端，可动态开关时钟、让下级触发器停止翻转；IOB 位于引脚边界，把内部逻辑接到器件引脚。</figcaption>
+  <figcaption markdown="1">四种原语的区别在覆盖范围与使能方式：BUFG 是全局时钟缓冲器，驱动整个器件、路径对称、偏斜最小，但数量有限；BUFR 只覆盖所在 Bank 或相邻区域，比 BUFG 省资源；BUFCE 在缓冲器上加了使能端，可动态开关时钟、让下级触发器停止翻转；IOB 位于引脚边界，把内部逻辑接到器件引脚。</figcaption>
 </figure>
 
 有了 BUFCE 这类原语，FPGA 上的「门控」就不该拿查找表搭：用 LUT 与门切时钟会引入不可预测的延迟与毛刺，还会把一条时钟变成大量局部时钟网络。
 
 <figure markdown>
   ![在 FPGA 上怎么实现门控](../assets/figures/fpga-clock/fpga-clock-02-gating-on-fpga.webp)
-  <figcaption>左边是不推荐的做法——用 LUT 做与门切时钟；右边是推荐做法——把 CE 接进 BUFGCE，再由它驱动下游触发器。中间三步是工具链的分工：综合阶段识别互斥的使能逻辑并插入时钟使能，布局布线阶段把 BUFGCE 放到全局时钟网络上，静态时序分析把 CE 端口当作时钟路径的一部分检查。检查项：使能信号必须满足建立保持要求，同一时钟域尽量共用一个门控点，不要用普通信号驱动多个门控单元形成时钟树。</figcaption>
+  <figcaption markdown="1">左边是不推荐的做法——用 LUT 做与门切时钟；右边是推荐做法——把 CE 接进 BUFGCE，再由它驱动下游触发器。中间三步是工具链的分工：综合阶段识别互斥的使能逻辑并插入时钟使能，布局布线阶段把 BUFGCE 放到全局时钟网络上，静态时序分析把 CE 端口当作时钟路径的一部分检查。检查项：使能信号必须满足建立保持要求，同一时钟域尽量共用一个门控点，不要用普通信号驱动多个门控单元形成时钟树。</figcaption>
 </figure>
 
 缓冲不只出现在时钟上。布线阶段 nextpnr 会自己插：
 
 <figure markdown>
   ![nextpnr 中的自动缓冲器插入](../assets/figures/fpga-clock/fpga-clock-03-auto-buffer-loop.webp)
-  <figcaption>时序驱动的布局布线主循环：布局 → 布线 → 时序分析引擎评估建立/保持；达标则布线完成，未达标就进入自动缓冲器插入——识别关键路径，在长线或高扇出节点插入缓冲器，重新评估时序后进入下一轮。右下角标注的 `--tmg-ripup` 会在需要时拆线重布，再次优化。</figcaption>
+  <figcaption markdown="1">时序驱动的布局布线主循环：布局 → 布线 → 时序分析引擎评估建立/保持；达标则布线完成，未达标就进入自动缓冲器插入——识别关键路径，在长线或高扇出节点插入缓冲器，重新评估时序后进入下一轮。右下角标注的 `--tmg-ripup` 会在需要时拆线重布，再次优化。</figcaption>
 </figure>
 
 <figure markdown>
   !["自动"体现在哪些环节](../assets/figures/fpga-clock/fpga-clock-04-automation-stages.webp)
-  <figcaption>三处自动行为：打包阶段为顶层端口自动插入 I/O 缓冲器（可用 `--no-iobs` 或 `--out-of-context` 绕过）；布线阶段发现长距离走线或高扇出网络的延迟超标时，自动插入多级缓冲器；时钟处理阶段把时钟信号自动提升为 BUFG/BUFR，并为其安排布局。三个环节都不需要用户手工例化缓冲器。</figcaption>
+  <figcaption markdown="1">三处自动行为：打包阶段为顶层端口自动插入 I/O 缓冲器（可用 `--no-iobs` 或 `--out-of-context` 绕过）；布线阶段发现长距离走线或高扇出网络的延迟超标时，自动插入多级缓冲器；时钟处理阶段把时钟信号自动提升为 BUFG/BUFR，并为其安排布局。三个环节都不需要用户手工例化缓冲器。</figcaption>
 </figure>
 
 <figure markdown>
   ![自动插入与架构原语](../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
-  <figcaption>工具做的是从架构已有的原语库里挑一个（BUFG、BUFHCE、BUFCE、IOB、BUFR 都是固有资源），按它的驱动范围放到物理上合适的位置，而不是在任意逻辑路径上随意添加通用缓冲器。</figcaption>
+  <figcaption markdown="1">工具做的是从架构已有的原语库里挑一个（BUFG、BUFHCE、BUFCE、IOB、BUFR 都是固有资源），按它的驱动范围放到物理上合适的位置，而不是在任意逻辑路径上随意添加通用缓冲器。</figcaption>
 </figure>
 
 所以读日志时不必去找「谁插了这个 buffer」：`--freq` 不达标之后冒出来的那些缓冲器是工具自己加的。想干预通常改约束或换器件，手工例化原语只留给特殊目的。
@@ -281,17 +281,17 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 <figure markdown>
   ![时钟树总体流程](../assets/figures/fpga-clock/fpga-clock-10-clock-pipeline.webp)
-  <figcaption>五个步骤串起来：先做扇出分析，再按阈值决定插不插缓冲器（下一张图展开），然后做资源检查（$\text{used\_bufg}<\text{available\_bufg}$），通过后由布线器把这些缓冲器引导到全局时钟网络（`RouteOptions::network=GlobalClock`），最后 STA 以 propagated 模式计算真实时钟延迟，而不是假设时钟瞬时到达。</figcaption>
+  <figcaption markdown="1">五个步骤串起来：先做扇出分析，再按阈值决定插不插缓冲器（下一张图展开），然后做资源检查（$\text{used\_bufg}<\text{available\_bufg}$），通过后由布线器把这些缓冲器引导到全局时钟网络（`RouteOptions::network=GlobalClock`），最后 STA 以 propagated 模式计算真实时钟延迟，而不是假设时钟瞬时到达。</figcaption>
 </figure>
 
 <figure markdown>
   ![扇出分析：按时钟引脚计数](../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
-  <figcaption>扇出不能按「连了几根网线」算，要按「接了几个时钟引脚」算：一个 8 位寄存器的时钟端贡献 8 个扇出，$\text{fanout}=1+8+1=10$。下面的表给出判定——`clk_a` 扇出 10，插；`clk_b` 扇出 3，不插；`clk_mmcm` 扇出只有 1，但目标是 MMCM 输入，仍然插（强制）。</figcaption>
+  <figcaption markdown="1">扇出不能按「连了几根网线」算，要按「接了几个时钟引脚」算：一个 8 位寄存器的时钟端贡献 8 个扇出，$\text{fanout}=1+8+1=10$。下面的表给出判定——`clk_a` 扇出 10，插；`clk_b` 扇出 3，不插；`clk_mmcm` 扇出只有 1，但目标是 MMCM 输入，仍然插（强制）。</figcaption>
 </figure>
 
 <figure markdown>
   ![全局缓冲器资源约束检查](../assets/figures/fpga-clock/fpga-clock-12-bufg-resource-check.webp)
-  <figcaption>决定要插之后还要看资源够不够：$\text{available\_bufg}=32$、$\text{used\_bufg}=4$ 时通过；想要第 33 个就越界，工具报 `NO_GLOBAL_BUFFER` 并给出警告。注意它不会悄悄退回普通 fabric 布线——那等于把全局时钟降级成本地网络，偏斜与时序都会失控；出路只有减少时钟域或换更大的器件。</figcaption>
+  <figcaption markdown="1">决定要插之后还要看资源够不够：$\text{available\_bufg}=32$、$\text{used\_bufg}=4$ 时通过；想要第 33 个就越界，工具报 `NO_GLOBAL_BUFFER` 并给出警告。注意它不会悄悄退回普通 fabric 布线——那等于把全局时钟降级成本地网络，偏斜与时序都会失控；出路只有减少时钟域或换更大的器件。</figcaption>
 </figure>
 
 ## 十一、MMCM 与时钟域
@@ -300,12 +300,12 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 <figure markdown>
   ![MMCM/PLL 时钟路径全景](../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)
-  <figcaption>输入侧：`clk_in` 先过 BUFG 再进 CLKIN；输出侧：CLKOUT0 与 CLKOUT1 各自过 BUFG 再上全局网络；反馈侧：CLKFBOUT 回到 CLKFBIN 的这段不插 BUFG，保持直连——反馈路径是用来对齐相位的，插缓冲器只会把相位估错。下面的表把三条路径与「插什么」逐行对应。</figcaption>
+  <figcaption markdown="1">输入侧：`clk_in` 先过 BUFG 再进 CLKIN；输出侧：CLKOUT0 与 CLKOUT1 各自过 BUFG 再上全局网络；反馈侧：CLKFBOUT 回到 CLKFBIN 的这段不插 BUFG，保持直连——反馈路径是用来对齐相位的，插缓冲器只会把相位估错。下面的表把三条路径与「插什么」逐行对应。</figcaption>
 </figure>
 
 <figure markdown>
   ![相关时钟与无关时钟](../assets/figures/fpga-clock/fpga-clock-14-related-clocks.webp)
-  <figcaption>同一个 MMCM 的两个输出（例如 83.33 MHz 与 166.67 MHz）频率不同但相位固定，属于相关时钟，跨域路径要按 setup/hold 正常检查；不同 MMCM 的输出之间没有固定相位关系，属于无关时钟，工具不能也不该按统一时钟去算，只能交给 CDC 单独检查。</figcaption>
+  <figcaption markdown="1">同一个 MMCM 的两个输出（例如 83.33 MHz 与 166.67 MHz）频率不同但相位固定，属于相关时钟，跨域路径要按 setup/hold 正常检查；不同 MMCM 的输出之间没有固定相位关系，属于无关时钟，工具不能也不该按统一时钟去算，只能交给 CDC 单独检查。</figcaption>
 </figure>
 
 ## 下一步

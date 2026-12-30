@@ -276,6 +276,12 @@ body {
   color: #6a737d;
   margin-top: .5em;
 }
+/* figcaption 里 markdown="1" 会包一层 <p>，去掉段落间距与继承样式 */
+.md-typeset figcaption p {
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}
 .md-typeset figcaption code,
 .md-typeset figcaption pre > code {
   font-size: 12px;

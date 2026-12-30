@@ -15,7 +15,7 @@ Anything red has exactly one decent exit: an ECO (engineering change order) — 
 
 <figure markdown>
   ![The two-stage signoff flow](../assets/figures/signoff/signoff-01-two-stage-flow.webp)
-  <figcaption>The upper half is the electrical side: RCX → signoff STA (MCMM) → SI → power → IR drop → EM, and any red item drops back into ECO, then re-extraction and a fresh STA run. The lower half is the physical side: GDSII stream-out → XOR → antenna → DRC → LVS → ERC/PERC → LEC → DFM/yield, ending in the manual tapeout checklist. The two stages are serial: electrical must be fully green before physical starts.</figcaption>
+  <figcaption markdown="1">The upper half is the electrical side: RCX → signoff STA (MCMM) → SI → power → IR drop → EM, and any red item drops back into ECO, then re-extraction and a fresh STA run. The lower half is the physical side: GDSII stream-out → XOR → antenna → DRC → LVS → ERC/PERC → LEC → DFM/yield, ending in the manual tapeout checklist. The two stages are serial: electrical must be fully green before physical starts.</figcaption>
 </figure>
 
 | Stage | When it runs | Inputs | The question it answers | What a red item costs |
@@ -29,7 +29,7 @@ In-flow checks are estimates made along the way: a router has to be fast, so it 
 
 <figure markdown>
   ![The skeleton of signoff](../assets/figures/fig-signoff.svg)
-  <figcaption>This figure draws only the minimal set: DRC, LVS, STA, RCX back-annotation, IR drop, and antenna, each answering one "can this ship" question, with exactly two exits — an ECO loop, or a tapeout package. A real signoff adds XOR, ERC/PERC, LEC, and DFM on top; see the fifteen numbered items below.</figcaption>
+  <figcaption markdown="1">This figure draws only the minimal set: DRC, LVS, STA, RCX back-annotation, IR drop, and antenna, each answering one "can this ship" question, with exactly two exits — an ECO loop, or a tapeout package. A real signoff adds XOR, ERC/PERC, LEC, and DFM on top; see the fifteen numbered items below.</figcaption>
 </figure>
 
 The difference is not "a bit more accuracy" but multiplicative: how many reports one signoff runs is corners times checks times modes.
@@ -114,7 +114,7 @@ A red item is never "note it and move on"; you go back into the design: insert b
 
 <figure markdown>
   ![Inserting a buffer to isolate load](../assets/figures/signoff/signoff-02-buffer-eco.webp)
-  <figcaption>The most common ECO move is inserting a buffer: the driver now sees a single input, the heavy load hides behind the buffer, the edge steepens, and the arrival time comes earlier. The price is area, power, and the fact that the new buffer itself enters the delay of the clock and data paths.</figcaption>
+  <figcaption markdown="1">The most common ECO move is inserting a buffer: the driver now sees a single input, the heavy load hides behind the buffer, the edge steepens, and the arrival time comes earlier. The price is area, power, and the fact that the new buffer itself enters the delay of the clock and data paths.</figcaption>
 </figure>
 
 !!! warning "Re-extract after every ECO"
@@ -168,7 +168,7 @@ The last manufacturability layer: is metal density uniform, will CMP leave dishi
 
 <figure markdown>
   ![The signoff check matrix](../assets/figures/signoff/signoff-03-check-matrix.webp)
-  <figcaption>Every check's input, typical criterion, and cost of failure pressed into one quick-reference table. Any red row goes back to ECO, then re-extraction and a fresh STA run; only an all-green matrix may export the final GDSII. The bottom line states why the FPGA flow has no such chain.</figcaption>
+  <figcaption markdown="1">Every check's input, typical criterion, and cost of failure pressed into one quick-reference table. Any red row goes back to ECO, then re-extraction and a fresh STA run; only an all-green matrix may export the final GDSII. The bottom line states why the FPGA flow has no such chain.</figcaption>
 </figure>
 
 ## Checks and typical tools

@@ -29,7 +29,7 @@ Both languages end up in the same intermediate representation: the real dividing
 
 <figure markdown>
   ![The unified design IR: front-end production, the IR, back-end consumption](../assets/figures/reticle/reticle-21-frontend-ir.webp)
-  <figcaption>On the left both front ends take the same road — the verilog and vhdl front ends each run "lexing → parsing → semantics → elaboration" and merge into the unified design IR in the middle. The IR is centred on `Design = an arena of Modules` (with an optional top), holding eight parallel node kinds: Net / NetId, Memory / MemoryId, Expr /, Instance / InstanceId, MetainfoId, ProcessId, Cell / CellId, each with its own typed values. On the right sit the consumers: sim, synth, formal, timing, fpga, viewer, cache. The footnotes make two points: mixed-language designs need no special handling (what you simulate is what I synthesise), and arena plus Copy-id makes cloning, serialising, and diff comparison cheap — the basis for incremental compilation.</figcaption>
+  <figcaption markdown="1">On the left both front ends take the same road — the verilog and vhdl front ends each run "lexing → parsing → semantics → elaboration" and merge into the unified design IR in the middle. The IR is centred on `Design = an arena of Modules` (with an optional top), holding eight parallel node kinds: Net / NetId, Memory / MemoryId, Expr /, Instance / InstanceId, MetainfoId, ProcessId, Cell / CellId, each with its own typed values. On the right sit the consumers: sim, synth, formal, timing, fpga, viewer, cache. The footnotes make two points: mixed-language designs need no special handling (what you simulate is what I synthesise), and arena plus Copy-id makes cloning, serialising, and diff comparison cheap — the basis for incremental compilation.</figcaption>
 </figure>
 
 So sticking to Verilog-2005 does not stop you from reading VHDL: past one front end, the two are the same thing.
@@ -126,14 +126,14 @@ endmodule
 
 <figure markdown>
   ![From RTL to a gate-level netlist](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>Left box is RTL, right box is the netlist after technology mapping. Count them: three nand2, one inv, one dff. Note that y is split into several intermediate nets — the structure was rewritten, the behaviour was not.</figcaption>
+  <figcaption markdown="1">Left box is RTL, right box is the netlist after technology mapping. Count them: three nand2, one inv, one dff. Note that y is split into several intermediate nets — the structure was rewritten, the behaviour was not.</figcaption>
 </figure>
 
 At the schematic level, that mapping looks like this:
 
 <figure markdown>
   ![The gate-level netlist, wired up](../assets/figures/fig-gate-netlist.svg)
-  <figcaption>`a` and `b` enter the first nand2 to give `n1`; `c` passes through an inverter and joins `d` in the second nand2 to give `n2`; `n1` and `n2` enter the third nand2 to give `y`, which the dfxtp captures as `q` on the clock edge. Three nand2 gates plus one inverter is the whole implementation of $(a\&b)\mid(\sim c\&d)$ — and the two middle nets `n1`, `n2` do not exist anywhere in the RTL.</figcaption>
+  <figcaption markdown="1">`a` and `b` enter the first nand2 to give `n1`; `c` passes through an inverter and joins `d` in the second nand2 to give `n2`; `n1` and `n2` enter the third nand2 to give `y`, which the dfxtp captures as `q` on the clock edge. Three nand2 gates plus one inverter is the whole implementation of $(a\&b)\mid(\sim c\&d)$ — and the two middle nets `n1`, `n2` do not exist anywhere in the RTL.</figcaption>
 </figure>
 
 ## Common pitfalls

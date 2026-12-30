@@ -21,7 +21,7 @@ where $P$ is the set of all cell positions and $\lambda$ is a penalty factor (re
 
 <figure markdown>
   ![HPWL bounding box](../assets/figures/fig-hpwl.svg)
-  <figcaption>The pale dashed box is the bounding box of the five cells on one net; HPWL depends only on the extreme endpoints, so moving interior cells changes nothing. The formula on the right defines one net and the total.</figcaption>
+  <figcaption markdown="1">The pale dashed box is the bounding box of the five cells on one net; HPWL depends only on the extreme endpoints, so moving interior cells changes nothing. The formula on the right defines one net and the total.</figcaption>
 </figure>
 
 $$\mathrm{HPWL}(n)=\bigl(\max_{i\in n}x_i-\min_{i\in n}x_i\bigr)+\bigl(\max_{i\in n}y_i-\min_{i\in n}y_i\bigr),\qquad
@@ -94,17 +94,17 @@ Analytic placement gives the global view and annealing the local one; in an impl
 
 <figure markdown>
   ![Three placement stages: analytic, annealing, threshold accepting](../assets/figures/place/anneal-01-three-stages.webp)
-  <figcaption>B1 global analytic placement solves the continuous optimisation $\min\sum_e w_e\cdot\text{HPWL}(e)$ to get each cell's rough region quickly; B2 simulated annealing accepts worse solutions with probability $P=\exp(-\Delta C/T)$ and converges as the temperature falls with $T_{k+1}=\alpha\cdot T_k$; B3 threshold-accepting refinement (Wander) deterministically accepts moves with $\Delta C\le\theta$ for a final pass that avoids annealing prematurely. On the right is the placement cost shared by all three: $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$, where the timing weight $w_c$ comes from critical-path slack.</figcaption>
+  <figcaption markdown="1">B1 global analytic placement solves the continuous optimisation $\min\sum_e w_e\cdot\text{HPWL}(e)$ to get each cell's rough region quickly; B2 simulated annealing accepts worse solutions with probability $P=\exp(-\Delta C/T)$ and converges as the temperature falls with $T_{k+1}=\alpha\cdot T_k$; B3 threshold-accepting refinement (Wander) deterministically accepts moves with $\Delta C\le\theta$ for a final pass that avoids annealing prematurely. On the right is the placement cost shared by all three: $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$, where the timing weight $w_c$ comes from critical-path slack.</figcaption>
 </figure>
 
 <figure markdown>
   ![The simulated annealing inner loop](../assets/figures/place/anneal-02-inner-loop.webp)
-  <figcaption>Each inner step: pick a random cell, move it to a random new position, and compute $\Delta C=C(S')-C(S)$; accept outright if $\Delta C\le0$, otherwise accept with probability $P=\exp(-\Delta C/T)$ — that is what lets annealing escape a local optimum. After the inner steps are exhausted the temperature drops by $T\leftarrow\alpha\cdot T$ ($\alpha\approx0.95$), and the run ends at $T<T_{\min}$ or after no improvement for a long stretch. The three parameters on the right: $T_0$ chosen for an initial acceptance rate near 0.8, $T_{\min}$ the stopping temperature, and $N_{\text{inner}}$ the inner steps per temperature.</figcaption>
+  <figcaption markdown="1">Each inner step: pick a random cell, move it to a random new position, and compute $\Delta C=C(S')-C(S)$; accept outright if $\Delta C\le0$, otherwise accept with probability $P=\exp(-\Delta C/T)$ — that is what lets annealing escape a local optimum. After the inner steps are exhausted the temperature drops by $T\leftarrow\alpha\cdot T$ ($\alpha\approx0.95$), and the run ends at $T<T_{\min}$ or after no improvement for a long stretch. The three parameters on the right: $T_0$ chosen for an initial acceptance rate near 0.8, $T_{\min}$ the stopping temperature, and $N_{\text{inner}}$ the inner steps per temperature.</figcaption>
 </figure>
 
 <figure markdown>
   ![How the layout evolves as the temperature falls](../assets/figures/place/anneal-03-temperature.webp)
-  <figcaption>The same cells at four temperatures: while hot, almost every move is accepted and the layout roams widely through the solution space; as the temperature falls, worse moves are accepted less often and the layout gathers into clusters; when cold, only improvements are accepted and it settles into a local optimum. The figure explains one thing: annealing's result depends on the cooling schedule and the random seed, so the same netlist can produce different placements.</figcaption>
+  <figcaption markdown="1">The same cells at four temperatures: while hot, almost every move is accepted and the layout roams widely through the solution space; as the temperature falls, worse moves are accepted less often and the layout gathers into clusters; when cold, only improvements are accepted and it settles into a local optimum. The figure explains one thing: annealing's result depends on the cooling schedule and the random seed, so the same netlist can produce different placements.</figcaption>
 </figure>
 
 ## A pass through OpenROAD
@@ -164,17 +164,17 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
 
 <figure markdown>
   ![An example: how placement affects routing](../assets/figures/place/place-impact-01-example.webp)
-  <figcaption>One netlist, three placements: A is compact with $HPWL=2$ and almost no expansion, so it routes directly; B is spread out with $HPWL=4$, twice A; C is packed densely, so wires pour out of one small region (demand=12, capacity=4, congestion ratio 3) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in. The half-perimeter metric is at the bottom: $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$; the larger it is, the larger the heuristic $h$ and the more nodes the open set expands.</figcaption>
+  <figcaption markdown="1">One netlist, three placements: A is compact with $HPWL=2$ and almost no expansion, so it routes directly; B is spread out with $HPWL=4$, twice A; C is packed densely, so wires pour out of one small region (demand=12, capacity=4, congestion ratio 3) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in. The half-perimeter metric is at the bottom: $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$; the larger it is, the larger the heuristic $h$ and the more nodes the open set expands.</figcaption>
 </figure>
 
 <figure markdown>
   ![Placement is routing's initial condition](../assets/figures/place/place-impact-02-initial-conditions.webp)
-  <figcaption>Four causal chains: cell coordinates fix wirelength (HPWL — the more scattered, the larger the search space); packing density fixes congestion hot spots (demand far above capacity where pins cluster); clock placement fixes skew (a displaced clock source eats timing budget through skew, forcing critical wires to steal resources); timing weights fix routing priority (timing-driven placement pulls critical cells together so critical wires route more easily). The closing line: good placement means fewer negotiation rounds, less rip-up, easier timing closure.</figcaption>
+  <figcaption markdown="1">Four causal chains: cell coordinates fix wirelength (HPWL — the more scattered, the larger the search space); packing density fixes congestion hot spots (demand far above capacity where pins cluster); clock placement fixes skew (a displaced clock source eats timing budget through skew, forcing critical wires to steal resources); timing weights fix routing priority (timing-driven placement pulls critical cells together so critical wires route more easily). The closing line: good placement means fewer negotiation rounds, less rip-up, easier timing closure.</figcaption>
 </figure>
 
 <figure markdown>
   ![How placement, negotiated congestion, and rip-up interact](../assets/figures/place/place-impact-03-feedback-loop.webp)
-  <figcaption>All three in one picture: placement provides the initial conditions (coordinates, density, clock positions, timing weights); the routing loop runs two mechanisms on top — negotiated congestion (raise prices, re-route) and rip-up and re-route (free resources immediately) — tallying $over(n)$ and slack each round; and the congestion and timing results can be fed back into a new placement or adjusted net weights, closing the loop. All three share one resource accounting.</figcaption>
+  <figcaption markdown="1">All three in one picture: placement provides the initial conditions (coordinates, density, clock positions, timing weights); the routing loop runs two mechanisms on top — negotiated congestion (raise prices, re-route) and rip-up and re-route (free resources immediately) — tallying $over(n)$ and slack each round; and the congestion and timing results can be fed back into a new placement or adjusted net weights, closing the loop. All three share one resource accounting.</figcaption>
 </figure>
 
 ## Next

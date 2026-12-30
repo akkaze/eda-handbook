@@ -81,7 +81,7 @@ LEF alone is enough for place and route because every decision the tools make is
 
 <figure markdown>
   ![Three groups of design data and library files](../assets/figures/fig-formats.svg)
-  <figcaption>The left group is design data you write or synthesis produces; the right group is library data the PDK provides. The middle column — .def, .spef, .gds — is what the back end itself emits along the way. Read it as "who produces, who consumes".</figcaption>
+  <figcaption markdown="1">The left group is design data you write or synthesis produces; the right group is library data the PDK provides. The middle column — .def, .spef, .gds — is what the back end itself emits along the way. Read it as "who produces, who consumes".</figcaption>
 </figure>
 
 | File | Content | Produced by | Consumed by |

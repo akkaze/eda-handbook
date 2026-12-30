@@ -9,7 +9,7 @@ This is the first complete lab in the handbook. The goal is small and hard-edged
 
 <figure markdown>
   ![RTL to netlist](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>This lab walks the line in the figure: four lines of RTL become five standard cells, which become a small rectangle of layout.</figcaption>
+  <figcaption markdown="1">This lab walks the line in the figure: four lines of RTL become five standard cells, which become a small rectangle of layout.</figcaption>
 </figure>
 
 ## Checkpoint table

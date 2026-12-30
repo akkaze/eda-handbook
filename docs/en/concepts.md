@@ -37,7 +37,7 @@ $$
 
 <figure markdown>
   ![RTL to netlist](assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>Four lines of RTL become five standard cells; that netlist stays alive all the way to GDS.</figcaption>
+  <figcaption markdown="1">Four lines of RTL become five standard cells; that netlist stays alive all the way to GDS.</figcaption>
 </figure>
 
 **Where it bites**: wires in a netlist are ideal — no length, no resistance — so timing at this stage is always optimistic.
@@ -66,7 +66,7 @@ $$
 
 <figure markdown>
   ![AIG to NAND](assets/figures/fig-aig-mapping.svg)
-  <figcaption>The library has no OR gate, but a NAND-NAND structure implements OR, and the mapper exploits exactly that.</figcaption>
+  <figcaption markdown="1">The library has no OR gate, but a NAND-NAND structure implements OR, and the mapper exploits exactly that.</figcaption>
 </figure>
 
 **Where it bites**: mapping targets either minimum area or minimum delay, never both. Change one script flag and the netlist structure changes completely.
@@ -93,7 +93,7 @@ $$
 
 <figure markdown>
   ![setup and hold](assets/figures/fig-setup-hold.svg)
-  <figcaption>The red window is setup, the blue one is hold; data changing inside a window is a violation.</figcaption>
+  <figcaption markdown="1">The red window is setup, the blue one is hold; data changing inside a window is a violation.</figcaption>
 </figure>
 
 **Formula** (single-cycle constraint):
@@ -116,7 +116,7 @@ $$
 
 <figure markdown>
   ![Timing path](assets/figures/fig-sta-path.svg)
-  <figcaption>The four time quantities on a reg-to-reg path: Tclk2q, Tlogic, Tskew, Tsetup.</figcaption>
+  <figcaption markdown="1">The four time quantities on a reg-to-reg path: Tclk2q, Tlogic, Tskew, Tsetup.</figcaption>
 </figure>
 
 **Where it bites**: WNS is the worst slack over all paths (Worst Negative Slack); TNS sums every negative slack. A WNS of zero with a very negative TNS means many mildly failing paths rather than one disaster.
@@ -183,7 +183,7 @@ $$
 
 <figure markdown>
   ![HPWL bounding box](assets/figures/fig-hpwl.svg)
-  <figcaption>Five cells boxed by their net; width plus height is that net's HPWL.</figcaption>
+  <figcaption markdown="1">Five cells boxed by their net; width plus height is that net's HPWL.</figcaption>
 </figure>
 
 **Where it bites**: HPWL is good for small nets, optimistic for large ones, and blind to congestion — which is why placement adds density and congestion penalties.
@@ -225,7 +225,7 @@ $$
 
 <figure markdown>
   ![Routing flow](assets/figures/fig-routing.svg)
-  <figcaption>Global routing decides roughly where a net goes; detailed routing commits to tracks and vias.</figcaption>
+  <figcaption markdown="1">Global routing decides roughly where a net goes; detailed routing commits to tracks and vias.</figcaption>
 </figure>
 
 **Where it bites**: local congestion is usually a placement problem. Go back and add density penalty instead of grinding inside the router.
@@ -245,7 +245,7 @@ $$
 
 <figure markdown>
   ![Clock tree](assets/figures/fig-clock-tree.svg)
-  <figcaption>Three buffer levels fan the clock to three leaves; unequal depth produces skew by construction.</figcaption>
+  <figcaption markdown="1">Three buffer levels fan the clock to three leaves; unequal depth produces skew by construction.</figcaption>
 </figure>
 
 **Where it bites**: after CTS every timing number must be recomputed, because the clock is no longer ideal. Pre-CTS slack is a reference, not a verdict.
@@ -289,7 +289,7 @@ $$
 
 <figure markdown>
   ![Signoff checks](assets/figures/fig-signoff.svg)
-  <figcaption>Signoff is a set of six independent checks; failing any one sends you back to place and route.</figcaption>
+  <figcaption markdown="1">Signoff is a set of six independent checks; failing any one sends you back to place and route.</figcaption>
 </figure>
 
 **Where it bites**: DRC decks contain thousands of rules and grow explosively with node. "I ran KLayout locally" is not "the foundry accepts it" — deck versions differ.
@@ -347,7 +347,7 @@ $$
 
 <figure markdown>
   ![Formats and tools](assets/figures/fig-formats.svg)
-  <figcaption>Formats are the interfaces between stages: one stage's output file is the next stage's input.</figcaption>
+  <figcaption markdown="1">Formats are the interfaces between stages: one stage's output file is the next stage's input.</figcaption>
 </figure>
 
 ## 6. Units and abbreviations

@@ -9,7 +9,7 @@ Parts I to III ended at a GDSII file: geometry frozen, circuit unchangeable once
 
 <figure markdown>
   ![The open-source tool map](../assets/figures/fig-tools.svg)
-  <figcaption>Look at the group on the right: the FPGA path shares Yosys with the ASIC front end and only swaps the back end for nextpnr plus bitstream tools.</figcaption>
+  <figcaption markdown="1">Look at the group on the right: the FPGA path shares Yosys with the ASIC front end and only swaps the back end for nextpnr plus bitstream tools.</figcaption>
 </figure>
 
 ## 1. What is actually inside an FPGA
@@ -36,14 +36,14 @@ An FPGA die is not one uniform block; it is cut into regular rectangles called *
 
 <figure markdown>
   ![Four nouns: BEL, Tile, Pip, RTBS](../assets/figures/reticle/reticle-03-four-nouns.webp)
-  <figcaption>A BEL declaration is instantiated as one site on every tile of its type (e.g. X3Y5/lc0_lut); a Pip is a directed src wire → dst wire connection, and an empty bits list means it is always on.</figcaption>
+  <figcaption markdown="1">A BEL declaration is instantiated as one site on every tile of its type (e.g. X3Y5/lc0_lut); a Pip is a directed src wire → dst wire connection, and an empty bits list means it is always on.</figcaption>
 </figure>
 
 Laid out flat, the four nouns contain and sit beside each other like this:
 
 <figure markdown>
   ![Device → Tile → BEL / Wire / Pip containment](../assets/figures/reticle/reticle-13-tile-container.webp)
-  <figcaption>BELs (lookup tables and flip-flops) and Pips (programmable switches) both belong to a Tile; they sit side by side and do not contain one another, meeting only through Wires (routing lines).</figcaption>
+  <figcaption markdown="1">BELs (lookup tables and flip-flops) and Pips (programmable switches) both belong to a Tile; they sit side by side and do not contain one another, meeting only through Wires (routing lines).</figcaption>
 </figure>
 
 This containment fixes the granularity of every "position" in the back end: placement puts a Cell into a BEL site inside a Tile, and routing wires between Tiles over Pips.
@@ -52,7 +52,7 @@ Drawn as a circuit, those four nouns look like this:
 
 <figure markdown>
   ![Inside a CLB tile: LUT4, DFF, PIPs and tracks](../assets/figures/fig-tile-schematic.svg)
-  <figcaption>`track_A` enters the tile through a PIP (the small blue square — a programmable switch) and reaches a LUT4 input; the LUT output crosses the internal wire `n` into the DFF, whose `q` returns to `track_Y` through a second PIP. `track_B/C/D` feed the LUT's other three inputs directly, and `clk` arrives on its dedicated network. LUT plus DFF is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.</figcaption>
+  <figcaption markdown="1">`track_A` enters the tile through a PIP (the small blue square — a programmable switch) and reaches a LUT4 input; the LUT output crosses the internal wire `n` into the DFF, whose `q` returns to `track_Y` through a second PIP. `track_B/C/D` feed the LUT's other three inputs directly, and `clk` arrives on its dedicated network. LUT plus DFF is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.</figcaption>
 </figure>
 
 Those layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides Pip connections, and bitstream generation merely translates the result into configuration bits.
@@ -61,7 +61,7 @@ A tile type is declared once; the grid then instantiates as many copies as it ne
 
 <figure markdown>
   ![Several tile instances sharing one TileType declaration](../assets/figures/reticle/reticle-14-tiletype-reuse.webp)
-  <figcaption>The number of tile types is set by the architecture file, not by grid size: a 14×18 grid needs 3 declarations, not 252 copies. Each tile instance is identified by its tile type plus coordinates, e.g. `X3Y5/lc0_lut`.</figcaption>
+  <figcaption markdown="1">The number of tile types is set by the architecture file, not by grid size: a 14×18 grid needs 3 declarations, not 252 copies. Each tile instance is identified by its tile type plus coordinates, e.g. `X3Y5/lc0_lut`.</figcaption>
 </figure>
 
 A `TileType`'s fields are the blueprint itself: `name`, `keyword`, `bit_rows / bit_cols`, `wires`, `bels`, `pips`.
@@ -72,7 +72,7 @@ The router never looks at tiles directly. It follows BEL pin → Wire → Pip �
 
 <figure markdown>
   ![The reference chain from BEL pins through wires and pips](../assets/figures/reticle/reticle-15-bel-and-pip.webp)
-  <figcaption>BEL pins have no direct edge between them: wires and pips sit in between. Capacity lives on wires; "may this connection exist" lives on pips.</figcaption>
+  <figcaption markdown="1">BEL pins have no direct edge between them: wires and pips sit in between. Capacity lives on wires; "may this connection exist" lives on pips.</figcaption>
 </figure>
 
 This also explains the numbers in 4.3: capacity (cap) is how many nets may share one edge — usually 1 in an FPGA — and overuse (over) is usage − cap.
@@ -81,7 +81,7 @@ Follow the same chain all the way to a bit: it starts at an architecture declara
 
 <figure markdown>
   ![The reference graph Arch → TileType → wires / bels / pips → ConfigBit](../assets/figures/reticle/reticle-16-reference-chain.webp)
-  <figcaption>One chain links meaning to bits: a BEL's `pins` point at a `WireRef`, its `config` is a `Vec<ConfigEntry>` (`Cell(primitive, bits)` or `Tied(pin, value, bits)`), and a Pip's `bits: Vec<ConfigBit>` converges on the same atom.</figcaption>
+  <figcaption markdown="1">One chain links meaning to bits: a BEL's `pins` point at a `WireRef`, its `config` is a `Vec<ConfigEntry>` (`Cell(primitive, bits)` or `Tied(pin, value, bits)`), and a Pip's `bits: Vec<ConfigBit>` converges on the same atom.</figcaption>
 </figure>
 
 `ConfigBit` is the single atom shared by BEL configuration and Pip configuration; bitstream generation does nothing more than write bits at those coordinates.
@@ -144,7 +144,7 @@ FPGA synthesis shares its front half with ASIC synthesis and only changes the de
 
 <figure markdown>
   ![The FPGA flow](../assets/figures/fig-flow-fpga.svg)
-  <figcaption>Note the red dashed edge from route back to place: when routing fails, the flow re-places, exactly like the re-work loop in an ASIC flow.</figcaption>
+  <figcaption markdown="1">Note the red dashed edge from route back to place: when routing fails, the flow re-places, exactly like the re-work loop in an ASIC flow.</figcaption>
 </figure>
 
 To see this stage yourself, one command is enough:
@@ -198,22 +198,22 @@ One rule of thumb worth keeping: **validate on an FPGA before you tape out.** Ne
 
 <figure markdown>
   ![First ask which kind of fast you mean](../assets/figures/fpga-basics/fpga-speed-01-what-kind.webp)
-  <figcaption>The word "fast" split into two measures: tool runtime (how long one place-and-route takes) and overall turnaround (from a frozen design to a usable result). FPGA and ASIC answer differently under each, and mixing them produces contradictory conclusions.</figcaption>
+  <figcaption markdown="1">The word "fast" split into two measures: tool runtime (how long one place-and-route takes) and overall turnaround (from a frozen design to a usable result). FPGA and ASIC answer differently under each, and mixing them produces contradictory conclusions.</figcaption>
 </figure>
 
 <figure markdown>
   ![Pure tool runtime](../assets/figures/fpga-basics/fpga-speed-02-tool-runtime.webp)
-  <figcaption>Comparing tool runtime alone: the FPGA toolchain is quicker, but the ASIC side has the higher ceiling. Each curve wins over a range, and the larger the design the more the answer tilts toward ASIC.</figcaption>
+  <figcaption markdown="1">Comparing tool runtime alone: the FPGA toolchain is quicker, but the ASIC side has the higher ceiling. Each curve wins over a range, and the larger the design the more the answer tilts toward ASIC.</figcaption>
 </figure>
 
 <figure markdown>
   ![Overall turnaround](../assets/figures/fpga-basics/fpga-speed-03-turnaround.webp)
-  <figcaption>On overall turnaround the FPGA wins outright: no masks, no tapeout — a new revision means re-running the tools and re-programming the board, while the ASIC path also carries fabrication and packaging time.</figcaption>
+  <figcaption markdown="1">On overall turnaround the FPGA wins outright: no masks, no tapeout — a new revision means re-running the tools and re-programming the board, while the ASIC path also carries fabrication and packaging time.</figcaption>
 </figure>
 
 <figure markdown>
   ![The root of the difference: problem structure and constraint dimensions](../assets/figures/fpga-basics/fpga-speed-04-why-different.webp)
-  <figcaption>The gap is not about which tool is better written but about the problem: an FPGA is a combinatorial optimisation over fixed discrete resources (LUTs, FFs, pips), an ASIC a physical optimisation over continuous geometry — the first has a discrete, parallelisable search space, the second carries real continuous constraints.</figcaption>
+  <figcaption markdown="1">The gap is not about which tool is better written but about the problem: an FPGA is a combinatorial optimisation over fixed discrete resources (LUTs, FFs, pips), an ASIC a physical optimisation over continuous geometry — the first has a discrete, parallelisable search space, the second carries real continuous constraints.</figcaption>
 </figure>
 
 ## 9. Clock networks and BUFG
@@ -222,22 +222,22 @@ An FPGA clock does not travel on ordinary routing, and this is where it differs 
 
 <figure markdown>
   ![Why a BUFG is inserted](../assets/figures/fpga-clock/fpga-clock-06-why-bufg.webp)
-  <figcaption>One clock source, two ways to connect it: without a BUFG the four branches each run on their own fabric wire, giving large skew and long delay; with a BUFG they run on the global clock network, which is physically symmetric, so skew is small. The rules below are practical: insert a BUFG when fanout exceeds 8, force one when the target is an MMCM/PLL input, and do not insert one on the MMCM feedback path (CLKFBOUT to CLKFBIN) — keep it direct.</figcaption>
+  <figcaption markdown="1">One clock source, two ways to connect it: without a BUFG the four branches each run on their own fabric wire, giving large skew and long delay; with a BUFG they run on the global clock network, which is physically symmetric, so skew is small. The rules below are practical: insert a BUFG when fanout exceeds 8, force one when the target is an MMCM/PLL input, and do not insert one on the MMCM feedback path (CLKFBOUT to CLKFBIN) — keep it direct.</figcaption>
 </figure>
 
 <figure markdown>
   ![BUFG: the global clock buffer](../assets/figures/fpga-clock/fpga-clock-07-bufg.webp)
-  <figcaption>A BUFG feeds the clock into the global clock network laid out at manufacture and fans it out to hundreds of flip-flops. Against an ordinary buffer it uses dedicated global wiring and is physically symmetric, so skew is guaranteed by device structure rather than computed in software; the price is scarcity (about 32 in a 7-series device, for example), and once they are gone no more can be allocated.</figcaption>
+  <figcaption markdown="1">A BUFG feeds the clock into the global clock network laid out at manufacture and fans it out to hundreds of flip-flops. Against an ordinary buffer it uses dedicated global wiring and is physically symmetric, so skew is guaranteed by device structure rather than computed in software; the price is scarcity (about 32 in a 7-series device, for example), and once they are gone no more can be allocated.</figcaption>
 </figure>
 
 <figure markdown>
   ![A buffer and a BUFG side by side](../assets/figures/fpga-clock/fpga-clock-08-buffer-vs-bufg.webp)
-  <figcaption>Six rows separate them: a plain gate circuit that can sit anywhere versus a hard resource at fixed positions; any signal (data, address, reset) versus clocks only; ordinary fabric wiring versus a dedicated symmetric network; skew that follows path length versus skew guaranteed by hardware; unlimited versus limited (32, for example); and the typical use — raising fanout and drive versus fanout above 8 or an MMCM/PLL input. A BUFG trades quantity and flexibility for low skew across the whole device.</figcaption>
+  <figcaption markdown="1">Six rows separate them: a plain gate circuit that can sit anywhere versus a hard resource at fixed positions; any signal (data, address, reset) versus clocks only; ordinary fabric wiring versus a dedicated symmetric network; skew that follows path length versus skew guaranteed by hardware; unlimited versus limited (32, for example); and the typical use — raising fanout and drive versus fanout above 8 or an MMCM/PLL input. A BUFG trades quantity and flexibility for low skew across the whole device.</figcaption>
 </figure>
 
 <figure markdown>
   ![Costs and limits](../assets/figures/fpga-clock/fpga-clock-09-cost-limits.webp)
-  <figcaption>More buffers is not better: each inserted stage adds its own delay, so over-inserting slows the path; BUFGs are finite and cannot be reallocated once used; and different buffer instances carry process variation that STA must account for from real propagation delay. The two checklists below give the cases to insert (fanout above 8, an MMCM/PLL input, a clock that must cover a large area) and the cases not to (the MMCM feedback path, small fanout on a short path, ordinary data signals).</figcaption>
+  <figcaption markdown="1">More buffers is not better: each inserted stage adds its own delay, so over-inserting slows the path; BUFGs are finite and cannot be reallocated once used; and different buffer instances carry process variation that STA must account for from real propagation delay. The two checklists below give the cases to insert (fanout above 8, an MMCM/PLL input, a clock that must cover a large area) and the cases not to (the MMCM feedback path, small fanout on a short path, ordinary data signals).</figcaption>
 </figure>
 
 ## 10. How a device gets described: from .arch to the in-memory model
@@ -246,7 +246,7 @@ So far the FPGA has been taken apart into tiles, BELs, and Pips. A toolchain nee
 
 <figure markdown>
   ![`.arch` text declarations parsed into the Rust model in `src/fpga/device.rs`](../assets/figures/reticle/reticle-04-arch-to-memory.webp)
-  <figcaption>A `.arch` file describes one device (e.g. `tile logic keyword logic_tile bits 118 40`); parsing yields the Rust model in `src/fpga/device.rs`: `Arch` as the top container, `TileType` as the blueprint, `BelRole` for roles, `PipDecl` for connections.</figcaption>
+  <figcaption markdown="1">A `.arch` file describes one device (e.g. `tile logic keyword logic_tile bits 118 40`); parsing yields the Rust model in `src/fpga/device.rs`: `Arch` as the top container, `TileType` as the blueprint, `BelRole` for roles, `PipDecl` for connections.</figcaption>
 </figure>
 
 The text declaration is what humans edit, the in-memory model is what the tools consume, and the two correspond one to one.
@@ -255,24 +255,24 @@ Two more fields sit at architecture level and belong to no single tile: they onl
 
 <figure markdown>
   ![The Arch structure tree with grid and parts marked](../assets/figures/reticle/reticle-08-arch-grid-parts.webp)
-  <figcaption>`grid` and `parts` are architecture-level metadata: they are not inside `TileType` and do not take part in BEL or Pip declarations; they only give tile_type instantiation a spatial frame and a device owner.</figcaption>
+  <figcaption markdown="1">`grid` and `parts` are architecture-level metadata: they are not inside `TileType` and do not take part in BEL or Pip declarations; they only give tile_type instantiation a spatial frame and a device owner.</figcaption>
 </figure>
 
 <figure markdown>
   ![A 14-column by 18-row tile grid, (0,0) top-left and (13,17) bottom-right](../assets/figures/reticle/reticle-09-grid.webp)
-  <figcaption>`grid 14 18` means 14 columns by 18 rows, with `(0, 0)` at the top left and `(13, 17)` at the bottom right; it is just two numbers and carries no logic.</figcaption>
+  <figcaption markdown="1">`grid 14 18` means 14 columns by 18 rows, with `(0, 0)` at the top left and `(13, 17)` at the bottom right; it is just two numbers and carries no logic.</figcaption>
 </figure>
 
 <figure markdown>
   ![Several part declarations in one `.arch` sharing the same architecture description](../assets/figures/reticle/reticle-10-parts.webp)
-  <figcaption>`parts: Vec<String>` takes one part number per line, such as `part "xc7a35t"` and `part "xc7a50t"`: the two share one fabric structure, meaning the same tile type set and grid size.</figcaption>
+  <figcaption markdown="1">`parts: Vec<String>` takes one part number per line, such as `part "xc7a35t"` and `part "xc7a50t"`: the two share one fabric structure, meaning the same tile type set and grid size.</figcaption>
 </figure>
 
 Their division of labour reads well side by side:
 
 <figure markdown>
   ![Type, role, and resource relation for grid and parts](../assets/figures/reticle/reticle-11-grid-vs-parts.webp)
-  <figcaption>The two play different roles: `grid: (u32, u32)` is the spatial boundary and fixes the coordinate range of tile_types instantiation; `parts: Vec<String>` is the device list, which does not affect resources but limits where the architecture applies.</figcaption>
+  <figcaption markdown="1">The two play different roles: `grid: (u32, u32)` is the spatial boundary and fixes the coordinate range of tile_types instantiation; `parts: Vec<String>` is the device list, which does not affect resources but limits where the architecture applies.</figcaption>
 </figure>
 
 The key line is the last one: neither stores BELs or Pips; both merely provide a container and an index for the logic resources. So "switching to another device" is just switching a `.arch` file — placement, routing, and bitstream generation need no device-specific changes.

@@ -15,7 +15,7 @@ Simulation cannot catch these: stimulus covers what you thought of, and synthesi
 
 <figure markdown>
   ![gold versus gate](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>The left side is gold (RTL before synthesis), the right side is gate (netlist after synthesis). LEC proves the two agree on every input sequence — note that the left is a behavioural description while the right is already concrete nand2 / inv / dff cells, with a completely different structure.</figcaption>
+  <figcaption markdown="1">The left side is gold (RTL before synthesis), the right side is gate (netlist after synthesis). LEC proves the two agree on every input sequence — note that the left is a behavioural description while the right is already concrete nand2 / inv / dff cells, with a completely different structure.</figcaption>
 </figure>
 
 ## Miter construction and SAT

@@ -28,7 +28,7 @@ Organise the toolchain differently and the arch step moves earlier: right after 
 
 <figure markdown>
   ![The reticle FPGA back-end flow: synthesis, export, and the in-house back end](../assets/figures/reticle/reticle-01-backend-flow.webp)
-  <figcaption>`synthesize_for` flattens the IR, generalises, maps to primitives, maps LUTs, then cleans up and renames, emitting a device-primitive netlist; after that the flow splits into the out path (`export_nextpnr()` / `export_vendor()` handing over to nextpnr or Vivado) and the through path (`place_and_route()` guided by Arch).</figcaption>
+  <figcaption markdown="1">`synthesize_for` flattens the IR, generalises, maps to primitives, maps LUTs, then cleans up and renames, emitting a device-primitive netlist; after that the flow splits into the out path (`export_nextpnr()` / `export_vendor()` handing over to nextpnr or Vivado) and the through path (`place_and_route()` guided by Arch).</figcaption>
 </figure>
 
 Both paths share the same primitive netlist; only the finisher differs. The through path still needs `place::place()`, `route::route()`, and `bitstream::generate()`. This chapter walks the out path — nextpnr takes the netlist.
@@ -39,29 +39,29 @@ Both paths share the same primitive netlist; only the finisher differs. The thro
 
 <figure markdown>
   ![Arch, TileType, BelRole, BramModeLayout, and WireDecl/PipDecl in `device.rs`](../assets/figures/reticle/reticle-05-device-rs-types.webp)
-  <figcaption>`Arch` holds `parts`, `grid: (width, height)`, and `tile_types: Vec<TileType>`; a `TileType`'s `bit_rows / bit_cols` fix the size of that tile's bit image; `BelRole` is an enum that gives each BEL a semantic role (Lut, Mmcm, Bscan, Icap, and so on).</figcaption>
+  <figcaption markdown="1">`Arch` holds `parts`, `grid: (width, height)`, and `tile_types: Vec<TileType>`; a `TileType`'s `bit_rows / bit_cols` fix the size of that tile's bit image; `BelRole` is an enum that gives each BEL a semantic role (Lut, Mmcm, Bscan, Icap, and so on).</figcaption>
 </figure>
 
 <figure markdown>
   ![A table mapping `.arch` keywords to memory types](../assets/figures/reticle/reticle-06-arch-decl-to-type.webp)
-  <figcaption>Every `.arch` keyword lands on a type: `device / arch` → `Arch`, `tile` → `TileType`, `wire` → `WireDecl`, `bel` → `BelDecl` (with kind and role), `pip` → `PipDecl`, and `config` / `tied` → `ConfigEntry`.</figcaption>
+  <figcaption markdown="1">Every `.arch` keyword lands on a type: `device / arch` → `Arch`, `tile` → `TileType`, `wire` → `WireDecl`, `bel` → `BelDecl` (with kind and role), `pip` → `PipDecl`, and `config` / `tied` → `ConfigEntry`.</figcaption>
 </figure>
 
 <figure markdown>
   ![The field structure of Arch and TileType](../assets/figures/reticle/reticle-07-arch-tiletype-blueprint.webp)
-  <figcaption>`.arch` is deliberately flat and members refer to each other by explicit tile type name. A `TileType` holds three kinds of member — `wires`, `bels`, `pips` — and a wire's `span` can cross tiles, as in `span 4 0` extending four tiles in the column direction.</figcaption>
+  <figcaption markdown="1">`.arch` is deliberately flat and members refer to each other by explicit tile type name. A `TileType` holds three kinds of member — `wires`, `bels`, `pips` — and a wire's `span` can cross tiles, as in `span 4 0` extending four tiles in the column direction.</figcaption>
 </figure>
 
 <figure markdown>
   ![Tile type counts for three architecture descriptions](../assets/figures/reticle/reticle-12-tiletype-count.webp)
-  <figcaption>`tile_types.len()` depends only on how many entries the file declares: a synthetic test architecture has exactly 1; the 7-series tilegrid has CLB, IO, BRAM, DSP, and CMT tiles; UltraScale+ adds CAR and clock tiles.</figcaption>
+  <figcaption markdown="1">`tile_types.len()` depends only on how many entries the file declares: a synthetic test architecture has exactly 1; the 7-series tilegrid has CLB, IO, BRAM, DSP, and CMT tiles; UltraScale+ adds CAR and clock tiles.</figcaption>
 </figure>
 
 So a new device is just a new file: one declaration file is enough, and the Rust types need no device-specific changes. That knowledge is shared by four stages:
 
 <figure markdown>
   ![The device database consumed by placer, router, bitstream generator, and timing analyser](../assets/figures/reticle/reticle-17-four-consumers.webp)
-  <figcaption>One body of device knowledge, each stage taking what it needs: the placer uses `BelRole` to decide whether a BEL can host a logic type (where to put it), the router builds its resource graph from `PipDecl` (how to connect), the bitstream generator collects `ConfigBit` (which bits to write), and the timing analyser picks a delay model per `BelRole` (how fast each arc is).</figcaption>
+  <figcaption markdown="1">One body of device knowledge, each stage taking what it needs: the placer uses `BelRole` to decide whether a BEL can host a logic type (where to put it), the router builds its resource graph from `PipDecl` (how to connect), the bitstream generator collects `ConfigBit` (which bits to write), and the timing analyser picks a delay model per `BelRole` (how fast each arc is).</figcaption>
 </figure>
 
 `Arch` is the single source of device knowledge and all four stages only read it — which is what lets this back end keep device support and algorithms apart.
@@ -122,19 +122,19 @@ Three of those options deserve their own explanation:
 
 <figure markdown>
   ![Pip switches, the bits needed by LUT4 and DFF, and ConfigBit as one cell in a tile bitmap](../assets/figures/reticle/reticle-18-configbit-coord.webp)
-  <figcaption>LUT4 and DFF occupy only the bits that must be set when the primitive is selected, and always-on connections need no configuration bit at all; `ConfigBit (row, col)` is ultimately a single cell of the tile bit image.</figcaption>
+  <figcaption markdown="1">LUT4 and DFF occupy only the bits that must be set when the primitive is selected, and always-on connections need no configuration bit at all; `ConfigBit (row, col)` is ultimately a single cell of the tile bit image.</figcaption>
 </figure>
 
 The bitstream module writes bits by coordinate and never interprets them; all meaning lives in the architecture database.
 
 <figure markdown>
   ![ConfigEntry::Cell / Tied and PipDecl.bits reduced to ConfigBit, plus the RTBS layout](../assets/figures/reticle/reticle-19-configbit-to-bit.webp)
-  <figcaption>Three semantic sources (`ConfigEntry::Cell`, `ConfigEntry::Tied`, `PipDecl.bits`) reduce to `ConfigBit (row, col)` inside a row-major, low-bit-first tile image; on the right is the RTBS layout — 4-byte magic, 1-byte format version, the device string, the tile count, then per tile its coordinates, keyword, bitmap rows and columns, and `rows × cols / 8` bytes of data.</figcaption>
+  <figcaption markdown="1">Three semantic sources (`ConfigEntry::Cell`, `ConfigEntry::Tied`, `PipDecl.bits`) reduce to `ConfigBit (row, col)` inside a row-major, low-bit-first tile image; on the right is the RTBS layout — 4-byte magic, 1-byte format version, the device string, the tile count, then per tile its coordinates, keyword, bitmap rows and columns, and `rows × cols / 8` bytes of data.</figcaption>
 </figure>
 
 <figure markdown>
   ![Bitstream generation: collecting ConfigBits from the Placement and Pip sets, emitting .asc and RTBS](../assets/figures/reticle/reticle-20-bitstream.webp)
-  <figcaption>The inputs are the Placement (Cell → Site, such as `INIT`) and each Net's Pip set; collection looks everything up in Arch — `BelDecl.ConfigEntry` supplies the bits a primitive on that BEL needs, `PipDecl.bits` the bits a Pip needs — and lays them out as a `bit_rows × bit_cols` image.</figcaption>
+  <figcaption markdown="1">The inputs are the Placement (Cell → Site, such as `INIT`) and each Net's Pip set; collection looks everything up in Arch — `BelDecl.ConfigEntry` supplies the bits a primitive on that BEL needs, `PipDecl.bits` the bits a Pip needs — and lays them out as a `bit_rows × bit_cols` image.</figcaption>
 </figure>
 
 Two output forms follow: IceStorm-style `.asc` text, and a binary container with a `magic: RTBS` header (little-endian, row-major, low-bit-first). The generator never needs to understand LUT or Pip semantics; it only writes `ConfigEntry` and `Pip.bits` — which is what `icepack` in step 3 does too, except that it faces a known device format.
@@ -155,31 +155,31 @@ Routing is closer to graph search: build a capacity-annotated graph of interconn
 
 <figure markdown>
   ![The FPGA flow](../assets/figures/fig-flow-fpga.svg)
-  <figcaption>After one run you can map the log back onto this figure: every Info section you saw is one box.</figcaption>
+  <figcaption markdown="1">After one run you can map the log back onto this figure: every Info section you saw is one box.</figcaption>
 </figure>
 
 Packing decides how hard the later routing will be, so it is worth two more figures.
 
 <figure markdown>
   ![Packing density: a local property of the packing stage](../assets/figures/fpga-pack/fpga-pack-01-density.webp)
-  <figcaption>Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates. Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$. The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.</figcaption>
+  <figcaption markdown="1">Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates. Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$. The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.</figcaption>
 </figure>
 
 <figure markdown>
   ![The pin bottleneck: why packing density affects routing](../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
-  <figcaption>One ECP5 SLICE as the example (numbers illustrative): at low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose; at $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE. Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.</figcaption>
+  <figcaption markdown="1">One ECP5 SLICE as the example (numbers illustrative): at low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose; at $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE. Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.</figcaption>
 </figure>
 
 The next two figures show why more density is not always better, and how much one netlist can differ between two packings.
 
 <figure markdown>
   ![The two faces of packing density: too sparse and too dense both hurt](../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
-  <figcaption>Three bands: too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up; moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly; too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing. The packing objective constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.</figcaption>
+  <figcaption markdown="1">Three bands: too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up; moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly; too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing. The packing objective constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.</figcaption>
 </figure>
 
 <figure markdown>
   ![The same netlist, two packings](../assets/figures/fpga-pack/fpga-pack-04-two-packings.webp)
-  <figcaption>Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$. Same four LUTs, same nets, and packing B is far easier to route.</figcaption>
+  <figcaption markdown="1">Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$. Same four LUTs, same nets, and packing B is far easier to route.</figcaption>
 </figure>
 
 ## 5. Reading the timing report
@@ -246,31 +246,31 @@ We said above that an FPGA's clock network is manufactured in advance. This sect
 
 <figure markdown>
   ![FPGA buffer primitives: BUFG / BUFR / BUFCE / IOB](../assets/figures/fpga-clock/fpga-clock-01-primitives.webp)
-  <figcaption>The four primitives differ in reach and in how they are enabled: BUFG is a global clock buffer driving the whole device with symmetric paths and the smallest skew, but there are only a few of them; BUFR covers just its own bank or the neighbouring region and saves BUFG resources; BUFCE adds an enable to the buffer so the clock can be switched dynamically and downstream flip-flops stop toggling; IOB sits at the pin boundary, connecting internal logic to a device pin.</figcaption>
+  <figcaption markdown="1">The four primitives differ in reach and in how they are enabled: BUFG is a global clock buffer driving the whole device with symmetric paths and the smallest skew, but there are only a few of them; BUFR covers just its own bank or the neighbouring region and saves BUFG resources; BUFCE adds an enable to the buffer so the clock can be switched dynamically and downstream flip-flops stop toggling; IOB sits at the pin boundary, connecting internal logic to a device pin.</figcaption>
 </figure>
 
 With a BUFCE-style primitive available, gating on an FPGA should not be built out of lookup tables: an AND gate made from a LUT introduces unpredictable delay and glitches, and turns one clock into a crowd of local clock networks.
 
 <figure markdown>
   ![How gating is implemented on an FPGA](../assets/figures/fpga-clock/fpga-clock-02-gating-on-fpga.webp)
-  <figcaption>On the left, the discouraged approach — gating the clock with a LUT-based AND gate; on the right, the recommended one — driving CE into a BUFGCE, which then feeds the downstream flip-flops. The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE onto the global clock network, and static timing analysis checks the CE port as part of the clock path. The checklist: the enable must meet setup and hold, one clock domain should share one gating point where possible, and an ordinary signal must not drive several gating cells to form a clock tree.</figcaption>
+  <figcaption markdown="1">On the left, the discouraged approach — gating the clock with a LUT-based AND gate; on the right, the recommended one — driving CE into a BUFGCE, which then feeds the downstream flip-flops. The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE onto the global clock network, and static timing analysis checks the CE port as part of the clock path. The checklist: the enable must meet setup and hold, one clock domain should share one gating point where possible, and an ordinary signal must not drive several gating cells to form a clock tree.</figcaption>
 </figure>
 
 Buffers are not only a clock matter. During routing, nextpnr inserts them by itself:
 
 <figure markdown>
   ![Automatic buffer insertion in nextpnr](../assets/figures/fpga-clock/fpga-clock-03-auto-buffer-loop.webp)
-  <figcaption>The timing-driven place-and-route loop: placement → routing → the timing analyser evaluating setup and hold; if the target is met routing is done, otherwise automatic buffer insertion takes over — identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again. The `--tmg-ripup` note at the bottom right enables rip-up and re-route for another optimization pass.</figcaption>
+  <figcaption markdown="1">The timing-driven place-and-route loop: placement → routing → the timing analyser evaluating setup and hold; if the target is met routing is done, otherwise automatic buffer insertion takes over — identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again. The `--tmg-ripup` note at the bottom right enables rip-up and re-route for another optimization pass.</figcaption>
 </figure>
 
 <figure markdown>
   !["Automatic" happens in three places](../assets/figures/fpga-clock/fpga-clock-04-automation-stages.webp)
-  <figcaption>Three automatic behaviours: at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`); during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically; during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged. None of the three asks the user to instantiate a buffer.</figcaption>
+  <figcaption markdown="1">Three automatic behaviours: at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`); during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically; during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged. None of the three asks the user to instantiate a buffer.</figcaption>
 </figure>
 
 <figure markdown>
   ![Automatic insertion versus architecture primitives](../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
-  <figcaption>What the tool does is pick one primitive from the library the architecture already provides (BUFG, BUFHCE, BUFCE, IOB, BUFR are all fixed resources) and place it where its drive range fits physically — not sprinkle generic buffers onto arbitrary logic paths.</figcaption>
+  <figcaption markdown="1">What the tool does is pick one primitive from the library the architecture already provides (BUFG, BUFHCE, BUFCE, IOB, BUFR are all fixed resources) and place it where its drive range fits physically — not sprinkle generic buffers onto arbitrary logic paths.</figcaption>
 </figure>
 
 So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
@@ -281,17 +281,17 @@ A clock is not an ordinary net, and the tool runs a separate pipeline for it.
 
 <figure markdown>
   ![The clock tree pipeline](../assets/figures/fpga-clock/fpga-clock-10-clock-pipeline.webp)
-  <figcaption>Five steps in a row: fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA computes real clock delay in propagated mode instead of assuming the clock arrives instantly.</figcaption>
+  <figcaption markdown="1">Five steps in a row: fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA computes real clock delay in propagated mode instead of assuming the clock arrives instantly.</figcaption>
 </figure>
 
 <figure markdown>
   ![Fanout analysis: counting clock pins](../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
-  <figcaption>Fanout is not "how many wires are attached" but "how many clock pins are attached": the clock pin of an 8-bit register contributes 8, so $\text{fanout}=1+8+1=10$. The table gives the verdict — `clk_a` with fanout 10 gets a buffer, `clk_b` with fanout 3 does not, and `clk_mmcm` with fanout 1 still does, because its target is an MMCM input (forced).</figcaption>
+  <figcaption markdown="1">Fanout is not "how many wires are attached" but "how many clock pins are attached": the clock pin of an 8-bit register contributes 8, so $\text{fanout}=1+8+1=10$. The table gives the verdict — `clk_a` with fanout 10 gets a buffer, `clk_b` with fanout 3 does not, and `clk_mmcm` with fanout 1 still does, because its target is an MMCM input (forced).</figcaption>
 </figure>
 
 <figure markdown>
   ![Checking global buffer resources](../assets/figures/fpga-clock/fpga-clock-12-bufg-resource-check.webp)
-  <figcaption>After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning. Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.</figcaption>
+  <figcaption markdown="1">After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning. Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.</figcaption>
 </figure>
 
 ## 11. MMCMs and clock domains
@@ -300,12 +300,12 @@ The clock may also come out of an MMCM/PLL, which adds a few more segments to th
 
 <figure markdown>
   ![The full MMCM/PLL clock path](../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)
-  <figcaption>Input side: `clk_in` goes through a BUFG before CLKIN. Output side: CLKOUT0 and CLKOUT1 each pass through their own BUFG before reaching the global network. Feedback side: the CLKFBOUT to CLKFBIN segment gets no BUFG and stays direct — that path exists to align phase, and a buffer in it would only misestimate the phase. The table below maps all three paths to what is (not) inserted.</figcaption>
+  <figcaption markdown="1">Input side: `clk_in` goes through a BUFG before CLKIN. Output side: CLKOUT0 and CLKOUT1 each pass through their own BUFG before reaching the global network. Feedback side: the CLKFBOUT to CLKFBIN segment gets no BUFG and stays direct — that path exists to align phase, and a buffer in it would only misestimate the phase. The table below maps all three paths to what is (not) inserted.</figcaption>
 </figure>
 
 <figure markdown>
   ![Related and unrelated clocks](../assets/figures/fpga-clock/fpga-clock-14-related-clocks.webp)
-  <figcaption>Two outputs of the same MMCM (83.33 MHz and 166.67 MHz in the figure) differ in frequency but have a fixed phase relationship: they are related clocks, so paths between them are checked as ordinary setup/hold. Outputs of different MMCMs have no fixed phase relationship — unrelated clocks — and the tool neither can nor should time them as one clock, so they are handed to CDC analysis instead.</figcaption>
+  <figcaption markdown="1">Two outputs of the same MMCM (83.33 MHz and 166.67 MHz in the figure) differ in frequency but have a fixed phase relationship: they are related clocks, so paths between them are checked as ordinary setup/hold. Outputs of different MMCMs have no fixed phase relationship — unrelated clocks — and the tool neither can nor should time them as one clock, so they are handed to CDC analysis instead.</figcaption>
 </figure>
 
 ## Next

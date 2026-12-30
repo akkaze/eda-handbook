@@ -9,7 +9,7 @@ The next two labs run real tools, so get the environment right first. The goal o
 
 <figure markdown>
   ![The open-source tool map](../assets/figures/fig-tools.svg)
-  <figcaption>This page installs exactly the tools in the diagram: five on the front end, six on the back end, three on the FPGA path.</figcaption>
+  <figcaption markdown="1">This page installs exactly the tools in the diagram: five on the front end, six on the back end, three on the FPGA path.</figcaption>
 </figure>
 
 ## 1. Three routes

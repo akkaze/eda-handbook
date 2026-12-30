@@ -9,7 +9,7 @@ description: 三条安装路线与逐条命令，装齐 Yosys、nextpnr、OpenRO
 
 <figure markdown>
   ![开源 EDA 工具地图](../assets/figures/fig-tools.svg)
-  <figcaption>这一页要装的正是图里的全部工具：前端五个、后端六个、FPGA 三个。</figcaption>
+  <figcaption markdown="1">这一页要装的正是图里的全部工具：前端五个、后端六个、FPGA 三个。</figcaption>
 </figure>
 
 ## 一、三条路线

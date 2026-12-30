@@ -13,7 +13,7 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 
 <figure markdown>
   ![综合 → 布局 → CTS → 布线 → PEX → 签核 → 功耗 → SI → EM-IR，以及几何变化后的回环](../assets/figures/fig-pex-flow.svg)
-  <figcaption>从布线出来先进 PEX，再把 SPEF 交给签核 STA、功耗、SI 与 EM-IR；任一项飘红就打回 ECO（修 DRC、加 fill、挪 macro），几何一变，上一轮的提取结果立即作废，必须从重跑提取重新开始。PEX 在环上是唯一同时「依赖几何、又被下游全部依赖」的节点。</figcaption>
+  <figcaption markdown="1">从布线出来先进 PEX，再把 SPEF 交给签核 STA、功耗、SI 与 EM-IR；任一项飘红就打回 ECO（修 DRC、加 fill、挪 macro），几何一变，上一轮的提取结果立即作废，必须从重跑提取重新开始。PEX 在环上是唯一同时「依赖几何、又被下游全部依赖」的节点。</figcaption>
 </figure>
 
 它排在布线之后不是流程习惯，而是物理必然：在布线之前，线的层、宽、间距、邻线关系都还没定，没有东西可翻译。反过来，任何让几何发生变化的事件之后，上一轮算出来的 SPEF 就过期了，必须重跑——这也是签核流程里 ECO 常常一跑一整晚的原因。

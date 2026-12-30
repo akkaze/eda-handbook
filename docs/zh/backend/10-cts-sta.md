@@ -15,7 +15,7 @@ description: 时钟从理想网络变成真实走线后产生的 latency 与 ske
 
 <figure markdown>
   ![时钟树结构](../assets/figures/fig-clock-tree.svg)
-  <figcaption>树根是时钟端口，三级 buffer 展开成分支，叶子是每个触发器的 CK 引脚。右侧两个定义要分清：skew 是叶子之间到达时间的差，latency（insertion delay）是根到叶的绝对延迟。</figcaption>
+  <figcaption markdown="1">树根是时钟端口，三级 buffer 展开成分支，叶子是每个触发器的 CK 引脚。右侧两个定义要分清：skew 是叶子之间到达时间的差，latency（insertion delay）是根到叶的绝对延迟。</figcaption>
 </figure>
 
 $$\mathrm{skew}=\max_{i}\,t_{\text{leaf},i}-\min_{i}\,t_{\text{leaf},i},\qquad
@@ -52,7 +52,7 @@ CTS 的目标可以写成一串带约束的最优化：把 skew 压进目标（�
 
 <figure markdown>
   ![一条时序路径](../assets/figures/fig-sta-path.svg)
-  <figcaption>launch 时钟把数据从 FF1 打出去，经过组合逻辑，在下一个时钟沿被 FF2 采样。路径上四项延迟都要算进去：Tclk2q、Tlogic、两端时钟的到达差 Tskew，以及 FF2 的 setup 要求。</figcaption>
+  <figcaption markdown="1">launch 时钟把数据从 FF1 打出去，经过组合逻辑，在下一个时钟沿被 FF2 采样。路径上四项延迟都要算进去：Tclk2q、Tlogic、两端时钟的到达差 Tskew，以及 FF2 的 setup 要求。</figcaption>
 </figure>
 
 $$\mathrm{slack}=\mathrm{required}-\mathrm{arrival},\qquad
@@ -66,7 +66,7 @@ setup 与 hold 是同一个触发器对数据的两个要求，方向相反：
 
 <figure markdown>
   ![setup 与 hold 窗口](../assets/figures/fig-setup-hold.svg)
-  <figcaption>阴影区是数据必须保持稳定的窗口：时钟沿之前一段是 Tsetup，之后一段是 Thold。数据落在窗口内就是违例；底部红字分别说明「来太晚」与「变太快」两类失败。</figcaption>
+  <figcaption markdown="1">阴影区是数据必须保持稳定的窗口：时钟沿之前一段是 Tsetup，之后一段是 Thold。数据落在窗口内就是违例；底部红字分别说明「来太晚」与「变太快」两类失败。</figcaption>
 </figure>
 
 - **setup**：数据必须比时钟沿早 Tsetup 稳定。违例意味着数据来太晚，路径太长或周期太短。
@@ -155,12 +155,12 @@ report_check_types -violators
 
 <figure markdown>
   ![驱动能力：把边沿变陡](../assets/figures/clock/clock-fix-01-drive-strength.webp)
-  <figcaption>负载电容固定时，驱动电流越大、充放电越快：弱驱动的输出转换时间 $t_r$ 长，强驱动短。下半部分用三级反相器说明分级放大——前级小、后级大，输出电流逐级增强，把边沿变陡，后级的输入转换时间与延迟一起下降。</figcaption>
+  <figcaption markdown="1">负载电容固定时，驱动电流越大、充放电越快：弱驱动的输出转换时间 $t_r$ 长，强驱动短。下半部分用三级反相器说明分级放大——前级小、后级大，输出电流逐级增强，把边沿变陡，后级的输入转换时间与延迟一起下降。</figcaption>
 </figure>
 
 <figure markdown>
   ![缓冲器能解决与不能解决的时序问题](../assets/figures/clock/clock-fix-02-what-buffers-fix.webp)
-  <figcaption>左栏是插 buffer 能解决的四类：扇出过大（前级只驱动一个输入）、负载被隔离、长线转换太慢（分级放大让边沿变陡）、时钟偏斜过大（对称网络使各分支到达时间接近）。右栏是它解决不了的：逻辑级数太多、异步跨域、hold 违例（信号来得太快，需要的是加延迟而不是加驱动），以及面积与功耗预算——每个缓冲器都要占面积、吃功耗。</figcaption>
+  <figcaption markdown="1">左栏是插 buffer 能解决的四类：扇出过大（前级只驱动一个输入）、负载被隔离、长线转换太慢（分级放大让边沿变陡）、时钟偏斜过大（对称网络使各分支到达时间接近）。右栏是它解决不了的：逻辑级数太多、异步跨域、hold 违例（信号来得太快，需要的是加延迟而不是加驱动），以及面积与功耗预算——每个缓冲器都要占面积、吃功耗。</figcaption>
 </figure>
 
 图底的判断标准值得记：先看违例来自负载与偏斜，还是来自逻辑结构与跨域。前者插 buffer 有效，后者只能改结构。
@@ -171,17 +171,17 @@ report_check_types -violators
 
 <figure markdown>
   ![时钟门控原理](../assets/figures/clock/clock-gating-01-principle.webp)
-  <figcaption>左边是没有门控的触发器：时钟一直在翻转，即使数据不变；右边在时钟路径上加一个受 EN 控制的与门，EN 为低时时钟停摆，触发器不再翻转。底部一句点明本质——用使能信号控制时钟是否送到下游，被关掉的分支不再产生动态翻转功耗。</figcaption>
+  <figcaption markdown="1">左边是没有门控的触发器：时钟一直在翻转，即使数据不变；右边在时钟路径上加一个受 EN 控制的与门，EN 为低时时钟停摆，触发器不再翻转。底部一句点明本质——用使能信号控制时钟是否送到下游，被关掉的分支不再产生动态翻转功耗。</figcaption>
 </figure>
 
 <figure markdown>
   ![省电来自哪里](../assets/figures/clock/clock-gating-02-power.webp)
-  <figcaption>动态功耗 $P=\alpha C V^2 f$ 里的 $\alpha$ 是翻转活动率：无门控时时钟树与触发器每次翻转，$\alpha\approx 1$；门控后被关断的分支 $\alpha\to 0$。下方三段说明作用范围——时钟树网络与触发器时钟端可以被直接消除，数据通路不受影响；末行强调省电量取决于被关断部分的电容与关断时间比例，不按门控单元个数计算。</figcaption>
+  <figcaption markdown="1">动态功耗 $P=\alpha C V^2 f$ 里的 $\alpha$ 是翻转活动率：无门控时时钟树与触发器每次翻转，$\alpha\approx 1$；门控后被关断的分支 $\alpha\to 0$。下方三段说明作用范围——时钟树网络与触发器时钟端可以被直接消除，数据通路不受影响；末行强调省电量取决于被关断部分的电容与关断时间比例，不按门控单元个数计算。</figcaption>
 </figure>
 
 <figure markdown>
   ![门控对时序的影响](../assets/figures/clock/clock-gating-03-timing-impact.webp)
-  <figcaption>门控单元本身就是时钟路径上的一个延迟源：门控后新增 $t_{\text{gote}}$，但各分支由同一个门控点分出、同源分叉，偏斜反而更小。下面的表把影响分开列：setup 余量仍然充足，hold 需要重新核算，skew 减小。</figcaption>
+  <figcaption markdown="1">门控单元本身就是时钟路径上的一个延迟源：门控后新增 $t_{\text{gote}}$，但各分支由同一个门控点分出、同源分叉，偏斜反而更小。下面的表把影响分开列：setup 余量仍然充足，hold 需要重新核算，skew 减小。</figcaption>
 </figure>
 
 !!! warning "使能信号的时序风险"
@@ -193,44 +193,44 @@ CTS 干的事说白了是「用缓冲器把一棵树搭出来」，所以先把�
 
 <figure markdown>
   ![缓冲器：放大驱动能力的电路](../assets/figures/clock/clock-tree-01-buffer-basics.webp)
-  <figcaption>缓冲器是「一个输入、多个同相输出」的电路：输出与输入同相，驱动电流被放大。右上对比「1 驱动 1」与「1 驱动 4」——扇出越大，需要的驱动能力越强；中部分层插入缓冲器，把高扇出网络拆成多级、逐级增大驱动；底部时间轴对比短路径与长路径的到达差，那段差就是 skew。</figcaption>
+  <figcaption markdown="1">缓冲器是「一个输入、多个同相输出」的电路：输出与输入同相，驱动电流被放大。右上对比「1 驱动 1」与「1 驱动 4」——扇出越大，需要的驱动能力越强；中部分层插入缓冲器，把高扇出网络拆成多级、逐级增大驱动；底部时间轴对比短路径与长路径的到达差，那段差就是 skew。</figcaption>
 </figure>
 
 <figure markdown>
   ![多级分叉：从一条长链到一棵树](../assets/figures/clock/clock-tree-02-fanout-tree.webp)
-  <figcaption>一条要驱动大量负载的长链，会被改写成一根分层的树：根缓冲器只驱动下一层的少数几个缓冲器，它们再各自驱动更下一层，负载被逐级拆小，每一级的上升沿仍然陡。这也是「时钟树」这个名字的来历——不是一条线，而是一棵树。</figcaption>
+  <figcaption markdown="1">一条要驱动大量负载的长链，会被改写成一根分层的树：根缓冲器只驱动下一层的少数几个缓冲器，它们再各自驱动更下一层，负载被逐级拆小，每一级的上升沿仍然陡。这也是「时钟树」这个名字的来历——不是一条线，而是一棵树。</figcaption>
 </figure>
 
 <figure markdown>
   ![偏斜：让所有触发器尽量同时收到时钟](../assets/figures/clock/clock-tree-03-skew.webp)
-  <figcaption>插入前，各分支走各自 fabric 线，路径长短不齐，到达时间散开；插入 BUFG 后各分支从同一个缓冲器出发、路径对称，到达时间靠拢。中间的时间轴把两种情形画在一起对比，公式是 $\text{skew}=t_{\text{capture}}-t_{\text{launch}}$，底注说明偏斜越小，时序预算里能留给数据的裕量越多。</figcaption>
+  <figcaption markdown="1">插入前，各分支走各自 fabric 线，路径长短不齐，到达时间散开；插入 BUFG 后各分支从同一个缓冲器出发、路径对称，到达时间靠拢。中间的时间轴把两种情形画在一起对比，公式是 $\text{skew}=t_{\text{capture}}-t_{\text{launch}}$，底注说明偏斜越小，时序预算里能留给数据的裕量越多。</figcaption>
 </figure>
 
 <figure markdown>
   ![STA 里的时钟偏斜：propagated 模式](../assets/figures/clock/clock-tree-04-propagated-skew.webp)
-  <figcaption>做完 CTS，STA 必须切到 propagated 模式：时钟沿不再按理想波形假设，而是从时钟源沿实际缓冲器与线延迟算到每个触发器的时钟引脚，$\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ 由真实的到达时间相减得到。下面的对照表列出 ideal 与 propagated 两种模式的差别——前者假设时钟瞬时到达、只算逻辑延迟，后者把时钟网络自己的延迟也算进 setup/hold。</figcaption>
+  <figcaption markdown="1">做完 CTS，STA 必须切到 propagated 模式：时钟沿不再按理想波形假设，而是从时钟源沿实际缓冲器与线延迟算到每个触发器的时钟引脚，$\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ 由真实的到达时间相减得到。下面的对照表列出 ideal 与 propagated 两种模式的差别——前者假设时钟瞬时到达、只算逻辑延迟，后者把时钟网络自己的延迟也算进 setup/hold。</figcaption>
 </figure>
 
 ## slack：余量、两种检查与最高频率
 
 <figure markdown>
   ![slack 的定义](../assets/figures/sta/slack-01-definition.webp)
-  <figcaption>slack 被写成两个时间的差：数据实际到达的时间（arrival）与它被要求到达的时间（required）。图里把两边的构成逐项拆开，底部的 $\text{slack}=\text{required}-\text{arrival}$ 是后面所有讨论的起点——正值为余量，负值为违例。</figcaption>
+  <figcaption markdown="1">slack 被写成两个时间的差：数据实际到达的时间（arrival）与它被要求到达的时间（required）。图里把两边的构成逐项拆开，底部的 $\text{slack}=\text{required}-\text{arrival}$ 是后面所有讨论的起点——正值为余量，负值为违例。</figcaption>
 </figure>
 
 <figure markdown>
   ![两种检查，两种 slack](../assets/figures/sta/slack-02-setup-hold.webp)
-  <figcaption>setup 用最慢路径算 $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$：为负说明信号来不及在捕获沿之前稳定。hold 用最快路径算 $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$：为负说明新值来得太快、旧值尚未锁稳。两个公式的方向正好相反，所以时序模型必须同时提供 max_delay 与 min_delay。</figcaption>
+  <figcaption markdown="1">setup 用最慢路径算 $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$：为负说明信号来不及在捕获沿之前稳定。hold 用最快路径算 $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$：为负说明新值来得太快、旧值尚未锁稳。两个公式的方向正好相反，所以时序模型必须同时提供 max_delay 与 min_delay。</figcaption>
 </figure>
 
 <figure markdown>
   ![slack 正负的含义](../assets/figures/sta/slack-03-positive-negative.webp)
-  <figcaption>同一个 slack 数值，正负与量级读起来完全不同：正得越多余量越大；接近零说明这条路径已经贴着极限；负值则是违例，报错工具会把它排在最前面。判断该不该动手修，先看它落在哪一档。</figcaption>
+  <figcaption markdown="1">同一个 slack 数值，正负与量级读起来完全不同：正得越多余量越大；接近零说明这条路径已经贴着极限；负值则是违例，报错工具会把它排在最前面。判断该不该动手修，先看它落在哪一档。</figcaption>
 </figure>
 
 <figure markdown>
   ![从 slack 到最高频率](../assets/figures/sta/slack-04-fmax.webp)
-  <figcaption>四条路径的 slack 摆在一起，最负的那条就是关键路径（图中的 path C，slack 为负）。由 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 代入它得到 $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$，再由 $f_{\max}=1/T_{\min}$ 得到整个设计的最高频率——一个设计的 fmax 由 slack 最差的那条路径单独决定。</figcaption>
+  <figcaption markdown="1">四条路径的 slack 摆在一起，最负的那条就是关键路径（图中的 path C，slack 为负）。由 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 代入它得到 $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$，再由 $f_{\max}=1/T_{\min}$ 得到整个设计的最高频率——一个设计的 fmax 由 slack 最差的那条路径单独决定。</figcaption>
 </figure>
 
 ## 下一步

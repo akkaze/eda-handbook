@@ -15,7 +15,7 @@ description: 签核不是一步而是一整套流片准入检查：Signoff Prep�
 
 <figure markdown>
   ![两段式签核流程](../assets/figures/signoff/signoff-01-two-stage-flow.webp)
-  <figcaption>上半段是电学侧：RCX → 签核 STA（MCMM）→ SI → 功耗 → IR Drop → EM，任一项红就回到 ECO，改完重新提取并重跑 STA。下半段是物理侧：GDSII 流出 → XOR → 天线 → DRC → LVS → ERC/PERC → LEC → DFM/Yield，最后过一遍人工的 Tapeout Checklist。两段串行，电学全绿才进物理。</figcaption>
+  <figcaption markdown="1">上半段是电学侧：RCX → 签核 STA（MCMM）→ SI → 功耗 → IR Drop → EM，任一项红就回到 ECO，改完重新提取并重跑 STA。下半段是物理侧：GDSII 流出 → XOR → 天线 → DRC → LVS → ERC/PERC → LEC → DFM/Yield，最后过一遍人工的 Tapeout Checklist。两段串行，电学全绿才进物理。</figcaption>
 </figure>
 
 | 阶段 | 何时跑 | 输入 | 回答的问题 | 红项的处理 |
@@ -29,7 +29,7 @@ description: 签核不是一步而是一整套流片准入检查：Signoff Prep�
 
 <figure markdown>
   ![签核的检查骨架](../assets/figures/fig-signoff.svg)
-  <figcaption>这张图只画了最小集：DRC、LVS、STA、RCX 反标、IR drop 与天线，各自回答一个「能不能流片」的问题，右边只有两条出路——回去做 ECO，或打成 tapeout 包。真实签核在这六项之外还有 XOR、ERC/PERC、LEC、DFM 等，见下文十五项。</figcaption>
+  <figcaption markdown="1">这张图只画了最小集：DRC、LVS、STA、RCX 反标、IR drop 与天线，各自回答一个「能不能流片」的问题，右边只有两条出路——回去做 ECO，或打成 tapeout 包。真实签核在这六项之外还有 XOR、ERC/PERC、LEC、DFM 等，见下文十五项。</figcaption>
 </figure>
 
 这个差别不是「精度高一点」，而是乘出来的：签核要跑多少份报告，等于 corner 数乘检查数乘模式数。
@@ -114,7 +114,7 @@ $W$ 是线宽、$T$ 是金属厚度，$J_{\max}$ 随温度与电流占空比下�
 
 <figure markdown>
   ![插缓冲器隔离负载](../assets/figures/signoff/signoff-02-buffer-eco.webp)
-  <figcaption>ECO 里最常用的动作是插 buffer：前级只需驱动一个输入，把大负载挡在 buffer 后面，边沿变陡、到达时间提前。代价是面积、功耗，以及一个新的缓冲器本身也要被算进时钟与数据路径的延迟里。</figcaption>
+  <figcaption markdown="1">ECO 里最常用的动作是插 buffer：前级只需驱动一个输入，把大负载挡在 buffer 后面，边沿变陡、到达时间提前。代价是面积、功耗，以及一个新的缓冲器本身也要被算进时钟与数据路径的延迟里。</figcaption>
 </figure>
 
 !!! warning "ECO 之后必须重跑提取"
@@ -168,7 +168,7 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 
 <figure markdown>
   ![签核项对照表](../assets/figures/signoff/signoff-03-check-matrix.webp)
-  <figcaption>每一项检查的输入、典型判据与失败后果压在一张速查表里。任何一项红都回到 ECO 修改，然后重新提取并重跑 STA，全绿才导出最终 GDSII；最下面一行点明了 FPGA 流程为什么没有这条链。</figcaption>
+  <figcaption markdown="1">每一项检查的输入、典型判据与失败后果压在一张速查表里。任何一项红都回到 ECO 修改，然后重新提取并重跑 STA，全绿才导出最终 GDSII；最下面一行点明了 FPGA 流程为什么没有这条链。</figcaption>
 </figure>
 
 ## 检查项与典型工具

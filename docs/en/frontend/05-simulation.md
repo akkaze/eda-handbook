@@ -132,7 +132,7 @@ Three concrete reasons: **finite sampling** — you ran the few hundred cycles y
 
 <figure markdown>
   ![The two objects of simulation](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>The same figure is both the input and output of synthesis and the two simulation targets: the left side is RTL simulation (iverilog / Verilator read the .v directly), the right side needs behavioural models of the standard cells (the .v files shipped with sky130_fd_sc_hd), otherwise the simulator has no idea what nand2_1 is.</figcaption>
+  <figcaption markdown="1">The same figure is both the input and output of synthesis and the two simulation targets: the left side is RTL simulation (iverilog / Verilator read the .v directly), the right side needs behavioural models of the standard cells (the .v files shipped with sky130_fd_sc_hd), otherwise the simulator has no idea what nand2_1 is.</figcaption>
 </figure>
 
 Gate-level simulation exists to confirm that synthesis changed nothing and that timing holds once it is annotated, but it runs one to two orders of magnitude slower than RTL simulation and cannot afford long stimulus. Industry splits the work: RTL simulation for function, formal equivalence checking to prove synthesis preserved it, static timing analysis for timing. None of the three replaces the others.

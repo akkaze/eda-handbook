@@ -31,7 +31,7 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 
 <figure markdown>
   ![FPGA 流程](../assets/figures/fig-flow-fpga.svg)
-  <figcaption>上半段（RTL 与综合）与 ASIC 完全一样，分叉点在工艺映射：一边进标准单元库，一边进 LUT4 + FF + BRAM + DSP。</figcaption>
+  <figcaption markdown="1">上半段（RTL 与综合）与 ASIC 完全一样，分叉点在工艺映射：一边进标准单元库，一边进 LUT4 + FF + BRAM + DSP。</figcaption>
 </figure>
 
 两条路径的差别可以概括成三句：
@@ -46,7 +46,7 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 
 <figure markdown>
   ![设计数据格式](../assets/figures/fig-formats.svg)
-  <figcaption>左组是设计数据（RTL、约束、网表），中组是库与 PDK，右组是物理与寄生；综合与布局布线会同时读左组和中组。</figcaption>
+  <figcaption markdown="1">左组是设计数据（RTL、约束、网表），中组是库与 PDK，右组是物理与寄生；综合与布局布线会同时读左组和中组。</figcaption>
 </figure>
 
 - **设计数据**：`.v` / `.sv` 是人写的，`.sdc` / `.xdc` 是约束，`.v` / `.blif` / `.json` 是网表——同一个扩展名 `.v` 在前后两端含义不同，一个是 RTL，一个是门级。
@@ -62,7 +62,7 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 
 <figure markdown>
   ![ASIC 全流程与三条返工回路](../assets/figures/fig-flow-asic.svg)
-  <figcaption>主干是从左到右的一串方框（九个框，仿真单列）；三条红色虚线是返工回路——①② 画在下方、③ 画在上方，编号与下表一一对应。看虚线从哪个框出发、落回哪个框，就知道是哪一步的信息变准了。</figcaption>
+  <figcaption markdown="1">主干是从左到右的一串方框（九个框，仿真单列）；三条红色虚线是返工回路——①② 画在下方、③ 画在上方，编号与下表一一对应。看虚线从哪个框出发、落回哪个框，就知道是哪一步的信息变准了。</figcaption>
 </figure>
 
 | 返工回路 | 触发信号 | 通常怎么修 |

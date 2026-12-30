@@ -9,7 +9,7 @@ description: 写四行 RTL，用 iverilog 仿真、Yosys 综合到 sky130、Open
 
 <figure markdown>
   ![RTL 到网表](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption>这次实验走的就是图里这条线：四行 RTL 变成五个标准单元，再变成一块矩形版图。</figcaption>
+  <figcaption markdown="1">这次实验走的就是图里这条线：四行 RTL 变成五个标准单元，再变成一块矩形版图。</figcaption>
 </figure>
 
 ## 检查点表
