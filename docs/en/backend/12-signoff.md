@@ -1,60 +1,68 @@
 ---
 title: Signoff and Handoff
-description: Why "zero violations" from the PnR tool does not count: independent DRC, LVS, multi-corner STA, RCX back-annotation, IR drop and antenna checks, plus the package a fab actually receives.
+description: Signoff is not one step but a full set of pre-tapeout admission checks: Signoff Prep (RCX, MCMM STA, SI, power, IR drop, EM) and Physical Signoff (GDS, XOR, antenna, DRC, LVS, ERC/PERC, LEC, DFM), plus the package a fab actually receives.
 ---
 
 # Signoff and Handoff
 
 When routing ends the tool says "0 violations", but that claim is worth only so much: it used its own simplified models and only the rules it cares about. Signoff is a separate, independent pass that repeats the same checks with more accurate models.
 
-Only a clean signoff allows tapeout. This section explains the six checks one by one, then shows what actually gets handed over.
+More precisely, signoff is not one action but a whole set of admission checks before tapeout, in two stages: **Signoff Prep (electrical)**, run after detailed routing and metal fill, answers "does this circuit still hold with real parasitics at real process corners"; **Physical Signoff**, run on the exported GDSII, answers "can this layout be manufactured". Only when both stages are green may the final GDSII be exported and sent to the fab.
 
-## What signoff is really re-checking
+Anything red has exactly one decent exit: an ECO (engineering change order) — go back into the design, change it, re-extract, re-run. That is why signoff almost never passes on the first try.
+
+## How the two stages divide the work
+
+<figure markdown>
+  ![The two-stage signoff flow](../assets/figures/signoff/signoff-01-two-stage-flow.webp)
+  <figcaption>The upper half is the electrical side: RCX → signoff STA (MCMM) → SI → power → IR drop → EM, and any red item drops back into ECO, then re-extraction and a fresh STA run. The lower half is the physical side: GDSII stream-out → XOR → antenna → DRC → LVS → ERC/PERC → LEC → DFM/yield, ending in the manual tapeout checklist. The two stages are serial: electrical must be fully green before physical starts.</figcaption>
+</figure>
+
+| Stage | When it runs | Inputs | The question it answers | What a red item costs |
+| --- | --- | --- | --- | --- |
+| Signoff Prep (electrical) | after detailed routing and metal fill | SPEF + Liberty + SDC + gate-level netlist | do timing, power, and supply hold under real models | change the netlist or the routing, then re-extract and re-run STA |
+| Physical Signoff (physical) | after GDSII export | GDSII + the fab's full rule deck | can these shapes and connections be built | change the layout (fill, diodes, spacing, stubs), re-run DRC/LVS, re-export |
+
+## Why in-flow "0 violations" does not count
 
 In-flow checks are estimates made along the way: a router has to be fast, so it uses simplified RC, sampled rules, and single-corner timing. Signoff tools do not chase speed, they chase accuracy — full-deck DRC, transistor-level LVS, multi-corner STA, solver-grade parasitic extraction.
 
 <figure markdown>
-  ![The six signoff checks](../assets/figures/fig-signoff.svg)
-  <figcaption>On the left is the routed layout; the middle six checks each answer one "can this ship" question; on the right there are only two exits — an ECO loop, or a tapeout package. Note the feedback arrow: signoff almost never passes on the first try.</figcaption>
+  ![The skeleton of signoff](../assets/figures/fig-signoff.svg)
+  <figcaption>This figure draws only the minimal set: DRC, LVS, STA, RCX back-annotation, IR drop, and antenna, each answering one "can this ship" question, with exactly two exits — an ECO loop, or a tapeout package. A real signoff adds XOR, ERC/PERC, LEC, and DFM on top; see the fifteen numbered items below.</figcaption>
 </figure>
 
-## The six checks
+The difference is not "a bit more accuracy" but multiplicative: how many reports one signoff runs is corners times checks times modes.
 
-| Check | The question it asks | Typical tools | Cost of failing |
-| --- | --- | --- | --- |
-| DRC | does the geometry satisfy every process rule? | KLayout, Calibre | the fab rejects the data, or yield collapses |
-| LVS | is the extracted layout the same circuit as the source netlist? | Netgen, Calibre | the silicon is not the design — scrap |
-| STA | do setup and hold pass in every corner? | OpenSTA, PrimeTime | the chip misses its target frequency at some voltage/temperature |
-| RCX + post-layout sim | does timing still hold with real parasitics? | OpenRCX, StarRC | optimistic timing, slow paths on silicon |
-| IR drop / EM | is power delivery adequate, are current densities legal? | OpenROAD PDN, RedHawk | local voltage collapse, electromigration opens |
-| antenna | does long metal rupture the gate oxide? | built into routers, KLayout decks | oxide damage, yield loss, early life failure |
+$$\text{#reports}\approx \#\text{corners}\times\#\text{checks}\times\#\text{modes}$$
 
-Two more are often listed separately but are equally mandatory: **ERC** (electrical rule check — power/ground shorts, floating inputs) and **DFM** (design for manufacturability — dummy fill, density gradients). Neither changes function; both change yield.
+A corner is a process/voltage/temperature combination; a mode is a functional mode (normal, test, low power). A dozen timing reports on a mid-size project is normal, which is exactly why signoff needs a scripted flow and a strict report naming scheme.
 
-## Power delivery: IR drop and electromigration
+## Freezing the geometry: fill and decap first
 
-They are usually lumped together as "power integrity", but the failure mechanisms differ:
+The first job of signoff is not to run checks but to make the layout final:
 
-- **IR drop**: the metal grid has resistance, so current flow drops voltage. A cell sees less than nominal $V_{DD}$, slows down, and in the worst case a flip-flop simply fails. The metric is how many percent the worst node loses.
-- **EM (electromigration)**: at high current density, metal atoms are pushed along by the electron flow; over time voids and hillocks form, and the wire opens or shorts.
+1. **Fill cell / decap insertion**: empty areas are tiled with fill cells and decoupling capacitance so the well and the power rails form continuous paths everywhere and CMP metal density is uniform across the die. Once this is done the geometry is frozen — any later functional change drags every earlier step along with it.
+2. **Metal fill changes capacitance**: the fill shapes couple to signal wires, so parasitics shift after fill; extraction therefore has to come after it.
 
-Both reduce to one current-density test:
+Getting this order wrong (extract first, fill later) is the most common systematic mistake in beginner flows: the reports will look wonderful, but they describe a different layout.
 
-$$J=\frac{I}{W\cdot T}\le J_{\max}(T,\text{duty})$$
+## Signoff Prep: the electrical side
 
-$W$ is wire width, $T$ is metal thickness, and $J_{\max}$ falls as temperature and duty cycle rise. So a wider power grid is not "safe without arithmetic" — raise the temperature and the allowed density drops, which is why signoff checks at the worst temperature.
+Signoff does not accept in-memory objects, only files. If any of the four inputs is missing or version-mismatched the report is worthless — pairing a `tt` `.lib` with an `ss` SPEF yields slack with no meaning.
 
-## RCX: geometry becomes parasitics
+- Layout: `write_gds` or `def2gds` expands the DEF's cell coordinates and wires into a full GDS;
+- Netlist: the post-route gate-level netlist (it may carry delays, but LVS needs only topology and device parameters);
+- Parasitics: the SPEF produced by RCX;
+- Constraints and libraries: the SDC and the `.lib` of the matching corner.
 
-Routed metal has resistance and capacitance. RCX (parasitic extraction) derives both from layout geometry, writes the standard SPEF format, and the result is back-annotated into STA:
+### 1 Parasitic extraction: RCX / PEX
+
+Derive each net's R and C from layout geometry and write the standard SPEF format. Tools are StarRC, Quantus, Calibre xACT, OpenRCX and the like, producing one file per RC corner — Cworst, Cbest, RCworst, RCbest, Typical — for STA to back-annotate corner by corner. Extraction is the first link of the whole electrical chain: if it is wrong, everything after it is wrong. See [3.6 Parasitic Extraction (PEX)](17-pex.md) for the mechanism and the accuracy tiers.
 
 ```text
-layout (GDS/DEF) ──RCX──▶ SPEF ──read_spef──▶ STA ──▶ slack
+layout (GDS/DEF) ──RCX/PEX──▶ SPEF ──read_spef──▶ STA ──▶ slack
 ```
-
-Each net is usually reduced to a π model (one series resistor plus capacitance to ground at both ends), and a whole path accumulates delay through the Elmore approximation:
-
-$$t_d=\sum_{k} R_{ik}\,C_k$$
 
 **Why signoff STA and in-flow STA disagree** has three causes, all of which matter:
 
@@ -64,7 +72,73 @@ $$t_d=\sum_{k} R_{ik}\,C_k$$
 
 So "+0.05 ns slack in flow" does not mean signoff passes; you budget margin for it.
 
-## The idea behind LVS
+### 2 Signoff STA (MCMM)
+
+The difference between signoff STA and in-flow STA is not which command you type but coverage: MCMM (multi-corner multi-mode) demands one timing view per corner and per mode, and setup/hold clean in all of them at once.
+
+| Check | Worst corner | Why |
+| --- | --- | --- |
+| setup | slow corner SS, low voltage, high temperature | cells and wires slow down, the data path grows, the period does not |
+| hold | fast corner FF, high voltage, low temperature | data arrives too early and is still moving after the clock edge |
+
+Two families of criteria: timing looks at WNS / TNS (both must be zero), electrical rules look at the three DRV classes — max transition, max capacitance, max fanout. How on-chip variation derates get applied, and how much, is covered in [3.7 OCV - On-Chip Variation](18-ocv.md).
+
+### 3 Signal integrity: SI
+
+Feed the SPEF with **coupling capacitance** plus switching activity, and compute two things: delta delay from coupling noise (a neighbour switching makes this wire's delay stretch or shrink), and glitches (spurs that a downstream flip-flop may capture by mistake). The criterion is not "zero" but "the crosstalk increment fits inside the reserved margin, and no glitch is lethal" — which is why the timing budget sets a slice aside for SI up front.
+
+### 4 Power
+
+Tools are PrimePower, Joules and the like; inputs are the netlist plus VCD/SAIF activity; outputs report three terms separately: internal (short-circuit and charging), switching (wire capacitance), and leakage (static). Each is compared against its budget; if any is over, the package and cooling selection no longer holds.
+
+### 5 Static and dynamic IR drop
+
+The metal grid has resistance, so current flow drops voltage. A cell sees less than nominal $V_{DD}$, slows down, and in the worst case a flip-flop simply fails. The metric is how many percent the worst node loses:
+
+| Type | Stimulus | Typical criterion |
+| --- | --- | --- |
+| static IR drop | average current | drop < 5% of $V_{DD}$ |
+| dynamic IR drop | transient waveform in the worst switching window | instantaneous drop < 10% of $V_{DD}$ |
+
+### 6 Electromigration: EM
+
+**EM** and IR drop are usually lumped together as "power integrity", but the failure mechanisms differ: at high current density, metal atoms are pushed along by the electron flow; over time voids and hillocks form, and the wire opens or shorts. Both reduce to one current-density test:
+
+$$J=\frac{I}{W\cdot T}\le J_{\max}(T,\text{duty})$$
+
+$W$ is wire width, $T$ is metal thickness, and $J_{\max}$ falls as temperature and duty cycle rise. So a wider power grid is not "safe without arithmetic" — raise the temperature and the allowed density drops, which is why signoff checks at the worst temperature. The criterion is a ten-year lifetime limit, evaluated separately for metal lines and for vias.
+
+### ECO: the only exit for a red item
+
+A red item is never "note it and move on"; you go back into the design: insert buffers, add power straps, add decap, widen metal. Then re-extract parasitics and re-run STA, power, IR, and EM until everything is green.
+
+<figure markdown>
+  ![Inserting a buffer to isolate load](../assets/figures/signoff/signoff-02-buffer-eco.webp)
+  <figcaption>The most common ECO move is inserting a buffer: the driver now sees a single input, the heavy load hides behind the buffer, the edge steepens, and the arrival time comes earlier. The price is area, power, and the fact that the new buffer itself enters the delay of the clock and data paths.</figcaption>
+</figure>
+
+!!! warning "Re-extract after every ECO"
+    An ECO changes metal, so the geometry changes and the previous SPEF is stale. Reporting "fixed" right after the edit is navigating with an old map — re-extract, re-run STA, and only then export.
+
+## Physical Signoff: the physical side
+
+### 7 GDSII stream-out
+
+Write the final layout as GDSII (or OASIS). This file is the single physical source of truth; every later check runs against it. A safe practice is to stream out with two independent tools (Magic and KLayout, for example) and diff the two outputs — writer bugs are harder to notice than checker bugs.
+
+### 8 XOR
+
+XOR the current GDS against the previous revision; the differences should be only the fill and ECO edits you intended. XOR is cheap self-defence: it catches shapes lost during export, wires a tool quietly deleted, and cells modified by accident.
+
+### 9 Antenna check
+
+Long metal accumulates charge during plasma etch; with nowhere to go, that charge ruptures the gate oxide and leaves damage that never heals. The criterion is the antenna ratio (metal area to connected gate area) staying inside the rule; if it does not, insert an antenna diode to bleed the charge away, or jump to a higher metal layer to break the long run.
+
+### 10 DRC
+
+Run the fab's complete rule deck: minimum width, spacing, enclosure, density, double-patterning colouring, and so on. The criterion is **zero violations**; anything genuinely unfixable needs a waiver backed by the fab's written approval, not a local decision to ignore it.
+
+### 11 LVS
 
 LVS (layout versus schematic) is a **graph isomorphism** test. On one side sits the transistor-level netlist extracted from layout (devices, connections, parameters); on the other sits the source netlist used for synthesis and layout. The tool decides whether these are the same graph with different node numbering.
 
@@ -73,29 +147,78 @@ Formally, there exists a bijection $f$ from layout nodes to schematic nodes that
 $$\exists\, f:\;V_{L}\to V_{S}\ \text{bijective},\quad
 (u,v)\in E_{L}\iff\bigl(f(u),f(v)\bigr)\in E_{S}$$
 
-Device parameters must also agree within tolerance (width/length ratios, parallel multiplicity). Real tools group devices by type, prune by connectivity degree, then run subgraph matching; a "mismatch" in the report usually means a node with no counterpart, or an extra/missing edge.
-
-## Where signoff inputs come from
-
-Signoff does not accept in-memory objects, only files, so internal data must first be exported into standard formats:
-
-- Layout: `write_gds` or `def2gds` expands the DEF's cell coordinates and wires into a full GDS;
-- Netlist: the post-route gate-level netlist (it may carry delay annotations, but LVS only needs topology and device parameters);
-- Parasitics: the SPEF produced by RCX;
-- Constraints and libraries: the SDC and the `.lib` of the matching corner.
-
-Those four file families are the entire input to signoff. If any is missing or version-mismatched, the report is worthless — pairing a `tt` `.lib` with an `ss` SPEF yields slack with no meaning.
-
-## How many reports one signoff runs
-
-Signoff scales multiplicatively, not additively:
-
-$$\text{#reports}\approx \#\text{corners}\times\#\text{checks}\times\#\text{modes}$$
-
-A corner is a process/voltage/temperature combination; a mode is a functional mode (normal, test, low power). A dozen timing reports on a mid-size project is normal, which is exactly why signoff needs a scripted flow and a strict report naming scheme.
+Device parameters must also agree within tolerance (width/length ratios, parallel multiplicity). Real tools group devices by type, prune by connectivity degree, then run subgraph matching; a "mismatch" in the report usually means a node with no counterpart, or an extra/missing edge. The usual violations are opens (something unconnected that should connect), shorts (something connected that should not be), device mismatch (wrong type or size), and port swaps (a reversed pin order).
 
 !!! note "Why LVS reports so many false errors"
     Power and ground nets, dummy devices, and substrate contacts are represented differently on the two sides, and the tool needs a setup file to be told "ignore these". That is why the LVS setup (the `netgen` `.tcl`) belongs to the signoff flow just like the DRC deck, and should never be edited casually.
+
+### 12 ERC / PERC
+
+Electrical and reliability rules: floating gates, complete ESD paths, latch-up guard rings and substrate contacts in place, antenna rules holding across the full chain. None of them change function, but they decide whether the chip survives power-up and whether it still works after a few years.
+
+### 13 Logic equivalence check: LEC
+
+After ECOs, re-synthesis, and clock tree optimisation the netlist no longer corresponds line by line to the original RTL. LEC (Conformal, Formality, EQY) uses formal methods to prove the old and new netlists are point-by-point equivalent in logic, which is how an ECO is prevented from smuggling in an unnoticed functional change.
+
+### 14 DFM / yield
+
+The last manufacturability layer: is metal density uniform, will CMP leave dishing, are critical vias redundant, are the recommended rules satisfied as far as possible. It produces no violation list; it only moves yield.
+
+### 15 The check matrix: inputs, criteria, consequences
+
+<figure markdown>
+  ![The signoff check matrix](../assets/figures/signoff/signoff-03-check-matrix.webp)
+  <figcaption>Every check's input, typical criterion, and cost of failure pressed into one quick-reference table. Any red row goes back to ECO, then re-extraction and a fresh STA run; only an all-green matrix may export the final GDSII. The bottom line states why the FPGA flow has no such chain.</figcaption>
+</figure>
+
+## Checks and typical tools
+
+| Check | Typical tools | Cost of failing |
+| --- | --- | --- |
+| parasitic extraction RCX/PEX | StarRC, Quantus, Calibre xACT, OpenRCX | every later electrical conclusion loses its basis |
+| signoff STA | PrimeTime, OpenSTA | optimistic timing, the chip misses its target frequency |
+| signal integrity SI | PrimeTime SI, Tempus | crosstalk margin eroded, random logic failures |
+| power | PrimePower, Joules | package and cooling selection no longer holds |
+| IR drop | RedHawk, Voltus | local voltage collapse, functional failure |
+| EM | RedHawk, Voltus | metal lines or vias open over time |
+| DRC | Calibre, KLayout | the fab rejects the data or yield collapses |
+| LVS | Calibre, Netgen | the layout is not the circuit — scrap |
+| ERC / PERC | Calibre PERC | damage at power-up, or a short service life |
+| LEC | Conformal, Formality, EQY | an ECO smuggles in a functional change |
+| DFM / yield | vendor DFM decks | yield loss |
+
+## The order, on one page
+
+```text
+routing done
+  └─ fill / decap insertion (geometry frozen)
+      └─ RCX / PEX ──▶ SPEF (one per RC corner)
+          └─ signoff STA (MCMM) ──▶ SI ──▶ power ──▶ IR drop ──▶ EM
+                                    │
+                    any red item ───┴──▶ ECO (buffer/strap/decap/widen) ──▶ back to RCX
+                                    │
+                            electrical all green
+                                    ▼
+          GDSII stream-out ──▶ XOR ──▶ antenna ──▶ DRC ──▶ LVS ──▶ ERC/PERC ──▶ LEC ──▶ DFM/yield
+                                    │
+                              tapeout checklist (manual review)
+                                    ▼
+                                 tapeout
+```
+
+Two places in that order must not be swapped: fill before extraction, and LEC after DRC and LVS (LEC works on netlists, not layout, but the netlist it must prove is the final one).
+
+## Tapeout checklist (manual review)
+
+Even with every tool green there is a pass that only a human can do, because tools answer "did the rules pass", not "is the handoff correct":
+
+- **Versions aligned**: RTL / netlist / Liberty / LEF / rule deck / EDA tool versions, all recorded in the handoff log — miss one and nobody can say which inputs produced this GDS;
+- **RC tech file and SPEF**: the tech file matches the process, the SPEF covers every corner, contains no shorts, and back-annotates without warnings;
+- **STA log**: no unconstrained paths, no unexplained silence, SPEF back-annotation confirmed (the log shows how many nets were read);
+- **IR / EM logs**: no power domain skipped, toggle rates match the spec (a wrong activity number corrupts both the power and the IR conclusions);
+- **DRC waivers**: each one carries written fab approval and maps one-to-one onto the waiver file;
+- **LVS soft check**: results match expectations (a soft check lets some "known acceptable" differences through — write down why);
+- **Vendor checklists for special IP**: SRAM, PLL, IO, and analog blocks each have their own delivery requirements; go through them item by item.
 
 ## The handoff package
 
@@ -142,6 +265,18 @@ That is why signoff is deliberately independent of the PnR tool, and why "it sho
 !!! warning "Signoff is not a formality"
     Treating signoff as "press the last button" is the most common project mistake. Someone has to read the reports: was each violation fixed, or waived? Is the reason for every waiver in the version log? Those two answers decide whether a chip passed signoff or merely appeared to.
 
+## FPGA and nextpnr: this chain does not exist
+
+Move those fifteen items onto an FPGA and most of them have nowhere to stand: the routing resources are fixed and pre-characterised at the factory, so there is no per-design geometry and therefore no PEX; there are no masks, so there is no DRC/LVS/GDSII; there is no custom power grid, so there is no IR or EM.
+
+What "signoff" means for nextpnr shrinks to three things:
+
+1. **Timing closure**: setup and hold clean at the frequency given to `--freq`, no negative slack anywhere in the report;
+2. **Resources and congestion**: logic, registers, BRAM, and DSP do not overflow, no unrouted nets remain, and the congestion report has no surprises;
+3. **Bitstream generation**: `icepack` (iCE40) or `ecppack` (ECP5) turns the routed result into a programmable bitstream — that step is the handoff.
+
+That other path deserves its own walk-through; see [4.1 FPGA versus ASIC](../fpga/13-fpga-basics.md).
+
 ## Next
 
-The full ASIC path from four lines of RTL to a shippable layout is now complete. The same front end with a different back end is called FPGA: no tapeout, no masks, paid for in resources and frequency. See [4.1 FPGA versus ASIC](../fpga/13-fpga-basics.md).
+Two items on this list deserve their own pages: the step that turns geometry into an electrical model is [3.6 Parasitic Extraction (PEX)](17-pex.md), and where those STA derates come from is [3.7 OCV - On-Chip Variation](18-ocv.md).

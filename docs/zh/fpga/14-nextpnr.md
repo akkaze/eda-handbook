@@ -149,6 +149,41 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 !!! tip "为什么它几乎不占资源"
     四行 RTL 只描述了一个 5 输入组合函数加一个触发器。5 个输入装不进一个 LUT4，所以至少要两级 LUT，但也就到此为止了；全器件 7680 个逻辑单元意味着这块芯片能装下数千个这样的模块。想知道“真的塞满”是什么样子，可以拿一个 RISC-V 软核的综合报告（比如 picorv32）对照着看资源表和时序报告。
 
+## 九、时钟资源与自动插缓冲
+
+上面说 FPGA 的时钟网络是预先造好的。这一节看它由哪些原语搭成，以及 nextpnr 在什么时候替你插缓冲——这些原语都是器件里已有的固有资源，工具只做「选择与放置」，不做「创造」。
+
+<figure markdown>
+  ![FPGA 缓冲器原语：BUFG / BUFR / BUFCE / IOB](../assets/figures/fpga-clock/fpga-clock-01-primitives.webp)
+  <figcaption>四种原语的区别在覆盖范围与使能方式：BUFG 是全局时钟缓冲器，驱动整个器件、路径对称、偏斜最小，但数量有限；BUFR 只覆盖所在 Bank 或相邻区域，比 BUFG 省资源；BUFCE 在缓冲器上加了使能端，可动态开关时钟、让下级触发器停止翻转；IOB 位于引脚边界，把内部逻辑接到器件引脚。</figcaption>
+</figure>
+
+有了 BUFCE 这类原语，FPGA 上的「门控」就不该拿查找表搭：用 LUT 与门切时钟会引入不可预测的延迟与毛刺，还会把一条时钟变成大量局部时钟网络。
+
+<figure markdown>
+  ![在 FPGA 上怎么实现门控](../assets/figures/fpga-clock/fpga-clock-02-gating-on-fpga.webp)
+  <figcaption>左边是不推荐的做法——用 LUT 做与门切时钟；右边是推荐做法——把 CE 接进 BUFGCE，再由它驱动下游触发器。中间三步是工具链的分工：综合阶段识别互斥的使能逻辑并插入时钟使能，布局布线阶段把 BUFGCE 放到全局时钟网络上，静态时序分析把 CE 端口当作时钟路径的一部分检查。检查项：使能信号必须满足建立保持要求，同一时钟域尽量共用一个门控点，不要用普通信号驱动多个门控单元形成时钟树。</figcaption>
+</figure>
+
+缓冲不只出现在时钟上。布线阶段 nextpnr 会自己插：
+
+<figure markdown>
+  ![nextpnr 中的自动缓冲器插入](../assets/figures/fpga-clock/fpga-clock-03-auto-buffer-loop.webp)
+  <figcaption>时序驱动的布局布线主循环：布局 → 布线 → 时序分析引擎评估建立/保持；达标则布线完成，未达标就进入自动缓冲器插入——识别关键路径，在长线或高扇出节点插入缓冲器，重新评估时序后进入下一轮。右下角标注的 `--tmg-ripup` 会在需要时拆线重布，再次优化。</figcaption>
+</figure>
+
+<figure markdown>
+  !["自动"体现在哪些环节](../assets/figures/fpga-clock/fpga-clock-04-automation-stages.webp)
+  <figcaption>三处自动行为：打包阶段为顶层端口自动插入 I/O 缓冲器（可用 `--no-iobs` 或 `--out-of-context` 绕过）；布线阶段发现长距离走线或高扇出网络的延迟超标时，自动插入多级缓冲器；时钟处理阶段把时钟信号自动提升为 BUFG/BUFR，并为其安排布局。三个环节都不需要用户手工例化缓冲器。</figcaption>
+</figure>
+
+<figure markdown>
+  ![自动插入与架构原语](../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
+  <figcaption>工具做的是从架构已有的原语库里挑一个（BUFG、BUFHCE、BUFCE、IOB、BUFR 都是固有资源），按它的驱动范围放到物理上合适的位置，而不是在任意逻辑路径上随意添加通用缓冲器。</figcaption>
+</figure>
+
+所以读日志时不必去找「谁插了这个 buffer」：`--freq` 不达标之后冒出来的那些缓冲器是工具自己加的。想干预通常改约束或换器件，手工例化原语只留给特殊目的。
+
 ## 下一步
 
 流程跑通了，但你可能还没装齐工具。下一篇 [5.1 环境搭建](../labs/15-setup.md) 把 Yosys、nextpnr、OpenROAD、KLayout 一次装好，并给出一个自检脚本，让你确认自己机器上的版本与本书一致。

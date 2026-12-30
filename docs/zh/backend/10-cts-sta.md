@@ -147,6 +147,44 @@ report_check_types -violators
 
 修违例的本质是在「性能、面积、功耗」之间换筹码，没有免费的选项。
 
+## 缓冲器：驱动能力与修违例
+
+上面表格里「插 buffer」出现得最频繁，但它改变的不是路径有多长，而是前级看到多少电容、边沿有多陡。
+
+<figure markdown>
+  ![驱动能力：把边沿变陡](../assets/figures/clock/clock-fix-01-drive-strength.webp)
+  <figcaption>负载电容固定时，驱动电流越大、充放电越快：弱驱动的输出转换时间 $t_r$ 长，强驱动短。下半部分用三级反相器说明分级放大——前级小、后级大，输出电流逐级增强，把边沿变陡，后级的输入转换时间与延迟一起下降。</figcaption>
+</figure>
+
+<figure markdown>
+  ![缓冲器能解决与不能解决的时序问题](../assets/figures/clock/clock-fix-02-what-buffers-fix.webp)
+  <figcaption>左栏是插 buffer 能解决的四类：扇出过大（前级只驱动一个输入）、负载被隔离、长线转换太慢（分级放大让边沿变陡）、时钟偏斜过大（对称网络使各分支到达时间接近）。右栏是它解决不了的：逻辑级数太多、异步跨域、hold 违例（信号来得太快，需要的是加延迟而不是加驱动），以及面积与功耗预算——每个缓冲器都要占面积、吃功耗。</figcaption>
+</figure>
+
+图底的判断标准值得记：先看违例来自负载与偏斜，还是来自逻辑结构与跨域。前者插 buffer 有效，后者只能改结构。
+
+## 时钟门控：省电与代价
+
+时钟是整块芯片翻转最频繁的网络，前面说它常占动态功耗的 20%~40%。门控（clock gating）就是把这部分翻转按需关掉：用一个使能信号决定时钟要不要送到下游。
+
+<figure markdown>
+  ![时钟门控原理](../assets/figures/clock/clock-gating-01-principle.webp)
+  <figcaption>左边是没有门控的触发器：时钟一直在翻转，即使数据不变；右边在时钟路径上加一个受 EN 控制的与门，EN 为低时时钟停摆，触发器不再翻转。底部一句点明本质——用使能信号控制时钟是否送到下游，被关掉的分支不再产生动态翻转功耗。</figcaption>
+</figure>
+
+<figure markdown>
+  ![省电来自哪里](../assets/figures/clock/clock-gating-02-power.webp)
+  <figcaption>动态功耗 $P=\alpha C V^2 f$ 里的 $\alpha$ 是翻转活动率：无门控时时钟树与触发器每次翻转，$\alpha\approx 1$；门控后被关断的分支 $\alpha\to 0$。下方三段说明作用范围——时钟树网络与触发器时钟端可以被直接消除，数据通路不受影响；末行强调省电量取决于被关断部分的电容与关断时间比例，不按门控单元个数计算。</figcaption>
+</figure>
+
+<figure markdown>
+  ![门控对时序的影响](../assets/figures/clock/clock-gating-03-timing-impact.webp)
+  <figcaption>门控单元本身就是时钟路径上的一个延迟源：门控后新增 $t_{\text{gote}}$，但各分支由同一个门控点分出、同源分叉，偏斜反而更小。下面的表把影响分开列：setup 余量仍然充足，hold 需要重新核算，skew 减小。</figcaption>
+</figure>
+
+!!! warning "使能信号的时序风险"
+    门控单元把 EN 直接接进时钟路径，EN 若在时钟有效沿附近变化，输出可能被削出半个脉冲，下游触发器就会采到宽度不足的时钟。所以集成时钟门控单元（ICG）内部用「时钟低电平期间采样」的锁存器锁住 EN：使能信号必须像数据一样满足建立/保持要求，CTS 阶段还要确认门控单元被放在树上的正确位置，不引入额外 skew。
+
 ## 下一步
 
 时序收敛之后，单元位置、时钟树、buffer 都已经定下来，剩下的就是把这些连接真正画成金属。这一节也是本流程里唯一可能「推翻前面结论」的步骤——布线引入的寄生会让 slack 变化，见 [3.4 布线](11-routing.md)。

@@ -67,6 +67,8 @@ plugins:
             3.3 时钟树综合与时序分析: 3.3 Clock Trees and Timing Analysis
             3.4 布线: 3.4 Routing
             3.5 签核与交付: 3.5 Signoff and Handoff
+            3.6 寄生提取（PEX）: "3.6 Parasitic Extraction (PEX)"
+            3.7 OCV：片上变异: "3.7 OCV - On-Chip Variation"
             第四部分 · FPGA：另一条路径: Part IV · FPGA — The Other Path
             4.1 FPGA 与 ASIC: 4.1 FPGA versus ASIC
             4.2 用 nextpnr 走完一条流程: 4.2 A Full Pass with nextpnr
@@ -97,6 +99,8 @@ nav:
       - 3.3 时钟树综合与时序分析: backend/10-cts-sta.md
       - 3.4 布线: backend/11-routing.md
       - 3.5 签核与交付: backend/12-signoff.md
+      - 3.6 寄生提取（PEX）: backend/17-pex.md
+      - 3.7 OCV：片上变异: backend/18-ocv.md
   - 第四部分 · FPGA：另一条路径:
       - 4.1 FPGA 与 ASIC: fpga/13-fpga-basics.md
       - 4.2 用 nextpnr 走完一条流程: fpga/14-nextpnr.md

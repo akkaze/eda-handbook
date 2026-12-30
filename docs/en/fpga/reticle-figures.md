@@ -1,6 +1,6 @@
 ---
 title: Figures: the reticle back end
-description: Twenty reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation.
+description: Twenty-two reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — closing with the front end's unified IR and toolchain.
 ---
 
 # Figures: the reticle back end
@@ -186,6 +186,20 @@ Everything is little-endian, and `.asc` and RTBS carry exactly the same bits —
 </figure>
 
 Two output forms follow: IceStorm-style `.asc` text, and a binary container with a `magic: RTBS` header (little-endian, row-major, low-bit-first). The generator never needs to understand LUT or Pip semantics; it only writes `ConfigEntry` and `Pip.bits`.
+
+## The front end: IR and toolchain
+
+Everything above is the back end. These last two figures go back upstream: Verilog / VHDL is first parsed into one unified design IR, and synthesis, formal verification, timing analysis, and IP integration all start from it. They sit here not for ordering but so the back end reads first.
+
+<figure markdown>
+  ![The unified design IR: front-end production, the IR, back-end consumption](../assets/figures/reticle/reticle-21-frontend-ir.webp)
+  <figcaption>On the left both front ends take the same road — the verilog and vhdl front ends each run "lexing → parsing → semantics → elaboration" and merge into the unified design IR in the middle. The IR is centred on `Design = an arena of Modules` (with an optional top), holding eight parallel node kinds: Net / NetId, Memory / MemoryId, Expr /, Instance / InstanceId, MetainfoId, ProcessId, Cell / CellId, each with its own typed values. On the right sit the consumers: sim, synth, formal, timing, fpga, viewer, cache. The footnotes make two points: mixed-language designs need no special handling (what you simulate is what I synthesise), and arena plus Copy-id makes cloning, serialising, and diff comparison cheap — the basis for incremental compilation.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Four tool faces: synthesis, formal, timing, and IP integration](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
+  <figcaption>Four cards for the four tool faces built on that IR: synth in three steps (behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates; an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG; technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping); formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD; timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers); IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.</figcaption>
+</figure>
 
 ## Notes
 

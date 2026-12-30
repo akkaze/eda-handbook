@@ -147,6 +147,44 @@ Our example has five cells and one flip-flop, so the path count is tiny and `rep
 
 Repairing a violation is always a trade between performance, area, and power. Nothing is free.
 
+## Buffers: drive strength and fixing violations
+
+The "insert buffers" row in that table is the one that comes up most often, yet what it changes is not how long the path is but how much capacitance the driver sees and how steep the edge becomes.
+
+<figure markdown>
+  ![Drive strength: making the edge steeper](../assets/figures/clock/clock-fix-01-drive-strength.webp)
+  <figcaption>With the load capacitance fixed, a larger drive current charges and discharges faster: a weak driver shows a long transition time $t_r$, a strong driver a short one. The lower half uses three inverter stages to show progressive scaling — small front stage, large back stage, output current growing stage by stage, which steepens the edge and pulls down both the input transition time and the delay of the next stage.</figcaption>
+</figure>
+
+<figure markdown>
+  ![What buffers can and cannot fix](../assets/figures/clock/clock-fix-02-what-buffers-fix.webp)
+  <figcaption>The left column is the four things a buffer does fix: excessive fanout (the driver now feeds one input), an isolated load, a long wire with too slow an edge (progressive scaling steepens it), and excessive clock skew (a symmetric network brings branch arrivals together). The right column is what it cannot fix: too many levels of logic, asynchronous clock crossings, hold violations (the data moves too fast, which needs added delay, not added drive), and the area and power budget — every buffer costs both.</figcaption>
+</figure>
+
+The judgement line at the bottom is worth remembering: first decide whether the violation comes from load and skew, or from logic structure and clock domains. Buffers help with the former; only restructuring helps with the latter.
+
+## Clock gating: the saving and its price
+
+The clock is the most frequently switching network on the chip, and we said earlier it often accounts for 20%–40% of dynamic power. Gating turns that switching off on demand: an enable signal decides whether the clock reaches the downstream registers at all.
+
+<figure markdown>
+  ![How clock gating works](../assets/figures/clock/clock-gating-01-principle.webp)
+  <figcaption>On the left, an ungated flip-flop: the clock keeps switching even when the data does not change. On the right, an AND gate controlled by EN sits in the clock path; while EN is low the clock stalls and the flip-flop stops switching. The bottom line states the essence — an enable signal controls whether the clock is delivered downstream, and the gated-off branch stops producing dynamic switching power.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Where the saving comes from](../assets/figures/clock/clock-gating-02-power.webp)
+  <figcaption>In $P=\alpha C V^2 f$ the term $\alpha$ is the switching activity: ungated, the clock tree and the flip-flop clock pins switch every cycle, so $\alpha\approx 1$; gated off, the disabled branch goes to $\alpha\to 0$. The three bands below scope the effect — the clock tree network and the flip-flop clock pins can be eliminated directly, while the data path is unaffected; the last line stresses that the saving follows the capacitance of the gated-off part and the fraction of time it is off, not the number of gating cells.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The timing impact of gating](../assets/figures/clock/clock-gating-03-timing-impact.webp)
+  <figcaption>The gating cell is itself a delay source on the clock path: gating adds $t_{\text{gote}}$, but the branches now diverge from one common gating point, so skew actually shrinks. The table splits the effects: setup keeps its margin, hold must be re-checked, and skew goes down.</figcaption>
+</figure>
+
+!!! warning "The timing risk of the enable signal"
+    A gating cell wires EN straight into the clock path, so an EN that changes near an active clock edge can chop the output into a half pulse and the downstream flip-flops capture a clock that is too narrow. That is why an integrated clock gating cell (ICG) latches EN while the clock is low: the enable must meet setup and hold like any data signal, and CTS still has to place the gating cell at the right point of the tree without adding skew.
+
 ## Next
 
 Once timing converges, positions, the clock tree, and buffers are fixed, and all that remains is drawing these connections as metal. This is also the step that can overturn earlier conclusions: parasitics introduced by routing change every slack, see [3.4 Routing](11-routing.md).

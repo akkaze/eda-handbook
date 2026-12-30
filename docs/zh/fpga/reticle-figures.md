@@ -1,6 +1,6 @@
 ---
 title: 图解：reticle 后端
-description: 20 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成。
+description: 22 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，末尾回到前端的统一 IR 与工具链。
 ---
 
 # 图解：reticle 后端
@@ -186,6 +186,20 @@ RTBS 是比特流容器：4 字节魔数、紧凑自描述、内容与 `.asc` �
 </figure>
 
 输出两种形式：IceStorm 风格的 `.asc` 文本，以及带 `magic: RTBS` 头的二进制容器（小端序、行主序、低位优先）。生成器不需要理解 LUT 或 Pip 的语义，只按 `ConfigEntry` 与 `Pip.bits` 写入。
+
+## 前端：IR 与工具链
+
+上面全部是后端。最后两张回到流水线的上游：Verilog / VHDL 先被解析成一份统一的设计 IR，综合、形式验证、时序分析与 IP 集成都从这份 IR 出发。它们排在这里不是为了顺序，而是为了让后端先读完后端。
+
+<figure markdown>
+  ![统一设计 IR：前端生产、IR、后端消费](../assets/figures/reticle/reticle-21-frontend-ir.webp)
+  <figcaption>左侧两条前端都走同一条路：verilog / vhdl 前端各自「词法 → 语法 → 语义 → 细化」，汇入中间的统一设计 IR。IR 的中心是 `Design = Module 的 arena`（带可选 top），里面并列八类节点：Net / NetId、Memory / MemoryId、Expr /、Instance / InstanceId、MetainfoId、ProcessId、Cell / CellId，每类各带自己的类型化值。右侧是消费方：sim、synth、formal、timing、fpga、viewer、cache。底注两点：混合语言设计无需特殊处理（你仿真的就是我所综合的）；arena + Copy id 让克隆、序列化、差分比较都便宜，也是增量编译的基础。</figcaption>
+</figure>
+
+<figure markdown>
+  ![综合、形式验证、时序与 IP 集成四个工具面](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
+  <figcaption>四张卡片对应 IR 之上的四个工具面：synth 分三步（行为降级把 Process 与连续赋值重写为组合网络、把算术单元降为门；优化循环 Fsm 推断 → Merge → ConstFold → WReduce → FFopt → Dce 产出 AIG；工艺映射把 AIG 映到 LUT 或原语网络，再用 miter 与模拟做映射后验证）；formal 用自研 CDCL SAT，含 bit-blaster 编码 CNF、有界模型检验与 k-归纳、等价性检查，Trace 可导出 VCD；timing 有 sta（到达/要求时间、ClockSpec、TimingOptions、ClockMode）与 cdc（回溯时钟源、找跨域交叉、判断是否被同步器保护）；ip 集成给出 manifest、resolve（依赖图与版本选择，产出 `reticle.lock`）、bus、interconnect 与 interface 宏。</figcaption>
+</figure>
 
 ## 说明
 

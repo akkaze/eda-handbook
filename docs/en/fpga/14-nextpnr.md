@@ -149,6 +149,41 @@ An iCE40 HX8K has 7680 logic cells, 32 blocks of 4 kbit BRAM, and a few PLLs. Th
 !!! tip "Why it barely uses any resources"
     Four lines of RTL describe one 5-input combinational function plus a flip-flop. Five inputs do not fit in one LUT4, so it needs at least two LUT levels — and that is the end of it. With 7680 logic cells the device could hold thousands of such modules. To see what "actually full" looks like, read the utilization and timing reports for a RISC-V soft core such as picorv32.
 
+## 9. Clock resources and automatic buffer insertion
+
+We said above that an FPGA's clock network is manufactured in advance. This section looks at which primitives it is built from, and at when nextpnr inserts buffers for you — every one of these primitives is a fixed resource already present in the device, so the tool only selects and places, it never creates.
+
+<figure markdown>
+  ![FPGA buffer primitives: BUFG / BUFR / BUFCE / IOB](../assets/figures/fpga-clock/fpga-clock-01-primitives.webp)
+  <figcaption>The four primitives differ in reach and in how they are enabled: BUFG is a global clock buffer driving the whole device with symmetric paths and the smallest skew, but there are only a few of them; BUFR covers just its own bank or the neighbouring region and saves BUFG resources; BUFCE adds an enable to the buffer so the clock can be switched dynamically and downstream flip-flops stop toggling; IOB sits at the pin boundary, connecting internal logic to a device pin.</figcaption>
+</figure>
+
+With a BUFCE-style primitive available, gating on an FPGA should not be built out of lookup tables: an AND gate made from a LUT introduces unpredictable delay and glitches, and turns one clock into a crowd of local clock networks.
+
+<figure markdown>
+  ![How gating is implemented on an FPGA](../assets/figures/fpga-clock/fpga-clock-02-gating-on-fpga.webp)
+  <figcaption>On the left, the discouraged approach — gating the clock with a LUT-based AND gate; on the right, the recommended one — driving CE into a BUFGCE, which then feeds the downstream flip-flops. The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE onto the global clock network, and static timing analysis checks the CE port as part of the clock path. The checklist: the enable must meet setup and hold, one clock domain should share one gating point where possible, and an ordinary signal must not drive several gating cells to form a clock tree.</figcaption>
+</figure>
+
+Buffers are not only a clock matter. During routing, nextpnr inserts them by itself:
+
+<figure markdown>
+  ![Automatic buffer insertion in nextpnr](../assets/figures/fpga-clock/fpga-clock-03-auto-buffer-loop.webp)
+  <figcaption>The timing-driven place-and-route loop: placement → routing → the timing analyser evaluating setup and hold; if the target is met routing is done, otherwise automatic buffer insertion takes over — identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again. The `--tmg-ripup` note at the bottom right enables rip-up and re-route for another optimization pass.</figcaption>
+</figure>
+
+<figure markdown>
+  !["Automatic" happens in three places](../assets/figures/fpga-clock/fpga-clock-04-automation-stages.webp)
+  <figcaption>Three automatic behaviours: at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`); during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically; during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged. None of the three asks the user to instantiate a buffer.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Automatic insertion versus architecture primitives](../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
+  <figcaption>What the tool does is pick one primitive from the library the architecture already provides (BUFG, BUFHCE, BUFCE, IOB, BUFR are all fixed resources) and place it where its drive range fits physically — not sprinkle generic buffers onto arbitrary logic paths.</figcaption>
+</figure>
+
+So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
+
 ## Next
 
 The flow works, but your machine may not have all the tools yet. [5.1 Setting up the environment](../labs/15-setup.md) installs Yosys, nextpnr, OpenROAD, and KLayout in one pass and gives you a self-check script so you can confirm your versions match this handbook's.
