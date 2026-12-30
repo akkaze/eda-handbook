@@ -90,6 +90,10 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
 
 它们共享同一个骨架：忽略重叠求解 → 度量密度溢出 → 加惩罚再解 → 直到溢出发散被压到阈值以下，最后交给合法化。差别主要在「怎么度量密度」和「用什么优化器」。
 
+!!! note "参考项目：RustROAD 的布局，正好把表里前两行各占一段"
+    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 的 RustROAD 是纯 Rust 的开源 ASIC 后端，它的布局分两段走：macro 先做多级数据流聚类，再跑模拟退火，代价是 $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$——halo 是 macro 周围不许放标准单元的禁区，被 macro 横跨的行还要切断；标准单元则用 ePlace，把「密度均匀」写成静电场 $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$，力是 $F=-\nabla W-2\lambda(\rho-\rho_{\text{target}})$，收敛后再合法化到行与槽位（文档给的局部合法化时间是 30 µs 以内）。
+    有个细节值得和下面那张退火图对照：退火的随机性没有被消除，而是被固定成常量种子（SplitMix64），所以同一份网表加同一组参数给出逐 DBU 相同的结果——签核流程要可复现，随机种子就不能留成「运气」。它的几何全部是 i64 DBU，画布、行、坐标都没有浮点，这是同输入必同输出的另一半前提。文档给出的实测是：相比手工放置参考，HPWL 改善 2.0%~25.5%，$f_{\max}$ 提升 18.0%~19.9%。
+
 解析法给全局、退火给局部，这个分工在实现里就是三个阶段。
 
 <figure markdown>

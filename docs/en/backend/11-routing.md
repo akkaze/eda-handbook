@@ -136,6 +136,10 @@ $$\frac{A_{\text{metal}}}{A_{\text{gate}}}\le \text{ratio}_{\max}$$
 
 Two repairs exist: **layer jumping** (route the long metal up to a higher layer partway, or break it and reconnect from another layer, shortening the segment that reaches the gate) and **diode insertion** (place a reverse-biased diode near the gate to bleed the charge). OpenROAD reports over-limit nets with `check_antennas` and can insert fixes automatically.
 
+!!! note "Reference project: RustROAD's router, three loops with three exits"
+    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) arranges the algorithms above into three nested loops: global routing cuts the canvas into gcells and assigns every net a channel sequence by track, penalising congested regions; detailed routing searches track by track inside a channel and changes layers through vias, sorting violations into open, short and spacing so each is repaired differently, with unroutable nets ripped up and rerouted until the violation count reaches zero and the loop exits; antenna repair is a separate outer loop that walks the metal process order checking $\mathrm{AR}=A_{\text{metal}}/A_{\text{gate}}\le \mathrm{CAR}$ and inserts a diode or jumps layers when exceeded — and since a layer jump can create a fresh spacing violation, that loop has to stay small and hand control back to the previous one.
+    All three exit on "cleared", not on "ran N rounds". The documentation reports routing plus antenna repair running 33.7× faster than OpenROAD 26Q4, and in the same breath notes that full-chip detailed routing is not yet signoff-certified — today it is signoff inside each block and assembly at the top through LEF abstracts. When reading numbers like that, the second half of the qualifier usually outlasts the number.
+
 ## A pass through routing in OpenROAD
 
 ```tcl

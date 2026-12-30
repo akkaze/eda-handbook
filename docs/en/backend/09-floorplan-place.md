@@ -90,6 +90,10 @@ A floorplan fixes the site before placement. Four jobs belong to this step:
 
 They share one skeleton: solve ignoring overlap → measure density overflow → add the penalty and solve again → repeat until overflow is below threshold, then hand over to legalization. The differences are mostly how density is measured and which optimiser is used.
 
+!!! note "Reference project: RustROAD's placement takes the first two rows of that table, one each"
+    RustROAD, the physical-implementation module of [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA), is a pure-Rust open-source ASIC back end, and its placement runs in two stretches: macros are first grouped by multi-level dataflow clustering and then annealed, with the cost $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$ — the halo is the keep-out ring where no standard cell may sit, and rows crossed by a macro are cut; standard cells then go through ePlace, which writes "even density" as an electrostatic field $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$ with force $F=-\nabla W-2\lambda(\rho-\rho_{\text{target}})$, followed by legalization into rows and sites (the documentation quotes under 30 µs for a local legalize).
+    One detail is worth reading against the annealing figure below: the randomness is not removed, it is pinned to a constant seed (SplitMix64), so the same netlist with the same parameters yields a DBU-for-DBU identical result — a signoff flow has to be reproducible, so the seed cannot be left to luck. All geometry is i64 DBU: canvas, rows and coordinates carry no floating point, which is the other half of that guarantee. The numbers the documentation reports: against a hand-placed reference, HPWL improves by 2.0%–25.5% and $f_{\max}$ by 18.0%–19.9%.
+
 Analytic placement gives the global view and annealing the local one; in an implementation that division is three stages.
 
 <figure markdown>
