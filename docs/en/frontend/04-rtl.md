@@ -120,6 +120,13 @@ endmodule
   <figcaption>Left box is RTL, right box is the netlist after technology mapping. Count them: three nand2, one inv, one dff. Note that y is split into several intermediate nets — the structure was rewritten, the behaviour was not.</figcaption>
 </figure>
 
+At the schematic level, that mapping looks like this:
+
+<figure markdown>
+  ![The gate-level netlist, wired up](../assets/figures/fig-gate-netlist.svg)
+  <figcaption>`a` and `b` enter the first nand2 to give `n1`; `c` passes through an inverter and joins `d` in the second nand2 to give `n2`; `n1` and `n2` enter the third nand2 to give `y`, which the dfxtp captures as `q` on the clock edge. Three nand2 gates plus one inverter is the whole implementation of $(a\&b)\mid(\sim c\&d)$ — and the two middle nets `n1`, `n2` do not exist anywhere in the RTL.</figcaption>
+</figure>
+
 ## Common pitfalls
 
 - **Combinational loop**: `assign a = ~a;`, or two `always @(*)` blocks that depend on each other. Synthesis reports a loop; simulation gives a zero-delay oscillation.
