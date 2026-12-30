@@ -7,7 +7,11 @@ description: 从 Yosys 的 JSON 网表与 PCF 约束出发，用 nextpnr-ice40 �
 
 上一章讲了 FPGA 内部的 LUT 与互连；这一章把它们跑起来。工具是 nextpnr：它接收 Yosys 写出的 JSON 网表，输出一个描述配置位的 `.asc` 文件。中间三个阶段的日志，正是上一章那些结构在真实工具里的样子。
 
-## 一、nextpnr 的定位
+## 一、先跑起来
+
+这一组走完从网表到配置位流：工具定位、约束文件、四行命令，以及中间那三个阶段的内部结构。
+
+### nextpnr 的定位
 
 nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。“通用”体现在它的架构（arch）插件机制：同一套核心代码，配不同插件就能处理不同厂商的器件。它取代了早期的 arachne-pnr，目前仍在活跃开发。
 
@@ -22,7 +26,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 !!! note "输入只有两样东西"
     一是 Yosys `write_json` 出来的 JSON 网表（有哪些单元、怎么连），二是约束文件（哪个端口绑到哪个物理引脚、时钟频率多少）。没有版图，没有 LEF，没有 Liberty——FPGA 的资源是固定的，不需要“选单元”。
 
-### 同一份网表，两条出路
+#### 同一份网表，两条出路
 
 把工具链换个组织方式，架构插件这一步可以提前：综合完先决定由谁收尾。reticle 的 `synthesize_for` 就是这样分叉的。
 
@@ -33,7 +37,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 两条路径共用同一份器件原语网表，区别只在谁来收尾：through 路径还要 `place::place()`、`route::route()`、`bitstream::generate()` 三步。本章走的是 out 路径——nextpnr 接手网表。
 
-### 一个 arch 插件里装的是什么
+#### 一个 arch 插件里装的是什么
 
 「arch 插件」听起来抽象，落到实处就是一份器件数据库：每种原语、每根 wire、每个开关，以及它们对应的比特位置。上面那种实现把它写成 `.arch` 文本，解析进内存。
 
@@ -66,7 +70,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 器件知识的唯一来源是 `Arch`，四个阶段只读不改——这也是这套后端能把「器件支持」和「算法」解耦的原因。
 
-## 二、约束文件：iCE40 的 PCF
+### 约束文件：iCE40 的 PCF
 
 PCF（physical constraints file）每行一条约束，语法简单到可以手写。下面是全书那个 `and_or` 的约束：
 
@@ -82,7 +86,7 @@ set_io q   40
 
 引脚号**必须查你手上板卡的原理图**。上面这组数字只是本书示例板卡的取值，换一块板子几乎一定不同；引脚写错最常见的现象是“位流下载成功但完全没有反应”。频率约束不写在 PCF 里，而是通过 `nextpnr` 的 `--freq` 参数传入——这也是 FPGA 与 ASIC 的一个差异：ASIC 用 SDC 统一表达时钟，各 FPGA 厂商的约束语言各不相同。
 
-## 三、四行命令跑通
+### 四行命令跑通
 
 先准备好两个源文件：`and_or.v`（全书共用的四行 RTL）和上面那个 `and_or.pcf`。然后在同一个目录里依次执行：
 
@@ -116,7 +120,7 @@ openFPGALoader -b ice40_generic and_or.bin
 
 **没有板子也能走完前三步。** `icepack` 之后流程就结束了，`.asc` 与 `.bin` 都是可以留档的产物；只有第 4 步需要硬件。如果连 nextpnr 都跑不动（比如机器上没有装、或者只是想看综合结果），停在第 1 步也完全说得过去。
 
-### 位流里到底写什么
+#### 位流里到底写什么
 
 `.asc` 是文本、`.bin` 是打包后的二进制，两者携带的配置位完全一样。另一种容器形式把这件事讲得更清楚：位流生成本质上就是把「配置语义」翻译成「比特坐标」。
 
@@ -139,7 +143,7 @@ openFPGALoader -b ice40_generic and_or.bin
 
 输出两种形式：IceStorm 风格的 `.asc` 文本，以及带 `magic: RTBS` 头的二进制容器（小端序、行主序、低位优先）。生成器不需要理解 LUT 或 Pip 的语义，只按 `ConfigEntry` 与 `Pip.bits` 写入——上面第 3 步的 `icepack` 做的正是同一件事，只是它面对的是已知的器件格式。
 
-## 四、内部三阶段：pack、place、route
+### 内部三阶段：pack、place、route
 
 nextpnr 的日志是分阶段的，每一段对应上一章的一个概念：
 
@@ -198,7 +202,11 @@ route 更接近图搜索：把互连资源建成一张带容量的图，为每�
   <figcaption markdown="1">4 个 LUT、每个输出都要送到 SLICE 外部：打包 A 把四个 LUT 塞进同一个 SLICE0，四个输出挤在 F0~F3 上，出 SLICE 的通道 demand=4、capacity=2、$over=2$，四根线被迫分散绕行；打包 B 分成两个 SLICE，每个只需引两根，demand=2、capacity=2、$over=0$。同样的 4 个 LUT、同样的网线，打包 B 的布线难度远低于 A。</figcaption>
 </figure>
 
-## 五、读时序报告
+## 二、读懂输出
+
+这一组只看两样东西：一份时序报告怎么读，一张布局图怎么读。
+
+### 读时序报告
 
 布完线，nextpnr 会打印每个时钟域的最差可达频率。输出形态大致如下（数值是示例值，随器件、版本、随机种子变化）：
 
@@ -219,7 +227,7 @@ Info: Max frequency for clock 'clk': 210.53 MHz (PASS at 25.00 MHz)
 - 默认情况下时序失败会让 nextpnr 以非零状态退出、不写位流。想“先出位流再慢慢优化”，加 `--timing-allow-fail`。
 - 想看一份结构化的报告，用 `--report report.json`（JSON 格式，含各时钟域的 $f_{\max}$ 与关键路径），便于脚本处理。
 
-## 六、看一眼布局
+### 看一眼布局
 
 nextpnr 可以开图形界面（需要 X server，WSL2 下用 WSLg）：
 
@@ -235,7 +243,11 @@ nextpnr-ice40 --hx8k --package ct256 --json and_or.json --pcf and_or.pcf \
 
 `--placed-svg` 只画布局，`--routed-svg` 连布线一起画。看这两张图的方法是：先看单元是否集中在少数几行（集中说明逻辑耦合紧、线短），再看拥塞着色是否出现深色区块（深色说明那片互连资源快用满了，布线器会绕远路或直接失败）。
 
-## 七、与 OpenROAD 对照
+## 三、和 ASIC 比
+
+同样的四个阶段，两边的资源模型差在哪，以及这条差异如何决定谁更容易「不收敛」。
+
+### 与 OpenROAD 对照
 
 同样的四个阶段，两套工具用的是完全不同的算法与文件格式：
 
@@ -249,7 +261,7 @@ nextpnr-ice40 --hx8k --package ct256 --json and_or.json --pcf and_or.pcf \
 
 最值得记住的差异是**时钟**：ASIC 的时钟树是设计出来的，FPGA 的时钟网络是预先造好的。所以 nextpnr 没有 CTS 阶段，也没有 `set_clock_uncertainty` 这类约束。
 
-## 八、布局布线：谁做哪一部分
+### 布局布线：谁做哪一部分
 
 上一节对比的是「工具长什么样」。把镜头拉近到算法内部，会发现两边的骨架几乎重合，真正分叉的只有一件事：资源是从哪来的。
 
@@ -278,18 +290,22 @@ nextpnr-ice40 --hx8k --package ct256 --json and_or.json --pcf and_or.pcf \
 
 !!! note "参考项目：RustEDA 的 RustROAD，把「ASIC 三个可以」逐条走了一遍"
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 的物理实现模块 RustROAD 是纯 Rust 的开源 ASIC 后端，正好可以对着上表右列看：宏布局用确定性模拟退火，代价是 $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$——和 nextpnr 的 placer 同源；标准单元的全局布局换成 ePlace，把「密度均匀」写成静电场 $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$，再合法化到行与槽位；CTS 插时钟缓冲树；resize 与 STA 组成违例驱动的闭环，每轮 upsize、插 buffer、改扇出，局部合法化在微秒级，DRV 清零才交给布线；布线违例拆线重布，另有一个天线外环按 $AR=A_{\text{metal}}/A_{\text{gate}}\le CAR$ 插二极管或跳层。
-    值得盯着看的是这些闭环的退出条件——全都是「清零」，不是「跑够 N 轮」。这正是本章第五节那个 `--timing-allow-fail` 的镜像：FPGA 允许时序不过也先把位流吐出来，ASIC 的闭环不把 DRV 清干净就不往下走。它的文档同时标了边界：全片 detailed routing 尚未签核认证，现阶段是「块内全签核、顶层抽象装配」——所谓「工具能撑开可行域」，撑到哪一层要写清楚。
+    值得盯着看的是这些闭环的退出条件——全都是「清零」，不是「跑够 N 轮」。这正是本章「读时序报告」一节里那个 `--timing-allow-fail` 的镜像：FPGA 允许时序不过也先把位流吐出来，ASIC 的闭环不把 DRV 清干净就不往下走。它的文档同时标了边界：全片 detailed routing 尚未签核认证，现阶段是「块内全签核、顶层抽象装配」——所谓「工具能撑开可行域」，撑到哪一层要写清楚。
 
 所以 nextpnr 的 `bindBel` / `bindWire` / `bindPip` 三个动作有共同点：占用的都是**已经存在**的资源。ASIC 工具里没有对应的「占用」，只有「新建」——**FPGA 在造好的迷宫里选路，ASIC 一边选路一边铺迷宫。**
 
-## 九、这个电路占多少资源
+## 四、资源与时钟
+
+这一组回到器件本身：这个电路占多少资源、时钟资源怎么插缓冲、时钟树与 MMCM 在工具里怎么搭。
+
+### 这个电路占多少资源
 
 iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。本书这个 `and_or` 综合后只有两三个 LUT4 加一个触发器，利用率分母是 7680，所以日志里会显示接近 0%。
 
 !!! tip "为什么它几乎不占资源"
     四行 RTL 只描述了一个 5 输入组合函数加一个触发器。5 个输入装不进一个 LUT4，所以至少要两级 LUT，但也就到此为止了；全器件 7680 个逻辑单元意味着这块芯片能装下数千个这样的模块。想知道“真的塞满”是什么样子，可以拿一个 RISC-V 软核的综合报告（比如 picorv32）对照着看资源表和时序报告。
 
-## 十、时钟资源与自动插缓冲
+### 时钟资源与自动插缓冲
 
 上面说 FPGA 的时钟网络是预先造好的。这一节看它由哪些原语搭成，以及 nextpnr 在什么时候替你插缓冲——这些原语都是器件里已有的固有资源，工具只做「选择与放置」，不做「创造」。
 
@@ -324,7 +340,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 所以读日志时不必去找「谁插了这个 buffer」：`--freq` 不达标之后冒出来的那些缓冲器是工具自己加的。想干预通常改约束或换器件，手工例化原语只留给特殊目的。
 
-## 十一、时钟树在工具里怎么搭
+### 时钟树在工具里怎么搭
 
 时钟不是普通网线，工具对它是单独一趟流水线。
 
@@ -343,7 +359,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
   <figcaption markdown="1">决定要插之后还要看资源够不够：$\text{available\_bufg}=32$、$\text{used\_bufg}=4$ 时通过；想要第 33 个就越界，工具报 `NO_GLOBAL_BUFFER` 并给出警告。注意它不会悄悄退回普通 fabric 布线——那等于把全局时钟降级成本地网络，偏斜与时序都会失控；出路只有减少时钟域或换更大的器件。</figcaption>
 </figure>
 
-## 十二、MMCM 与时钟域
+### MMCM 与时钟域
 
 时钟还可能是 MMCM/PLL 产生的，这时路径比普通时钟多几段。
 

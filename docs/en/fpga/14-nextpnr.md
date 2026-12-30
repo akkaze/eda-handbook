@@ -7,7 +7,11 @@ description: From a Yosys JSON netlist and a PCF, run nextpnr-ice40 through pack
 
 The previous chapter described the LUTs and interconnect inside an FPGA; this one makes them run. The tool is nextpnr: it takes a JSON netlist written by Yosys and produces an `.asc` file describing configuration bits. Its three internal stages are exactly the structures from the last chapter, seen through a real tool's log.
 
-## 1. Where nextpnr fits
+## 1. Getting it to run
+
+This group walks from netlist to bitstream: where the tool fits, the constraint file, four commands, and what the three internal stages do.
+
+### Where nextpnr fits
 
 nextpnr is the general-purpose FPGA place-and-route tool maintained by YosysHQ. "General" refers to its architecture (arch) plugin design: one core, many plugins, one per vendor family. It replaced the earlier arachne-pnr and is still under active development.
 
@@ -22,7 +26,7 @@ nextpnr is the general-purpose FPGA place-and-route tool maintained by YosysHQ. 
 !!! note "The input is only two things"
     A JSON netlist from Yosys `write_json` (which cells exist, what connects to what) and a constraint file (which port sits on which physical pin, and the clock frequency). No layout, no LEF, no Liberty — FPGA resources are fixed, so there are no cells to choose.
 
-### One netlist, two exits
+#### One netlist, two exits
 
 Organise the toolchain differently and the arch step moves earlier: right after synthesis you decide who finishes the job. reticle's `synthesize_for` forks exactly there.
 
@@ -33,7 +37,7 @@ Organise the toolchain differently and the arch step moves earlier: right after 
 
 Both paths share the same primitive netlist; only the finisher differs. The through path still needs `place::place()`, `route::route()`, and `bitstream::generate()`. This chapter walks the out path — nextpnr takes the netlist.
 
-### What an arch plugin actually holds
+#### What an arch plugin actually holds
 
 "Arch plugin" sounds abstract; concretely it is a device database: every primitive, every wire, every switch, and the bit positions behind them. The implementation above writes it as `.arch` text and parses it into memory.
 
@@ -66,7 +70,7 @@ So a new device is just a new file: one declaration file is enough, and the Rust
 
 `Arch` is the single source of device knowledge and all four stages only read it — which is what lets this back end keep device support and algorithms apart.
 
-## 2. Constraints: a PCF for iCE40
+### Constraints: a PCF for iCE40
 
 A PCF (physical constraints file) holds one constraint per line, simple enough to write by hand. Here is the constraint for this handbook's `and_or`:
 
@@ -82,7 +86,7 @@ set_io q   40
 
 The pin numbers **must come from your board's schematic**. The numbers above are the values for this handbook's example board; any other board will almost certainly differ, and the classic symptom of a wrong pin is "the bitstream loads fine and nothing happens". The frequency constraint is not in the PCF: it is passed with nextpnr's `--freq` option. That is one difference from ASIC work — an ASIC expresses clocks in SDC, while each FPGA vendor has its own constraint language.
 
-## 3. Four commands
+### Four commands
 
 Prepare two source files: `and_or.v` (the four lines of RTL used throughout this handbook) and the `and_or.pcf` above. Then run the following in the same directory:
 
@@ -116,7 +120,7 @@ Three of those options deserve their own explanation:
 
 **You can complete the first three steps without a board.** The flow ends after `icepack`; both `.asc` and `.bin` are artifacts worth keeping, and only step 4 needs hardware. If you cannot even run nextpnr — the machine does not have it, or you only care about synthesis — stopping after step 1 is perfectly reasonable.
 
-### What actually goes into a bitstream
+#### What actually goes into a bitstream
 
 `.asc` is text and `.bin` is the packed binary, and both carry exactly the same configuration bits. A third container makes the point clearly: generating a bitstream is nothing but translating "configuration meaning" into "bit coordinates".
 
@@ -139,7 +143,7 @@ The bitstream module writes bits by coordinate and never interprets them; all me
 
 Two output forms follow: IceStorm-style `.asc` text, and a binary container with a `magic: RTBS` header (little-endian, row-major, low-bit-first). The generator never needs to understand LUT or Pip semantics; it only writes `ConfigEntry` and `Pip.bits` — which is what `icepack` in step 3 does too, except that it faces a known device format.
 
-## 4. The three internal stages: pack, place, route
+### The three internal stages: pack, place, route
 
 The nextpnr log is staged, and each stage corresponds to a concept from the previous chapter:
 
@@ -198,7 +202,11 @@ The next two figures show why more density is not always better, and how much on
   <figcaption markdown="1">Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$. Same four LUTs, same nets, and packing B is far easier to route.</figcaption>
 </figure>
 
-## 5. Reading the timing report
+## 2. Reading the output
+
+Only two things here: how to read a timing report, and how to read a placement image.
+
+### Reading the timing report
 
 Once routing finishes, nextpnr reports the worst achievable frequency per clock domain. The shape of the output is roughly this (numbers are illustrative and change with device, version, and random seed):
 
@@ -219,7 +227,7 @@ Read it as two columns: `curr` is the incremental delay of that row, `total` is 
 - By default a timing failure makes nextpnr exit non-zero without writing a bitstream. Add `--timing-allow-fail` if you want the bitstream first and optimization later.
 - For a machine-readable version, pass `--report report.json` (JSON with per-clock $f_{\max}$ and critical paths) and post-process it in a script.
 
-## 6. Looking at the placement
+### Looking at the placement
 
 nextpnr can open a GUI (an X server is required; under WSL2 this means WSLg):
 
@@ -235,7 +243,11 @@ nextpnr-ice40 --hx8k --package ct256 --json and_or.json --pcf and_or.pcf \
 
 `--placed-svg` draws placement only; `--routed-svg` adds the routing. The way to read them: first check whether cells cluster in a few rows (clustering means tightly coupled logic with short wires), then look for dark congestion blocks (dark means that region's interconnect is nearly full, so the router detours or fails outright).
 
-## 7. Side by side with OpenROAD
+## 3. Against ASIC
+
+The same four stages with two very different resource models — and how that difference decides who fails to converge more often.
+
+### Side by side with OpenROAD
 
 The same four stages, two completely different sets of algorithms and file formats:
 
@@ -249,7 +261,7 @@ The same four stages, two completely different sets of algorithms and file forma
 
 The difference worth remembering is **the clock**: an ASIC clock tree is designed, an FPGA clock network is manufactured in advance. That is why nextpnr has no CTS stage and no `set_clock_uncertainty`.
 
-## 8. Placement and routing: who does which part
+### Placement and routing: who does which part
 
 The last section compared what the *tools* look like. Zoom into the algorithms and the skeletons almost coincide; only one thing really forks — where the resources come from.
 
@@ -278,18 +290,22 @@ Lay the two side by side and shared versus specific becomes obvious:
 
 !!! note "Reference project: RustEDA's RustROAD walks through all three ASIC “can”s"
     The physical-implementation module of [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust open-source ASIC back end, which maps neatly onto the right-hand column above: macro placement uses deterministic simulated annealing with the cost $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$ — the same family as nextpnr's placers; global placement switches to ePlace, writing "even density" as an electrostatic field $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$ and then legalizing into rows and sites; CTS inserts a clock buffer tree; resize and STA form a violation-driven loop that upsizes, inserts buffers and edits fanout each round, legalizing locally in microseconds and handing over to routing only once DRVs are clear; routing violations are ripped up and rerouted, with a separate antenna loop that inserts diodes or switches layers whenever $AR=A_{\text{metal}}/A_{\text{gate}}\le CAR$ is exceeded.
-    What deserves attention is the exit condition of every one of those loops — all of them exit on "cleared", not on "ran N rounds". That is the mirror image of `--timing-allow-fail` in section 5: an FPGA may hand you a bitstream with failing timing, while an ASIC loop refuses to move on until DRVs are clean. Its documentation also states the boundary honestly: full-chip detailed routing is not yet signoff-certified, and the current strategy is "sign off inside each block, assemble at the top with abstracts" — so when we say the tool expands the feasible region, we should say how far.
+    What deserves attention is the exit condition of every one of those loops — all of them exit on "cleared", not on "ran N rounds". That is the mirror image of `--timing-allow-fail` in “Reading the timing report”: an FPGA may hand you a bitstream with failing timing, while an ASIC loop refuses to move on until DRVs are clean. Its documentation also states the boundary honestly: full-chip detailed routing is not yet signoff-certified, and the current strategy is "sign off inside each block, assemble at the top with abstracts" — so when we say the tool expands the feasible region, we should say how far.
 
 So nextpnr's `bindBel` / `bindWire` / `bindPip` have something in common: each occupies a resource that **already exists**. An ASIC tool has no matching "occupy" action, only "create" — **an FPGA picks a route through a maze that was built for it, while an ASIC lays the maze down as it routes.**
 
-## 9. How much of the device does this use
+## 4. Resources and clocks
+
+Back to the device: how much logic this takes, how clock resources get buffered, and how the clock tree and MMCMs are built inside the tool.
+
+### How much of the device does this use
 
 An iCE40 HX8K has 7680 logic cells, 32 blocks of 4 kbit BRAM, and a few PLLs. This handbook's `and_or` synthesizes to two or three LUT4s plus one flip-flop, against a denominator of 7680, so the log will show utilization close to 0%.
 
 !!! tip "Why it barely uses any resources"
     Four lines of RTL describe one 5-input combinational function plus a flip-flop. Five inputs do not fit in one LUT4, so it needs at least two LUT levels — and that is the end of it. With 7680 logic cells the device could hold thousands of such modules. To see what "actually full" looks like, read the utilization and timing reports for a RISC-V soft core such as picorv32.
 
-## 10. Clock resources and automatic buffer insertion
+### Clock resources and automatic buffer insertion
 
 We said above that an FPGA's clock network is manufactured in advance. This section looks at which primitives it is built from, and at when nextpnr inserts buffers for you — every one of these primitives is a fixed resource already present in the device, so the tool only selects and places, it never creates.
 
@@ -324,7 +340,7 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
 
 So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
 
-## 11. How the tool builds the clock tree
+### How the tool builds the clock tree
 
 A clock is not an ordinary net, and the tool runs a separate pipeline for it.
 
@@ -343,7 +359,7 @@ A clock is not an ordinary net, and the tool runs a separate pipeline for it.
   <figcaption markdown="1">After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning. Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.</figcaption>
 </figure>
 
-## 12. MMCMs and clock domains
+### MMCMs and clock domains
 
 The clock may also come out of an MMCM/PLL, which adds a few more segments to the path.
 

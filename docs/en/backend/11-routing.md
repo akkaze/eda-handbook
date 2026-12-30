@@ -9,13 +9,17 @@ Everything before this point was still "logical" arrangement: cells have sizes a
 
 It is also the most classical algorithmic problem in the back end: given a layer stack, a rule set, and two endpoints, find a legal path.
 
-## Definition, and why it is hard
+## 1. The problem, the layers, the capacity
+
+This group splits the routing problem itself: why it is hard, the two layers, the vocabulary and the rules, and where capacity comes from.
+
+### Definition, and why it is hard
 
 **The routing problem**: under a given metal stack and design rule set, find for every net a connected geometric path that satisfies width, spacing, via, and area rules, with no two nets shorted together.
 
 Two things make it hard. First, it is combinatorial — once path selection is formalised, deciding whether a legal routing exists is NP-complete. Second, it is huge: a mid-size design has hundreds of thousands of nets and tens of millions of graph elements, and the rules vary by layer and direction. Production tools therefore always decompose and iterate rather than solve once.
 
-## Global and detailed: splitting the problem in two
+### Global and detailed: splitting the problem in two
 
 <figure markdown>
   ![The four stages of routing](../assets/figures/fig-routing.svg)
@@ -51,7 +55,7 @@ Routing really runs five steps, and global and detailed are only two adjacent on
   <figcaption markdown="1">After routing, check item by item: spacing violations (two wires too close), shorts (different nets joined), and opens (a connection that should exist and does not). Repair means local detours or layer changes, and each change forces a re-check of the affected region — which is why routing rarely converges in one pass.</figcaption>
 </figure>
 
-## Vocabulary
+### Vocabulary
 
 | Term | Meaning |
 | --- | --- |
@@ -83,7 +87,7 @@ A net is the protagonist of the whole routing problem, so its accounting is wort
   <figcaption markdown="1">Routing happens in a stack of metal layers: the preferred direction alternates between adjacent layers (horizontal, vertical), every wire must sit on a track in its own layer, and changing layers requires a via; the area occupied by standard cells leaves routing channels above. Upper layers have wider wires and lower resistance, which suits long-distance and global nets, but a via is itself a source of resistance and yield risk.</figcaption>
 </figure>
 
-## How fine a rule really is
+### How fine a rule really is
 
 Design rules are far more than "wires may not be close". A router handles at least four families:
 
@@ -94,7 +98,7 @@ Design rules are far more than "wires may not be close". A router handles at lea
 
 These rules are tabulated in the layered definitions of the tech LEF. Every segment laid down is checked against those tables, which is why detailed routing is two to three orders of magnitude slower than global routing.
 
-## The arithmetic of capacity
+### The arithmetic of capacity
 
 A gcell's routing capacity is not arbitrary; it follows from how many tracks the cell holds and how many of them may carry signal:
 
@@ -102,7 +106,11 @@ $$\mathrm{capacity}(g)\approx\sum_{l\in \text{layers}} \mathrm{usable\_tracks}(g
 
 "Usable" excludes what the power grid (PDN), macro obstructions (OBS), and existing wires have taken. The thicker the PDN, the less capacity for signal — one more reason the PDN is fixed at floorplan time.
 
-## Algorithms: from maze to negotiation
+## 2. Algorithms and a first full pass
+
+How a tool actually finds paths: the algorithm family, the failures between the two layers, the antenna rule, and one complete command-line pass.
+
+### Algorithms: from maze to negotiation
 
 1. **Maze routing / A\***: treat the routing grid as a graph whose edge weights combine distance and congestion cost, then run A\*. It always finds a solution if one exists, but serves one net at a time and is slow, so it is mainly a repair tool.
 2. **Pattern routing**: pre-enumerate a handful of shapes (L, Z, …) and pick the cheapest. Very fast, solves most nets, and is the workhorse of detailed routing.
@@ -119,7 +127,7 @@ where $b$ is the base cost (length, layer preference), $h$ is history (accumulat
 
 Net ordering matters just as much. Route clocks and critical signals first — they are pickiest about length and layer — then ordinary signals, and leave genuinely stuck nets to maze routing or manual intervention. With the wrong order, easy nets grab the only channel the critical net could have used.
 
-## Global passes, detailed fails
+### Global passes, detailed fails
 
 This puzzle confuses everyone at first: global routing reports zero overflow, yet detailed routing produces a pile of spacing violations. The two have different resolution:
 
@@ -128,7 +136,7 @@ This puzzle confuses everyone at first: global routing reports zero overflow, ye
 
 The fix is not more iterations but going back to placement and floorplan: lower utilization, spread pins, leave channels around macros.
 
-## Antenna effects
+### Antenna effects
 
 During plasma etch, long metal behaves like an antenna collecting charge. With nowhere to go, the charge builds a voltage across the gate oxide and can rupture it. The check uses the antenna ratio:
 
@@ -140,7 +148,7 @@ Two repairs exist: **layer jumping** (route the long metal up to a higher layer 
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) arranges the algorithms above into three nested loops: global routing cuts the canvas into gcells and assigns every net a channel sequence by track, penalising congested regions; detailed routing searches track by track inside a channel and changes layers through vias, sorting violations into open, short and spacing so each is repaired differently, with unroutable nets ripped up and rerouted until the violation count reaches zero and the loop exits; antenna repair is a separate outer loop that walks the metal process order checking $\mathrm{AR}=A_{\text{metal}}/A_{\text{gate}}\le \mathrm{CAR}$ and inserts a diode or jumps layers when exceeded — and since a layer jump can create a fresh spacing violation, that loop has to stay small and hand control back to the previous one.
     All three exit on "cleared", not on "ran N rounds". The documentation reports routing plus antenna repair running 33.7× faster than OpenROAD 26Q4, and in the same breath notes that full-chip detailed routing is not yet signoff-certified — today it is signoff inside each block and assembly at the top through LEF abstracts. When reading numbers like that, the second half of the qualifier usually outlasts the number.
 
-## A pass through routing in OpenROAD
+### A pass through routing in OpenROAD
 
 ```tcl
 # Restrict signal layers; expect no warnings, though a layer without track definitions errors here
@@ -178,7 +186,11 @@ The result at this scale is equally plain: cells fit in one or two rows, most ne
 !!! tip "The two most common reasons routing fails"
     First, **utilization too high**: there is no white space left to detour through. Second, **pin density too high**: one gcell holds too many pins and no amount of rip-up opens a path. The fixes are to go back to placement and lower utilization or enlarge the core, and to adjust the floorplan or macro positions so pins spread out. Fighting it inside routing is usually wasted effort.
 
-## How slack drives routing decisions
+## 3. Timing and congestion signals
+
+The three signals a router can see before it draws anything: slack, halos, and congestion cost.
+
+### How slack drives routing decisions
 
 A router does not treat every wire equally; the global priority signal it works from is slack.
 
@@ -206,7 +218,7 @@ Beyond ordering and weighting, the same slack also acts as the feedback signal i
   </figcaption>
 </figure>
 
-## Halo: why neighbouring wires need room
+### Halo: why neighbouring wires need room
 
 Spacing is not an aesthetic question but a capacitance one: the closer two wires run, the larger the coupling capacitance, and crosstalk and delay follow it.
 
@@ -230,7 +242,7 @@ Spacing is not an aesthetic question but a capacitance one: the closer two wires
   <figcaption markdown="1">The process can be quantified: round 0 has wires squeezed to $s=1.0\,s_{\min}$ with the halo penalty at its highest; round $k$ has them pushed out to $s=1.8\,s_{\min}$ with the penalty falling but still adjusting; at convergence $s\ge 2.5\,s_{\min}$, no spacing violations remain, and $\sum\text{halo}(e)$ decreases monotonically along the iterations. The stopping rule at the bottom: zero spacing violations, or a total cost change below a threshold for $K$ consecutive rounds.</figcaption>
 </figure>
 
-## The four costs of congestion
+### The four costs of congestion
 
 Congestion is not a synonym for "routing failed"; it is a bill that arrives in layers — first making every wire more expensive, then slowing the iterations, then eating the timing budget, and finally turning into DRC and yield problems.
 
@@ -254,7 +266,11 @@ Congestion is not a synonym for "routing failed"; it is a bill that arrives in l
   <figcaption markdown="1">When there is not enough room, wires are squeezed together: neighbours get too close, raising crosstalk and short risk (spacing violations); too many stacked vias bring antenna effects that need diodes or layer jumps; and repeated layer jumps add vias and resistance. The bottom spells out the chain: congestion → detours and squeezing → DRC violations → repair iterations → more area and cost.</figcaption>
 </figure>
 
-## Negotiated congestion: prices instead of prohibitions
+## 4. Negotiation, rip-up and topology
+
+The kernel of the algorithms: clearing contention with prices instead of prohibitions, when to break a net, how a tree grows, and how to close out afterwards.
+
+### Negotiated congestion: prices instead of prohibitions
 
 <figure markdown>
   ![Negotiated congestion: prices instead of prohibitions](../assets/figures/routing/negotiate-01-price.webp)
@@ -291,7 +307,7 @@ Written as a flow chart, negotiated congestion is the PathFinder scheme.
   </figcaption>
 </figure>
 
-## Rip-up and preemption: when to break things
+### Rip-up and preemption: when to break things
 
 Negotiation waits a round and lets the net re-route itself; when a critical net has no path at all, the wires in its way must be torn up on the spot.
 
@@ -334,7 +350,7 @@ The full search for a single net becomes a chain of decisions.
   </figcaption>
 </figure>
 
-## Steiner trees and A\*: topology first, paths second
+### Steiner trees and A\*: topology first, paths second
 
 A multi-pin net answers two questions at once — what shape to build (topology) and which grid points each edge runs through (paths).
 
@@ -364,7 +380,7 @@ A multi-pin net answers two questions at once — what shape to build (topology)
   <figcaption markdown="1">A four-pin net walked through once: p1–p4 are first joined into a tree centred on the Steiner point S(3,2); A\* then runs edge by edge, detouring around obstacles (the p4 branch is pushed away by one at the bottom right); finally the paths are merged and deduplicated at S, counting capacity once. The footnote explains a detail: A\* keeps the Manhattan heuristic, matching the Steiner tree's metric, which keeps it admissible.</figcaption>
 </figure>
 
-## Post-route optimization: compress wirelength, fix timing
+### Post-route optimization: compress wirelength, fix timing
 
 Routing everything does not end the job; a final pass tidies up without changing the topology.
 
