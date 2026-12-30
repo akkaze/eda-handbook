@@ -91,6 +91,18 @@ Routing is closer to graph search: build a capacity-annotated graph of interconn
   <figcaption>After one run you can map the log back onto this figure: every Info section you saw is one box.</figcaption>
 </figure>
 
+Packing decides how hard the later routing will be, so it is worth two more figures.
+
+<figure markdown>
+  ![Packing density: a local property of the packing stage](../assets/figures/fpga-pack/fpga-pack-01-density.webp)
+  <figcaption>Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates. Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$. The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The pin bottleneck: why packing density affects routing](../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
+  <figcaption>One ECP5 SLICE as the example (numbers illustrative): at low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose; at $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE. Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.</figcaption>
+</figure>
+
 ## 5. Reading the timing report
 
 Once routing finishes, nextpnr reports the worst achievable frequency per clock domain. The shape of the output is roughly this (numbers are illustrative and change with device, version, and random seed):
@@ -183,6 +195,39 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
 </figure>
 
 So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
+
+## 10. How the tool builds the clock tree
+
+A clock is not an ordinary net, and the tool runs a separate pipeline for it.
+
+<figure markdown>
+  ![The clock tree pipeline](../assets/figures/fpga-clock/fpga-clock-10-clock-pipeline.webp)
+  <figcaption>Five steps in a row: fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA computes real clock delay in propagated mode instead of assuming the clock arrives instantly.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Fanout analysis: counting clock pins](../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
+  <figcaption>Fanout is not "how many wires are attached" but "how many clock pins are attached": the clock pin of an 8-bit register contributes 8, so $\text{fanout}=1+8+1=10$. The table gives the verdict — `clk_a` with fanout 10 gets a buffer, `clk_b` with fanout 3 does not, and `clk_mmcm` with fanout 1 still does, because its target is an MMCM input (forced).</figcaption>
+</figure>
+
+<figure markdown>
+  ![Checking global buffer resources](../assets/figures/fpga-clock/fpga-clock-12-bufg-resource-check.webp)
+  <figcaption>After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning. Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.</figcaption>
+</figure>
+
+## 11. MMCMs and clock domains
+
+The clock may also come out of an MMCM/PLL, which adds a few more segments to the path.
+
+<figure markdown>
+  ![The full MMCM/PLL clock path](../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)
+  <figcaption>Input side: `clk_in` goes through a BUFG before CLKIN. Output side: CLKOUT0 and CLKOUT1 each pass through their own BUFG before reaching the global network. Feedback side: the CLKFBOUT to CLKFBIN segment gets no BUFG and stays direct — that path exists to align phase, and a buffer in it would only misestimate the phase. The table below maps all three paths to what is (not) inserted.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Related and unrelated clocks](../assets/figures/fpga-clock/fpga-clock-14-related-clocks.webp)
+  <figcaption>Two outputs of the same MMCM (83.33 MHz and 166.67 MHz in the figure) differ in frequency but have a fixed phase relationship: they are related clocks, so paths between them are checked as ordinary setup/hold. Outputs of different MMCMs have no fixed phase relationship — unrelated clocks — and the tool neither can nor should time them as one clock, so they are handed to CDC analysis instead.</figcaption>
+</figure>
 
 ## Next
 

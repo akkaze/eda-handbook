@@ -206,6 +206,11 @@ What CTS really does is build a tree out of buffers, so start by looking at the 
   <figcaption>Before insertion, each branch runs on its own fabric wire, path lengths differ, and arrival times scatter; after a BUFG is inserted the branches start from one buffer with symmetric paths and arrivals close up. The timeline in the middle puts the two cases side by side, the formula is $\text{skew}=t_{\text{capture}}-t_{\text{launch}}$, and the footnote notes that the smaller the skew, the more of the timing budget can be left for data.</figcaption>
 </figure>
 
+<figure markdown>
+  ![Clock skew in STA: propagated mode](../assets/figures/clock/clock-tree-04-propagated-skew.webp)
+  <figcaption>Once CTS is done, STA has to switch to propagated mode: the clock edge is no longer assumed ideal but traced from the clock source through real buffers and wire delay to each flip-flop's clock pin, so $\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ comes from actual arrival times. The comparison table below lists the difference between ideal and propagated modes — the first assumes the clock arrives instantly and counts only logic delay, the second folds the clock network's own delay into setup and hold.</figcaption>
+</figure>
+
 ## Slack: margin, two checks, and the top frequency
 
 <figure markdown>

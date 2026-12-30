@@ -1,6 +1,6 @@
 ---
 title: Figures: the reticle back end
-description: Twenty-six reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — then the front end's unified IR, toolchain, and timing model.
+description: Twenty-seven reference slides illustrating reticle's FPGA back end in pipeline order — the architecture database (.arch / parts / grid / TileType), placement, routing, ConfigBit, and bitstream generation — then the front end's unified IR, toolchain, and timing model.
 ---
 
 # Figures: the reticle back end
@@ -199,6 +199,15 @@ Everything above is the back end. These last two figures go back upstream: Veril
 <figure markdown>
   ![Four tool faces: synthesis, formal, timing, and IP integration](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
   <figcaption>Four cards for the four tool faces built on that IR: synth in three steps (behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates; an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG; technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping); formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD; timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers); IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.</figcaption>
+</figure>
+
+## The whole flow: from netlist to timing closure
+
+The earlier sections split the stages apart; this one joins all four into a single loop.
+
+<figure markdown>
+  ![The core flow: from netlist to timing closure](../assets/figures/reticle/reticle-27-core-flow.webp)
+  <figcaption>The netlist goes into pack (fine-grained cells pushed into BELs), then place (annealing-style placement whose cost includes wirelength and timing), then route (the negotiated routing loop that rips up and re-routes while resources conflict), and finally into timing_closure; if closure is not met, timing feedback sends it back to placement and routing, closing the loop. All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.</figcaption>
 </figure>
 
 ## The timing model: DelayModel and its three implementations

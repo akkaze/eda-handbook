@@ -1,6 +1,6 @@
 ---
 title: 图解：reticle 后端
-description: 26 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，再到前端的统一 IR、工具链与时序模型。
+description: 27 张参考幻灯片，按流水线顺序图解 reticle 的 FPGA 后端：架构数据库（.arch / parts / grid / TileType）、布局、布线、ConfigBit 与比特流生成，再到前端的统一 IR、工具链与时序模型。
 ---
 
 # 图解：reticle 后端
@@ -199,6 +199,15 @@ RTBS 是比特流容器：4 字节魔数、紧凑自描述、内容与 `.asc` �
 <figure markdown>
   ![综合、形式验证、时序与 IP 集成四个工具面](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
   <figcaption>四张卡片对应 IR 之上的四个工具面：synth 分三步（行为降级把 Process 与连续赋值重写为组合网络、把算术单元降为门；优化循环 Fsm 推断 → Merge → ConstFold → WReduce → FFopt → Dce 产出 AIG；工艺映射把 AIG 映到 LUT 或原语网络，再用 miter 与模拟做映射后验证）；formal 用自研 CDCL SAT，含 bit-blaster 编码 CNF、有界模型检验与 k-归纳、等价性检查，Trace 可导出 VCD；timing 有 sta（到达/要求时间、ClockSpec、TimingOptions、ClockMode）与 cdc（回溯时钟源、找跨域交叉、判断是否被同步器保护）；ip 集成给出 manifest、resolve（依赖图与版本选择，产出 `reticle.lock`）、bus、interconnect 与 interface 宏。</figcaption>
+</figure>
+
+## 全流程：从网表到时序收敛
+
+前面按阶段拆开看，这张把四个阶段串成一条闭环。
+
+<figure markdown>
+  ![核心流程：从网表到时序收敛](../assets/figures/reticle/reticle-27-core-flow.webp)
+  <figcaption>网表先进 pack（把细粒度单元装进 BEL），再 place（模拟退火式布局，代价含线长与时序），然后 route（协商式布线主循环，资源冲突时反复拆线重布），最后进 timing_closure 做时序收敛；收敛不达标就带着时序反馈回到布局与布线，形成闭环。四个阶段共享同一份架构数据（.arch 里的 grid 与 TileType），所以每一步都能算出真实的延迟与占用。</figcaption>
 </figure>
 
 ## 时序模型：DelayModel 与三种实现

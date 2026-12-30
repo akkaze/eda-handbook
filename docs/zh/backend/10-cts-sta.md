@@ -206,6 +206,11 @@ CTS 干的事说白了是「用缓冲器把一棵树搭出来」，所以先把�
   <figcaption>插入前，各分支走各自 fabric 线，路径长短不齐，到达时间散开；插入 BUFG 后各分支从同一个缓冲器出发、路径对称，到达时间靠拢。中间的时间轴把两种情形画在一起对比，公式是 $\text{skew}=t_{\text{capture}}-t_{\text{launch}}$，底注说明偏斜越小，时序预算里能留给数据的裕量越多。</figcaption>
 </figure>
 
+<figure markdown>
+  ![STA 里的时钟偏斜：propagated 模式](../assets/figures/clock/clock-tree-04-propagated-skew.webp)
+  <figcaption>做完 CTS，STA 必须切到 propagated 模式：时钟沿不再按理想波形假设，而是从时钟源沿实际缓冲器与线延迟算到每个触发器的时钟引脚，$\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ 由真实的到达时间相减得到。下面的对照表列出 ideal 与 propagated 两种模式的差别——前者假设时钟瞬时到达、只算逻辑延迟，后者把时钟网络自己的延迟也算进 setup/hold。</figcaption>
+</figure>
+
 ## slack：余量、两种检查与最高频率
 
 <figure markdown>

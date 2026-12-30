@@ -144,6 +144,25 @@ A router does not treat every wire equally; the global priority signal it works 
   <figcaption>The slack of every path from STA is consumed in four places: the timing report sorts by slack and lists the worst N paths; routing feedback turns slack into a net weight $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$, the smaller the slack the larger the weight; the timing preemption test $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$ lets a critical wire take resources from a non-critical one; and rip-up and re-route orders by slack, tearing up the largest first. One slack number, four decisions.</figcaption>
 </figure>
 
+## Halo: why neighbouring wires need room
+
+Spacing is not an aesthetic question but a capacitance one: the closer two wires run, the larger the coupling capacitance, and crosstalk and delay follow it.
+
+<figure markdown>
+  ![Where the halo comes from](../assets/figures/routing/routing-halo-01-origin.webp)
+  <figcaption>On the left, grid-based routing: every wire sits on a track, spacing follows the tracks, and coupling is computable. On the right, gridless routing with variable spacing: a wire may sit anywhere, so the spacing $s$ becomes a continuous variable while coupling capacitance rises as $1/s$ — the more freedom, the more an explicit penalty is needed to push wires apart, or the optimiser will pack them onto the shortest path.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Writing the halo penalty term](../assets/figures/routing/routing-halo-02-cost-term.webp)
+  <figcaption>Add one term to the cost: $\text{cost}(e)=w_{\text{len}}\cdot\text{length}+w_{\text{cong}}\cdot\text{congestion}+w_{\text{halo}}\cdot\text{halo}(e)$, where $\text{halo}(e)=\sum_i 1/\max(s_{\min},s_i)^2$ turns the spacing to each neighbour into a penalty that decays with distance. The footnote gives the two ways tuning fails: too small a $w_{\text{halo}}$ is no constraint at all and wires bunch up; too large and the router would rather detour than come close, degrading both wirelength and congestion.</figcaption>
+</figure>
+
+<figure markdown>
+  ![How the penalty drives the iterations](../assets/figures/routing/routing-halo-03-iteration.webp)
+  <figcaption>The process can be quantified: round 0 has wires squeezed to $s=1.0\,s_{\min}$ with the halo penalty at its highest; round $k$ has them pushed out to $s=1.8\,s_{\min}$ with the penalty falling but still adjusting; at convergence $s\ge 2.5\,s_{\min}$, no spacing violations remain, and $\sum\text{halo}(e)$ decreases monotonically along the iterations. The stopping rule at the bottom: zero spacing violations, or a total cost change below a threshold for $K$ consecutive rounds.</figcaption>
+</figure>
+
 ## Next
 
 The wires are drawn, `route_drc.rpt` is empty, and timing has been re-reported. But this is still an in-process estimate: the router used a simplified RC model and checked only part of the rules. The real verdict comes from an independent signoff flow, in [3.5 Signoff and Handoff](12-signoff.md).

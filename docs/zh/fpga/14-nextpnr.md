@@ -91,6 +91,18 @@ route 更接近图搜索：把互连资源建成一张带容量的图，为每�
   <figcaption>跑完一次就可以把日志对回这张图：你看到的每一段 Info 就是图里的一个方框。</figcaption>
 </figure>
 
+打包这一步决定了后面布线有多难，值得多看两张图。
+
+<figure markdown>
+  ![打包密度：打包阶段的局部属性](../assets/figures/fpga-pack/fpga-pack-01-density.webp)
+  <figcaption>打包在综合之后、布局之前：把 LUT、FF、进位链、MUX 这些细粒度单元塞进 SLICE、IO、EBR、DSP 等基本物理资源（BEL），输出是每个 BEL 里装了哪些逻辑单元；布局才决定每个单元的坐标。密度定义成 $\rho(R)=\text{已占用的 BEL 数}\div\text{区域 }R\text{ 的 BEL 总数}$，也可以按资源分别算 $\rho_{\text{LUT}}$、$\rho_{\text{FF}}$、$\rho_{\text{pin}}$。底注是本图的关键：$\rho_{\text{pin}}$ 往往比 $\rho_{\text{LUT}}$ 更早成为瓶颈——逻辑能塞得很满，可引出的物理引脚是有限的。</figcaption>
+</figure>
+
+<figure markdown>
+  ![引脚瓶颈：为什么打包密度影响布线](../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
+  <figcaption>以 ECP5 的一个 SLICE 为例（数字为示意）：低密度打包 $\rho=0.25$ 时只有一个 LUT 用 F0 引出，其余引脚空闲，布线宽松；高密度打包 $\rho=1.0$ 时四个输出引脚全被占满，四根网线必须从同一个 SLICE 引出。于是 $\text{pin\_density}(R)=\text{从 }R\text{ 引出的网线数}\div\text{pin\_capacity}(R)$ 升高，大量网线从同一小区域涌出，demand/capacity 飙升，成为拥塞热点。</figcaption>
+</figure>
+
 ## 五、读时序报告
 
 布完线，nextpnr 会打印每个时钟域的最差可达频率。输出形态大致如下（数值是示例值，随器件、版本、随机种子变化）：
@@ -183,6 +195,39 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 </figure>
 
 所以读日志时不必去找「谁插了这个 buffer」：`--freq` 不达标之后冒出来的那些缓冲器是工具自己加的。想干预通常改约束或换器件，手工例化原语只留给特殊目的。
+
+## 十、时钟树在工具里怎么搭
+
+时钟不是普通网线，工具对它是单独一趟流水线。
+
+<figure markdown>
+  ![时钟树总体流程](../assets/figures/fpga-clock/fpga-clock-10-clock-pipeline.webp)
+  <figcaption>五个步骤串起来：先做扇出分析，再按阈值决定插不插缓冲器（下一张图展开），然后做资源检查（$\text{used\_bufg}<\text{available\_bufg}$），通过后由布线器把这些缓冲器引导到全局时钟网络（`RouteOptions::network=GlobalClock`），最后 STA 以 propagated 模式计算真实时钟延迟，而不是假设时钟瞬时到达。</figcaption>
+</figure>
+
+<figure markdown>
+  ![扇出分析：按时钟引脚计数](../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
+  <figcaption>扇出不能按「连了几根网线」算，要按「接了几个时钟引脚」算：一个 8 位寄存器的时钟端贡献 8 个扇出，$\text{fanout}=1+8+1=10$。下面的表给出判定——`clk_a` 扇出 10，插；`clk_b` 扇出 3，不插；`clk_mmcm` 扇出只有 1，但目标是 MMCM 输入，仍然插（强制）。</figcaption>
+</figure>
+
+<figure markdown>
+  ![全局缓冲器资源约束检查](../assets/figures/fpga-clock/fpga-clock-12-bufg-resource-check.webp)
+  <figcaption>决定要插之后还要看资源够不够：$\text{available\_bufg}=32$、$\text{used\_bufg}=4$ 时通过；想要第 33 个就越界，工具报 `NO_GLOBAL_BUFFER` 并给出警告。注意它不会悄悄退回普通 fabric 布线——那等于把全局时钟降级成本地网络，偏斜与时序都会失控；出路只有减少时钟域或换更大的器件。</figcaption>
+</figure>
+
+## 十一、MMCM 与时钟域
+
+时钟还可能是 MMCM/PLL 产生的，这时路径比普通时钟多几段。
+
+<figure markdown>
+  ![MMCM/PLL 时钟路径全景](../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)
+  <figcaption>输入侧：`clk_in` 先过 BUFG 再进 CLKIN；输出侧：CLKOUT0 与 CLKOUT1 各自过 BUFG 再上全局网络；反馈侧：CLKFBOUT 回到 CLKFBIN 的这段不插 BUFG，保持直连——反馈路径是用来对齐相位的，插缓冲器只会把相位估错。下面的表把三条路径与「插什么」逐行对应。</figcaption>
+</figure>
+
+<figure markdown>
+  ![相关时钟与无关时钟](../assets/figures/fpga-clock/fpga-clock-14-related-clocks.webp)
+  <figcaption>同一个 MMCM 的两个输出（例如 83.33 MHz 与 166.67 MHz）频率不同但相位固定，属于相关时钟，跨域路径要按 setup/hold 正常检查；不同 MMCM 的输出之间没有固定相位关系，属于无关时钟，工具不能也不该按统一时钟去算，只能交给 CDC 单独检查。</figcaption>
+</figure>
 
 ## 下一步
 

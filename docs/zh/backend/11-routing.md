@@ -144,6 +144,25 @@ report_wire_length
   <figcaption>STA 输出的每条路径 slack 被四处消费：时序报告按 slack 排序，列出最差的 N 条；布线反馈把 slack 变成网线权重 $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$，slack 越小权重越大；时序抢占判据是 $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$，满足时关键线可以抢非关键线的资源；拆线重布按 slack 排序，先拆 slack 大的。同一份 slack，驱动报告、权重、抢占与重布四处决策。</figcaption>
 </figure>
 
+## 光晕：为什么要给邻近的线留空
+
+间距不是审美问题，而是电容问题：两条线靠得越近，耦合电容越大，串扰与延迟都跟着变。
+
+<figure markdown>
+  ![光晕从哪里来](../assets/figures/routing/routing-halo-01-origin.webp)
+  <figcaption>左边是网格布线：每条线被固定在轨道上，间距由轨道决定，耦合量可算；右边是 gridless 的可变间距：线可以放在任意位置，间距 $s$ 变成一个连续变量，而耦合电容随 $1/s$ 上升——自由度越高，越要靠一个显式的惩罚项把线推开，否则优化器会把它们挤在最短路径上。</figcaption>
+</figure>
+
+<figure markdown>
+  ![光晕惩罚项怎么写](../assets/figures/routing/routing-halo-02-cost-term.webp)
+  <figcaption>总代价里加一项：$\text{cost}(e)=w_{\text{len}}\cdot\text{length}+w_{\text{cong}}\cdot\text{congestion}+w_{\text{halo}}\cdot\text{halo}(e)$，其中 $\text{halo}(e)=\sum_i 1/\max(s_{\min},s_i)^2$，把每条邻线的间距折算成一个随距离衰减的罚分。底注给出调参的两种失败：$w_{\text{halo}}$ 太小等于没有约束，线会挤成一束；太大则布线器宁可绕远也不肯靠近，线长与拥塞一起变差。</figcaption>
+</figure>
+
+<figure markdown>
+  ![惩罚项如何推动迭代](../assets/figures/routing/routing-halo-03-iteration.webp)
+  <figcaption>迭代过程可以量化：第 0 轮线被挤到 $s=1.0\,s_{\min}$，halo 罚分最高；第 $k$ 轮线被推开到 $s=1.8\,s_{\min}$，罚分下降但仍在微调；收敛时 $s\ge 2.5\,s_{\min}$，没有间距违例，$\sum\text{halo}(e)$ 沿迭代单调下降。终止条件写在最下面：间距违例数为零，或连续 $K$ 轮总代价变化小于阈值。</figcaption>
+</figure>
+
 ## 下一步
 
 线画完了，`route_drc.rpt` 为空，时序也重新报了一遍。但这只是「过程中的估算」：布线器用的是简化 RC 模型，DRC 只查了它自己关心的一部分规则。真正的结论要由独立的签核流程给出，见 [3.5 签核与交付](12-signoff.md)。
