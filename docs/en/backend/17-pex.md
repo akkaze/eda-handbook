@@ -58,6 +58,11 @@ $$t_d \approx \sum_i R_i \cdot \sum_{j\ge i} C_j$$
 
 In those three expressions, the layer, the width $W$, the length $L$, the spacing to neighbours, and the parallel run length beside them are all decided by routing. Change the layer and both $\rho$ and the capacitance per unit length change; widen the wire and $R$ falls while $C_{\text{area}}$ rises; move closer to a neighbour and $C_{\text{coupling}}$ rises. So the delay a router reports internally is only its own estimate; the real number must be extracted from the real geometry.
 
+<figure markdown>
+  ![The metal stack (left) and a cross-section of two wires on one layer (right), with the four dimensions W, T, S and H](../assets/figures/fig-metal-stack.svg)
+  <figcaption markdown="1">Left: the metal stack — layers get thicker towards the top, ILD sits between them, the Si substrate at the bottom; changing layers means a different $\rho$ and a different capacitance per unit area. Right: two wires on the same layer — resistance depends only on width $W$ and thickness $T$, capacitance to ground on the distance $H$ to the layers above and below, and coupling capacitance on the spacing $S$. Extraction is exactly this: plug the numbers measured off the layout into the expressions above.</figcaption>
+</figure>
+
 !!! note "Why coupling capacitance is listed separately"
     $C_{\text{coupling}}$ does not go to ground, it connects two wires: when the neighbour switches, charge is pushed back and forth on this wire and its delay stretches or shrinks. That is where crosstalk (SI) comes from, and why SI needs a SPEF **with** coupling capacitance rather than a ground-only simplification.
 
