@@ -221,7 +221,11 @@ CTS 干的事说白了是「用缓冲器把一棵树搭出来」，所以先把�
 
 <figure markdown>
   ![STA 里的时钟偏斜：propagated 模式](../assets/figures/clock/clock-tree-04-propagated-skew.webp)
-  <figcaption markdown="1">做完 CTS，STA 必须切到 propagated 模式：时钟沿不再按理想波形假设，而是从时钟源沿实际缓冲器与线延迟算到每个触发器的时钟引脚，$\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ 由真实的到达时间相减得到。下面的对照表列出 ideal 与 propagated 两种模式的差别——前者假设时钟瞬时到达、只算逻辑延迟，后者把时钟网络自己的延迟也算进 setup/hold。</figcaption>
+  <figcaption markdown="1">做完 CTS 后 STA 必须切到 propagated 模式，下方对照两种模式。
+
+  - 时钟沿不再按理想波形假设，而是从时钟源沿实际缓冲器与线延迟算到每个触发器的时钟引脚，$\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ 由真实的到达时间相减得到。
+  - 下面的对照表列出 ideal 与 propagated 两种模式的差别——前者假设时钟瞬时到达、只算逻辑延迟，后者把时钟网络自己的延迟也算进 setup/hold。
+  </figcaption>
 </figure>
 
 ## slack：余量、两种检查与最高频率
@@ -233,7 +237,12 @@ CTS 干的事说白了是「用缓冲器把一棵树搭出来」，所以先把�
 
 <figure markdown>
   ![两种检查，两种 slack](../assets/figures/sta/slack-02-setup-hold.webp)
-  <figcaption markdown="1">setup 用最慢路径算 $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$：为负说明信号来不及在捕获沿之前稳定。hold 用最快路径算 $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$：为负说明新值来得太快、旧值尚未锁稳。两个公式的方向正好相反，所以时序模型必须同时提供 max_delay 与 min_delay。</figcaption>
+  <figcaption markdown="1">setup 与 hold 两种检查各用一条公式，方向正好相反。
+
+  - setup 用最慢路径算 $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$：为负说明信号来不及在捕获沿之前稳定。
+  - hold 用最快路径算 $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$：为负说明新值来得太快、旧值尚未锁稳。
+  - 两个公式的方向正好相反，所以时序模型必须同时提供 max_delay 与 min_delay。
+  </figcaption>
 </figure>
 
 <figure markdown>
@@ -243,7 +252,12 @@ CTS 干的事说白了是「用缓冲器把一棵树搭出来」，所以先把�
 
 <figure markdown>
   ![从 slack 到最高频率](../assets/figures/sta/slack-04-fmax.webp)
-  <figcaption markdown="1">四条路径的 slack 摆在一起，最负的那条就是关键路径（图中的 path C，slack 为负）。由 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 代入它得到 $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$，再由 $f_{\max}=1/T_{\min}$ 得到整个设计的最高频率——一个设计的 fmax 由 slack 最差的那条路径单独决定。</figcaption>
+  <figcaption markdown="1">四条路径的 slack 对比，由最负的一条推出整个设计的 fmax。
+
+  - 四条路径的 slack 摆在一起，最负的那条就是关键路径（图中的 path C，slack 为负）。
+  - 由 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 代入它得到 $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$，再由 $f_{\max}=1/T_{\min}$ 得到整个设计的最高频率。
+  - 一个设计的 fmax 由 slack 最差的那条路径单独决定。
+  </figcaption>
 </figure>
 
 ## 下一步

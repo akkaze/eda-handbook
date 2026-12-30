@@ -13,7 +13,9 @@ mkdir -p docs/zh/assets/figures docs/en/assets/figures
 
 for f in figures/*.typ; do
   name="$(basename "$f" .typ)"
+  # style.typ 与 schematic.typ 是公共模块（只有函数，没有页面内容），不单独出图
   [ "$name" = "style" ] && continue
+  [ "$name" = "schematic" ] && continue
   "$TYPST" compile --root . "$f" "docs/zh/assets/figures/${name}.svg"
   cp "docs/zh/assets/figures/${name}.svg" "docs/en/assets/figures/${name}.svg"
 done

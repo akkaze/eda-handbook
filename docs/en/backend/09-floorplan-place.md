@@ -94,12 +94,24 @@ Analytic placement gives the global view and annealing the local one; in an impl
 
 <figure markdown>
   ![Three placement stages: analytic, annealing, threshold accepting](../assets/figures/place/anneal-01-three-stages.webp)
-  <figcaption markdown="1">B1 global analytic placement solves the continuous optimisation $\min\sum_e w_e\cdot\text{HPWL}(e)$ to get each cell's rough region quickly; B2 simulated annealing accepts worse solutions with probability $P=\exp(-\Delta C/T)$ and converges as the temperature falls with $T_{k+1}=\alpha\cdot T_k$; B3 threshold-accepting refinement (Wander) deterministically accepts moves with $\Delta C\le\theta$ for a final pass that avoids annealing prematurely. On the right is the placement cost shared by all three: $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$, where the timing weight $w_c$ comes from critical-path slack.</figcaption>
+  <figcaption markdown="1">The three placement stages, with the placement cost they all share on the right.
+
+  - B1 global analytic placement solves the continuous optimisation $\min\sum_e w_e\cdot\text{HPWL}(e)$ to get each cell's rough region quickly.
+  - B2 simulated annealing accepts worse solutions with probability $P=\exp(-\Delta C/T)$ and converges as the temperature falls with $T_{k+1}=\alpha\cdot T_k$.
+  - B3 threshold-accepting refinement (Wander) deterministically accepts moves with $\Delta C\le\theta$ for a final pass that avoids annealing prematurely.
+  - The cost on the right is $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$, where the timing weight $w_c$ comes from critical-path slack.
+  </figcaption>
 </figure>
 
 <figure markdown>
   ![The simulated annealing inner loop](../assets/figures/place/anneal-02-inner-loop.webp)
-  <figcaption markdown="1">Each inner step: pick a random cell, move it to a random new position, and compute $\Delta C=C(S')-C(S)$; accept outright if $\Delta C\le0$, otherwise accept with probability $P=\exp(-\Delta C/T)$ — that is what lets annealing escape a local optimum. After the inner steps are exhausted the temperature drops by $T\leftarrow\alpha\cdot T$ ($\alpha\approx0.95$), and the run ends at $T<T_{\min}$ or after no improvement for a long stretch. The three parameters on the right: $T_0$ chosen for an initial acceptance rate near 0.8, $T_{\min}$ the stopping temperature, and $N_{\text{inner}}$ the inner steps per temperature.</figcaption>
+  <figcaption markdown="1">One step of the annealing inner loop, with its three parameters on the right.
+
+  - Each inner step picks a random cell, moves it to a random new position, and computes $\Delta C=C(S')-C(S)$.
+  - It accepts outright if $\Delta C\le0$, otherwise accepts with probability $P=\exp(-\Delta C/T)$ — that is what lets annealing escape a local optimum.
+  - After the inner steps are exhausted the temperature drops by $T\leftarrow\alpha\cdot T$ ($\alpha\approx0.95$), and the run ends at $T<T_{\min}$ or after no improvement for a long stretch.
+  - The three parameters on the right: $T_0$ chosen for an initial acceptance rate near 0.8, $T_{\min}$ the stopping temperature, and $N_{\text{inner}}$ the inner steps per temperature.
+  </figcaption>
 </figure>
 
 <figure markdown>
@@ -164,7 +176,13 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
 
 <figure markdown>
   ![An example: how placement affects routing](../assets/figures/place/place-impact-01-example.webp)
-  <figcaption markdown="1">One netlist, three placements: A is compact with $HPWL=2$ and almost no expansion, so it routes directly; B is spread out with $HPWL=4$, twice A; C is packed densely, so wires pour out of one small region (demand=12, capacity=4, congestion ratio 3) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in. The half-perimeter metric is at the bottom: $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$; the larger it is, the larger the heuristic $h$ and the more nodes the open set expands.</figcaption>
+  <figcaption markdown="1">One netlist under three placements, with the half-perimeter metric at the bottom.
+
+  - A is compact with $HPWL=2$ and almost no expansion, so it routes directly.
+  - B is spread out with $HPWL=4$, twice A.
+  - C is packed densely, so wires pour out of one small region (demand=12, capacity=4, congestion ratio 3) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in.
+  - The metric at the bottom is $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$; the larger it is, the larger the heuristic $h$ and the more nodes the open set expands.
+  </figcaption>
 </figure>
 
 <figure markdown>

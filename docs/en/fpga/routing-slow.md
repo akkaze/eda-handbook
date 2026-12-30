@@ -33,7 +33,14 @@ On the placement side the work unfolds into four steps, from global planning dow
 
 <figure markdown>
   ![reticle placement: from global planning to local annealing](../assets/figures/reticle/reticle-30-placement-stages.webp)
-  <figcaption markdown="1">Four rows, four jobs: global placement solves the continuous optimisation analytically to get rough regions quickly and offers deterministic descent; simulated annealing moves cells at random, evaluates the cost change, and accepts worse solutions with some probability to escape local optima, with half-perimeter wirelength HPWL as the cost, converging from global exploration to a local optimum as the temperature falls; threshold accepting differs from probabilistic acceptance in that it only takes moves within a threshold deterministically, enabled by `--place-refine wander`, as a final touch-up before the last placement round; and timing-driven placement folds clock paths, clock skew, and multicycle constraints into the placement estimate so critical paths are optimised first. The bottom row is the execution order of those four steps.</figcaption>
+  <figcaption markdown="1">Four rows for the four placement jobs, with their execution order at the bottom.
+
+  - Global placement solves the continuous optimisation analytically to get rough regions quickly and offers deterministic descent.
+  - Simulated annealing moves cells at random, evaluates the cost change, and accepts worse solutions with some probability to escape local optima, with half-perimeter wirelength HPWL as the cost, converging from global exploration to a local optimum as the temperature falls.
+  - Threshold accepting differs from probabilistic acceptance in that it only takes moves within a threshold deterministically, enabled by `--place-refine wander`, as a final touch-up before the last placement round.
+  - Timing-driven placement folds clock paths, clock skew, and multicycle constraints into the placement estimate so critical paths are optimised first.
+
+  </figcaption>
 </figure>
 
 Routing is a loop, and three of the four causes below explain why that loop is slow.
@@ -108,7 +115,14 @@ Inside the loop are four moves: PathFinder-style negotiated congestion on top, A
 
 <figure markdown>
   ![reticle routing: negotiated congestion and rip-up](../assets/figures/reticle/reticle-31-routing-loop.webp)
-  <figcaption markdown="1">PathFinder-style negotiated congestion on top and A\* searching concrete paths below, in a four-step loop: build the Steiner tree → A\* path search → congestion cost update → rip-up and re-route, iterating until there are no conflicts. The left note explains negotiation: early iterations allow nets to overuse shared resources, and the cost of congested resources rises with each iteration, forcing later searches onto looser paths. The right note explains rip-up: when a net cannot be routed, or a critical net needs resources that are taken, unimportant nets are torn up so the critical one goes first, and the torn-up nets rejoin the queue with a retry cap that guarantees termination. Footnotes: the Steiner tree builds an approximately optimal shortest connection tree for multi-pin nets, and A\* with Gridless mode supports gridless routing, generating torn-up routes from an occupancy map and spacing rules.</figcaption>
+  <figcaption markdown="1">A four-step routing loop, with PathFinder-style negotiation on top and A\* searching concrete paths.
+
+  - The loop has four steps: build the Steiner tree → A\* path search → congestion cost update → rip-up and re-route, iterating until there are no conflicts.
+  - The left note explains negotiation: early iterations allow nets to overuse shared resources, and the cost of congested resources rises with each iteration, forcing later searches onto looser paths.
+  - The right note explains rip-up: when a net cannot be routed, or a critical net needs resources that are taken, unimportant nets are torn up so the critical one goes first, and the torn-up nets rejoin the queue with a retry cap that guarantees termination.
+  - Footnotes: the Steiner tree builds an approximately optimal shortest connection tree for multi-pin nets, and A\* with Gridless mode supports gridless routing, generating torn-up routes from an occupancy map and spacing rules.
+
+  </figcaption>
 </figure>
 
 <figure markdown>

@@ -29,7 +29,14 @@ $$q^{(n+1)} = f\big(q^{(n)}, x^{(n)}\big)$$
 
 <figure markdown>
   ![统一设计 IR：前端生产、IR、后端消费](../assets/figures/reticle/reticle-21-frontend-ir.webp)
-  <figcaption markdown="1">左侧两条前端都走同一条路：verilog / vhdl 前端各自「词法 → 语法 → 语义 → 细化」，汇入中间的统一设计 IR。IR 的中心是 `Design = Module 的 arena`（带可选 top），里面并列八类节点：Net / NetId、Memory / MemoryId、Expr /、Instance / InstanceId、MetainfoId、ProcessId、Cell / CellId，每类各带自己的类型化值。右侧是消费方：sim、synth、formal、timing、fpga、viewer、cache。底注两点：混合语言设计无需特殊处理（你仿真的就是我所综合的）；arena + Copy id 让克隆、序列化、差分比较都便宜，也是增量编译的基础。</figcaption>
+  <figcaption markdown="1">统一设计 IR：左侧两条前端汇入，右侧是取用它的消费方。
+
+  - 左侧两条前端都走同一条路：verilog / vhdl 前端各自「词法 → 语法 → 语义 → 细化」，汇入中间的统一设计 IR。
+  - IR 的中心是 `Design = Module 的 arena`（带可选 top），里面并列八类节点：Net / NetId、Memory / MemoryId、Expr /、Instance / InstanceId、MetainfoId、ProcessId、Cell / CellId，每类各带自己的类型化值。
+  - 右侧是消费方：sim、synth、formal、timing、fpga、viewer、cache。
+  - 底注两点：混合语言设计无需特殊处理（你仿真的就是我所综合的）；arena + Copy id 让克隆、序列化、差分比较都便宜，也是增量编译的基础。
+
+  </figcaption>
 </figure>
 
 所以本书只讲 Verilog-2005，并不妨碍你读 VHDL 代码：两者在一个前端之后是同一种东西。

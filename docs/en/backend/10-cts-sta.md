@@ -221,7 +221,11 @@ What CTS really does is build a tree out of buffers, so start by looking at the 
 
 <figure markdown>
   ![Clock skew in STA: propagated mode](../assets/figures/clock/clock-tree-04-propagated-skew.webp)
-  <figcaption markdown="1">Once CTS is done, STA has to switch to propagated mode: the clock edge is no longer assumed ideal but traced from the clock source through real buffers and wire delay to each flip-flop's clock pin, so $\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ comes from actual arrival times. The comparison table below lists the difference between ideal and propagated modes — the first assumes the clock arrives instantly and counts only logic delay, the second folds the clock network's own delay into setup and hold.</figcaption>
+  <figcaption markdown="1">After CTS, STA must switch to propagated mode; the table below compares it with ideal mode.
+
+  - The clock edge is no longer assumed ideal but traced from the clock source through real buffers and wire delay to each flip-flop's clock pin, so $\text{skew}=t_{\text{clk,capture}}-t_{\text{clk,launch}}$ comes from actual arrival times.
+  - The comparison table below lists the difference between ideal and propagated modes — the first assumes the clock arrives instantly and counts only logic delay, the second folds the clock network's own delay into setup and hold.
+  </figcaption>
 </figure>
 
 ## Slack: margin, two checks, and the top frequency
@@ -233,7 +237,12 @@ What CTS really does is build a tree out of buffers, so start by looking at the 
 
 <figure markdown>
   ![Two checks, two slacks](../assets/figures/sta/slack-02-setup-hold.webp)
-  <figcaption markdown="1">Setup uses the slowest path: $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$, negative meaning the data cannot settle before the capture edge. Hold uses the fastest path: $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$, negative meaning the new value comes too early while the old one is not yet held. The two formulas point in opposite directions, which is why a timing model must supply both max_delay and min_delay.</figcaption>
+  <figcaption markdown="1">The setup and hold checks, each with its own formula pointing the other way.
+
+  - Setup uses the slowest path: $\text{slack}_{\text{setup}}=\text{required}_{\text{setup}}-\text{arrival}_{\max}$, negative meaning the data cannot settle before the capture edge.
+  - Hold uses the fastest path: $\text{slack}_{\text{hold}}=\text{arrival}_{\min}-\text{required}_{\text{hold}}$, negative meaning the new value comes too early while the old one is not yet held.
+  - The two formulas point in opposite directions, which is why a timing model must supply both max_delay and min_delay.
+  </figcaption>
 </figure>
 
 <figure markdown>
@@ -243,7 +252,12 @@ What CTS really does is build a tree out of buffers, so start by looking at the 
 
 <figure markdown>
   ![From slack to the top frequency](../assets/figures/sta/slack-04-fmax.webp)
-  <figcaption markdown="1">Four paths laid out by slack: the most negative one is the critical path (path C here). Substituting it into $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ gives $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$, and $f_{\max}=1/T_{\min}$ then gives the frequency of the whole design — a design's fmax is decided by its single worst path.</figcaption>
+  <figcaption markdown="1">Four paths compared by slack, with the worst one settling the design's fmax.
+
+  - The most negative of the four paths laid out by slack is the critical path (path C here).
+  - Substituting it into $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ gives $T_{\min}=T_{\text{clk}}+0.3\ \text{ns}$, and $f_{\max}=1/T_{\min}$ then gives the frequency of the whole design.
+  - A design's fmax is decided by its single worst path.
+  </figcaption>
 </figure>
 
 ## Next

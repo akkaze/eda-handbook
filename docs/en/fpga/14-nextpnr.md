@@ -162,19 +162,35 @@ Packing decides how hard the later routing will be, so it is worth two more figu
 
 <figure markdown>
   ![Packing density: a local property of the packing stage](../assets/figures/fpga-pack/fpga-pack-01-density.webp)
-  <figcaption markdown="1">Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates. Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$. The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.</figcaption>
+  <figcaption markdown="1">Where packing sits, what it emits, how density is defined, and the pin bottleneck.
+
+  - Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates.
+  - Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$.
+  - The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.
+  </figcaption>
 </figure>
 
 <figure markdown>
   ![The pin bottleneck: why packing density affects routing](../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
-  <figcaption markdown="1">One ECP5 SLICE as the example (numbers illustrative): at low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose; at $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE. Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.</figcaption>
+  <figcaption markdown="1">One ECP5 SLICE (numbers illustrative) showing how pin density becomes a hot spot.
+
+  - At low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose.
+  - At $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE.
+  - Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.
+  </figcaption>
 </figure>
 
 The next two figures show why more density is not always better, and how much one netlist can differ between two packings.
 
 <figure markdown>
   ![The two faces of packing density: too sparse and too dense both hurt](../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
-  <figcaption markdown="1">Three bands: too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up; moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly; too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing. The packing objective constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.</figcaption>
+  <figcaption markdown="1">Three density bands, plus the packing objective that binds area, wirelength, and congestion.
+
+  - Too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up.
+  - Moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly.
+  - Too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing.
+  - The packing objective at the bottom constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.
+  </figcaption>
 </figure>
 
 <figure markdown>

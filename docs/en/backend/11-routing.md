@@ -180,14 +180,26 @@ A router does not treat every wire equally; the global priority signal it works 
 
 <figure markdown>
   ![Slack is the routing engine's global priority signal](../assets/figures/sta/slack-05-routing-priority.webp)
-  <figcaption markdown="1">The slack of every path from STA is consumed in four places: the timing report sorts by slack and lists the worst N paths; routing feedback turns slack into a net weight $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$, the smaller the slack the larger the weight; the timing preemption test $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$ lets a critical wire take resources from a non-critical one; and rip-up and re-route orders by slack, tearing up the largest first. One slack number, four decisions.</figcaption>
+  <figcaption markdown="1">One slack number from STA is consumed in four places.
+
+  - The timing report sorts by slack and lists the worst N paths.
+  - Routing feedback turns slack into a net weight $w_e=1+\beta/\max(\varepsilon,\text{slack}_e)$, the smaller the slack the larger the weight.
+  - The timing preemption test $\text{slack}_{\text{crit}}+\text{margin}<\text{slack}_{\text{norm}}$ lets a critical wire take resources from a non-critical one.
+  - Rip-up and re-route orders by slack, tearing up the largest first.
+  </figcaption>
 </figure>
 
 Beyond ordering and weighting, the same slack also acts as the feedback signal in the loop.
 
 <figure markdown>
   ![The timing feedback loop](../assets/figures/routing/feedback-01-slack-loop.webp)
-  <figcaption markdown="1">Once placement and routing produce a result, real wire and cell delays are extracted and every path's $\text{slack}=T_{\text{req}}-T_{\text{arr}}$ is computed; as long as critical paths have negative slack, net weights are raised by $w_e=1+\beta\cdot(1/\max(\varepsilon,\text{slack}_e))$ and fed back into the placement cost $C$ and A\*'s $h(n)$, then placement and routing run again until everything is non-negative and timing is declared closed. Footnotes: $\beta$ sets the timing-driven strength, $\varepsilon$ prevents division by zero, and only negative or tightest paths get extra weight.</figcaption>
+  <figcaption markdown="1">The timing feedback loop: slack is recomputed, weights are raised, and the loop runs again.
+
+  - Once placement and routing produce a result, real wire and cell delays are extracted and every path's $\text{slack}=T_{\text{req}}-T_{\text{arr}}$ is computed.
+  - As long as critical paths have negative slack, net weights are raised by $w_e=1+\beta\cdot(1/\max(\varepsilon,\text{slack}_e))$ and fed back into the placement cost $C$ and A\*'s $h(n)$.
+  - Placement and routing then run again until everything is non-negative and timing is declared closed.
+  - Footnotes: $\beta$ sets the timing-driven strength, $\varepsilon$ prevents division by zero, and only negative or tightest paths get extra weight.
+  </figcaption>
 </figure>
 
 ## Halo: why neighbouring wires need room
@@ -201,7 +213,12 @@ Spacing is not an aesthetic question but a capacitance one: the closer two wires
 
 <figure markdown>
   ![Writing the halo penalty term](../assets/figures/routing/routing-halo-02-cost-term.webp)
-  <figcaption markdown="1">Add one term to the cost: $\text{cost}(e)=w_{\text{len}}\cdot\text{length}+w_{\text{cong}}\cdot\text{congestion}+w_{\text{halo}}\cdot\text{halo}(e)$, where $\text{halo}(e)=\sum_i 1/\max(s_{\min},s_i)^2$ turns the spacing to each neighbour into a penalty that decays with distance. The footnote gives the two ways tuning fails: too small a $w_{\text{halo}}$ is no constraint at all and wires bunch up; too large and the router would rather detour than come close, degrading both wirelength and congestion.</figcaption>
+  <figcaption markdown="1">How the halo penalty is written, and the two ways tuning it fails.
+
+  - Add one term to the cost: $\text{cost}(e)=w_{\text{len}}\cdot\text{length}+w_{\text{cong}}\cdot\text{congestion}+w_{\text{halo}}\cdot\text{halo}(e)$.
+  - The term $\text{halo}(e)=\sum_i 1/\max(s_{\min},s_i)^2$ turns the spacing to each neighbour into a penalty that decays with distance.
+  - The footnote gives the two ways tuning fails: too small a $w_{\text{halo}}$ is no constraint at all and wires bunch up; too large and the router would rather detour than come close, degrading both wirelength and congestion.
+  </figcaption>
 </figure>
 
 <figure markdown>
@@ -237,19 +254,37 @@ Congestion is not a synonym for "routing failed"; it is a bill that arrives in l
 
 <figure markdown>
   ![Negotiated congestion: prices instead of prohibitions](../assets/figures/routing/negotiate-01-price.webp)
-  <figcaption markdown="1">Each resource $n$ keeps three quantities: $\text{usage}(n)$ nets currently on it, $\text{cap}(n)$ its capacity, and $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$. The cost is $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$, where $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ accumulates history and $p(n)=1+\gamma\cdot\text{over}(n)$ is the present penalty. Round 0 lets all three nets crowd n5 ($over=3$); rounds 1–2 raise the price and e2 re-routes itself; by round 3 it converges to $over=0$. The footnote is tuning experience: too small a $\mu$ converges slowly, too large pushes wires away from sensible regions too early, and $\gamma$ sets the immediate penalty strength.</figcaption>
+  <figcaption markdown="1">Negotiated congestion prices resources instead of prohibiting them.
+
+  - Each resource $n$ keeps three quantities: $\text{usage}(n)$ nets currently on it, $\text{cap}(n)$ its capacity, and $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$.
+  - The cost is $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$, where $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ accumulates history and $p(n)=1+\gamma\cdot\text{over}(n)$ is the present penalty.
+  - Round 0 lets all three nets crowd n5 ($over=3$); rounds 1–2 raise the price and e2 re-routes itself; by round 3 it converges to $over=0$.
+  - The footnote is tuning experience: too small a $\mu$ converges slowly, too large pushes wires away from sensible regions too early, and $\gamma$ sets the immediate penalty strength.
+  </figcaption>
 </figure>
 
 <figure markdown>
   ![A worked example converging in two rounds](../assets/figures/routing/negotiate-02-example.webp)
-  <figcaption markdown="1">A computable 3×3 example: $\text{cap}=1$, $b=1$, $\mu=0.5$, $\gamma=1$, routing in priority order e3 → e2 → e1. Round 0 allows the conflict, so e2 lands on n5 and $over=1$ is not yet converged; then $h(n5)=0+0.5\times1=0.5$, $p(n5)=1+1\times1=2$, $\text{cost}(n5)=(1+0.5)\times2=3$, and in round 1 e2 detours, giving $over=0$. One sentence at the bottom: negotiation never forbids e2 from using n5, it only raises the price from 1 to 3 and lets e2 do its own arithmetic.</figcaption>
+  <figcaption markdown="1">A computable 3×3 worked example that converges in two rounds.
+
+  - The parameters are $\text{cap}=1$, $b=1$, $\mu=0.5$, $\gamma=1$, with routing in priority order e3 → e2 → e1.
+  - Round 0 allows the conflict, so e2 lands on n5 and $over=1$ is not yet converged.
+  - Then $h(n5)=0+0.5\times1=0.5$, $p(n5)=1+1\times1=2$, $\text{cost}(n5)=(1+0.5)\times2=3$, and in round 1 e2 detours, giving $over=0$.
+  - One sentence at the bottom: negotiation never forbids e2 from using n5, it only raises the price from 1 to 3 and lets e2 do its own arithmetic.
+  </figcaption>
 </figure>
 
 Written as a flow chart, negotiated congestion is the PathFinder scheme.
 
 <figure markdown>
   ![Negotiated congestion (PathFinder)](../assets/figures/routing/negotiate-03-pathfinder-flow.webp)
-  <figcaption markdown="1">Initialise $h(n)=0$, $p(n)=1$, $\text{usage}(n)=0$; run A\* for every net with cost $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$; tally $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$; if everything is zero routing succeeded, otherwise update history and present cost with $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ and $p(n)=1+\gamma\cdot\text{over}(n)$ and go round again until convergence or the iteration limit. The footer fixes the four symbols: $b$ base cost, $h$ historical congestion, $p$ present penalty, $u$ usage, $c$ capacity.</figcaption>
+  <figcaption markdown="1">The PathFinder flow: initialise, run A\*, tally overuse, then raise prices until it converges.
+
+  - Initialise $h(n)=0$, $p(n)=1$, $\text{usage}(n)=0$.
+  - Run A\* for every net with cost $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$; tally $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$.
+  - If everything is zero routing succeeded, otherwise update history and present cost with $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ and $p(n)=1+\gamma\cdot\text{over}(n)$ and go round again until convergence or the iteration limit.
+  - The footer fixes the four symbols: $b$ base cost, $h$ historical congestion, $p$ present penalty, $u$ usage, $c$ capacity.
+  </figcaption>
 </figure>
 
 ## Rip-up and preemption: when to break things
@@ -258,7 +293,13 @@ Negotiation waits a round and lets the net re-route itself; when a critical net 
 
 <figure markdown>
   ![Rip-up and re-route: freeing resources directly](../assets/figures/routing/ripup-01-overview.webp)
-  <figcaption markdown="1">Four steps: a critical net has nowhere to go → compare criticality $\text{priority}(e)=1/\max(\varepsilon,\text{slack}_e)$ (the smaller the slack, the more critical, the later it is torn up) → tear up the blocking net $e_b$ and put it back in the queue → handle cascades ($e_b$'s new path may in turn displace $e_d$), with a retry cap $N_{\text{cap}}$ to guarantee termination. The comparison at the top matters: negotiation is soft, global, and across rounds; rip-up is hard, local, and immediate.</figcaption>
+  <figcaption markdown="1">Rip-up and re-route in four steps, and how it differs from negotiation.
+
+  - A critical net has nowhere to go → compare criticality $\text{priority}(e)=1/\max(\varepsilon,\text{slack}_e)$ (the smaller the slack, the more critical, the later it is torn up).
+  - Tear up the blocking net $e_b$ and put it back in the queue.
+  - Handle cascades ($e_b$'s new path may in turn displace $e_d$), with a retry cap $N_{\text{cap}}$ to guarantee termination.
+  - The comparison at the top matters: negotiation is soft, global, and across rounds; rip-up is hard, local, and immediate.
+  </figcaption>
 </figure>
 
 <figure markdown>
@@ -268,14 +309,25 @@ Negotiation waits a round and lets the net re-route itself; when a critical net 
 
 <figure markdown>
   ![A timing-driven preemption example](../assets/figures/routing/preempt-01-example.webp)
-  <figcaption markdown="1">The test is $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$ with margin 0.2 ns in the example. Case one: the critical net e3 has slack −0.8 ns and the non-critical e2 +1.5 ns, so $-0.8+0.2=-0.6<1.5$ holds and e3 keeps n5 while e2 may not preempt. Case two: e3 is not violating but already tight, and $0.1+0.2=0.3<2.0$ holds as well, so e2 is torn up to let e3 keep the short path. The footnote corrects a common misunderstanding: preemption protects the net that is already violating (or about to), it does not let a non-critical net steal from it.</figcaption>
+  <figcaption markdown="1">Timing-driven preemption: one test, two cases, and a corrected misunderstanding.
+
+  - The test is $\text{slack}(e_{\text{crit}})+\text{margin}<\text{slack}(e_{\text{norm}})$ with margin 0.2 ns in the example.
+  - Case one: the critical net e3 has slack −0.8 ns and the non-critical e2 +1.5 ns, so $-0.8+0.2=-0.6<1.5$ holds and e3 keeps n5 while e2 may not preempt.
+  - Case two: e3 is not violating but already tight, and $0.1+0.2=0.3<2.0$ holds as well, so e2 is torn up to let e3 keep the short path.
+  - The footnote corrects a common misunderstanding: preemption protects the net that is already violating (or about to), it does not let a non-critical net steal from it.
+  </figcaption>
 </figure>
 
 The full search for a single net becomes a chain of decisions.
 
 <figure markdown>
   ![A\* search for one net and rip-up](../assets/figures/routing/ripup-03-astar-flow.webp)
-  <figcaption markdown="1">The pending net is first collapsed into a Steiner tree topology over its pins, then A\* runs on each tree edge with $f(n)=g(n)+h(n)$ and $h(n)$ the Manhattan distance as the lower bound. Find a path and $\text{usage}(n)$ increments and work continues; find none and rip-up starts — the non-critical nets blocking it are torn up and put back in the search queue, with retries bounded by $N_{\text{cap}}$. The Gridless note at the bottom left adds that without a grid every candidate bend also needs a spacing halo term $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$.</figcaption>
+  <figcaption markdown="1">The full search for a single net: A\* finds a path, rip-up starts when it cannot.
+
+  - The pending net is first collapsed into a Steiner tree topology over its pins, then A\* runs on each tree edge with $f(n)=g(n)+h(n)$ and $h(n)$ the Manhattan distance as the lower bound.
+  - Find a path and $\text{usage}(n)$ increments and work continues; find none and rip-up starts — the non-critical nets blocking it are torn up and put back in the search queue, with retries bounded by $N_{\text{cap}}$.
+  - The Gridless note at the bottom left adds that without a grid every candidate bend also needs a spacing halo term $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$.
+  </figcaption>
 </figure>
 
 ## Steiner trees and A\*: topology first, paths second
@@ -284,7 +336,13 @@ A multi-pin net answers two questions at once — what shape to build (topology)
 
 <figure markdown>
   ![Steiner tree and A\*: a two-layer division of labour](../assets/figures/routing/steiner-01-division.webp)
-  <figcaption markdown="1">The Steiner tree owns the topological skeleton: input is all pin coordinates, output is a tree with its tree edges, and the metric is Manhattan distance / HPWL. A\* owns the concrete routing: input is one tree edge's endpoints, the resource graph, and the cost function; output is that edge's actual path; and the metrics are capacity, congestion, delay, and halo. Both "one alone does not work" notes are explicit: A\* alone needs $O(n^2)$ pairwise searches that do not coordinate and readily reuse the same resources, while a Steiner tree alone works in ideal geometric space, knows nothing about capacity or congestion, and can only say the net *should* connect, not that it *can*. The interface between them is the tree edge.</figcaption>
+  <figcaption markdown="1">How the Steiner tree and A\* divide the labour: skeleton on the left, concrete routing on the right.
+
+  - The Steiner tree owns the topological skeleton: input is all pin coordinates, output is a tree with its tree edges, and the metric is Manhattan distance / HPWL.
+  - A\* owns the concrete routing: input is one tree edge's endpoints, the resource graph, and the cost function; output is that edge's actual path; and the metrics are capacity, congestion, delay, and halo.
+  - Both "one alone does not work" notes are explicit: A\* alone needs $O(n^2)$ pairwise searches that do not coordinate and readily reuse the same resources, while a Steiner tree alone works in ideal geometric space, knows nothing about capacity or congestion, and can only say the net *should* connect, not that it *can*.
+  - The interface between them is the tree edge.
+  </figcaption>
 </figure>
 
 <figure markdown>

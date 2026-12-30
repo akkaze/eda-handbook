@@ -162,19 +162,35 @@ route 更接近图搜索：把互连资源建成一张带容量的图，为每�
 
 <figure markdown>
   ![打包密度：打包阶段的局部属性](../assets/figures/fpga-pack/fpga-pack-01-density.webp)
-  <figcaption markdown="1">打包在综合之后、布局之前：把 LUT、FF、进位链、MUX 这些细粒度单元塞进 SLICE、IO、EBR、DSP 等基本物理资源（BEL），输出是每个 BEL 里装了哪些逻辑单元；布局才决定每个单元的坐标。密度定义成 $\rho(R)=\text{已占用的 BEL 数}\div\text{区域 }R\text{ 的 BEL 总数}$，也可以按资源分别算 $\rho_{\text{LUT}}$、$\rho_{\text{FF}}$、$\rho_{\text{pin}}$。底注是本图的关键：$\rho_{\text{pin}}$ 往往比 $\rho_{\text{LUT}}$ 更早成为瓶颈——逻辑能塞得很满，可引出的物理引脚是有限的。</figcaption>
+  <figcaption markdown="1">打包阶段的位置与输出、密度的定义，底注点出引脚瓶颈。
+
+  - 打包在综合之后、布局之前：把 LUT、FF、进位链、MUX 这些细粒度单元塞进 SLICE、IO、EBR、DSP 等基本物理资源（BEL），输出是每个 BEL 里装了哪些逻辑单元；布局才决定每个单元的坐标。
+  - 密度定义成 $\rho(R)=\text{已占用的 BEL 数}\div\text{区域 }R\text{ 的 BEL 总数}$，也可以按资源分别算 $\rho_{\text{LUT}}$、$\rho_{\text{FF}}$、$\rho_{\text{pin}}$。
+  - 底注是本图的关键：$\rho_{\text{pin}}$ 往往比 $\rho_{\text{LUT}}$ 更早成为瓶颈——逻辑能塞得很满，可引出的物理引脚是有限的。
+  </figcaption>
 </figure>
 
 <figure markdown>
   ![引脚瓶颈：为什么打包密度影响布线](../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
-  <figcaption markdown="1">以 ECP5 的一个 SLICE 为例（数字为示意）：低密度打包 $\rho=0.25$ 时只有一个 LUT 用 F0 引出，其余引脚空闲，布线宽松；高密度打包 $\rho=1.0$ 时四个输出引脚全被占满，四根网线必须从同一个 SLICE 引出。于是 $\text{pin\_density}(R)=\text{从 }R\text{ 引出的网线数}\div\text{pin\_capacity}(R)$ 升高，大量网线从同一小区域涌出，demand/capacity 飙升，成为拥塞热点。</figcaption>
+  <figcaption markdown="1">以 ECP5 的一个 SLICE 为例（数字为示意），说明引脚密度如何变成拥塞热点。
+
+  - 低密度打包 $\rho=0.25$ 时只有一个 LUT 用 F0 引出，其余引脚空闲，布线宽松。
+  - 高密度打包 $\rho=1.0$ 时四个输出引脚全被占满，四根网线必须从同一个 SLICE 引出。
+  - 于是 $\text{pin\_density}(R)=\text{从 }R\text{ 引出的网线数}\div\text{pin\_capacity}(R)$ 升高，大量网线从同一小区域涌出，demand/capacity 飙升，成为拥塞热点。
+  </figcaption>
 </figure>
 
 两张图接着说明「密度不是越高越好」，以及同一个网表换一种打包会差多少。
 
 <figure markdown>
   ![打包密度的两面性：太稀和太密都坏](../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
-  <figcaption markdown="1">三档对比：太低（$\rho\approx0.2$）时资源浪费、单元分散，网线变长、HPWL 增大、搜索空间变大，延时跟着上升；适中（$\rho\approx0.6-0.8$）时资源利用率与引脚压力平衡，线长合理、局部拥塞可控，布线协商轮次少、收敛平稳；太高（$\rho\approx1.0$）时引脚成为瓶颈，$over(n)$ 集中在少数区域，协商轮次与拆线重布都变多，时序恶化。底部的打包目标同时约束面积、线长与拥塞：$\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$。</figcaption>
+  <figcaption markdown="1">三档打包密度的对比，底部的打包目标同时约束面积、线长与拥塞。
+
+  - 太低（$\rho\approx0.2$）时资源浪费、单元分散，网线变长、HPWL 增大、搜索空间变大，延时跟着上升。
+  - 适中（$\rho\approx0.6-0.8$）时资源利用率与引脚压力平衡，线长合理、局部拥塞可控，布线协商轮次少、收敛平稳。
+  - 太高（$\rho\approx1.0$）时引脚成为瓶颈，$over(n)$ 集中在少数区域，协商轮次与拆线重布都变多，时序恶化。
+  - 底部的打包目标同时约束面积、线长与拥塞：$\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$。
+  </figcaption>
 </figure>
 
 <figure markdown>

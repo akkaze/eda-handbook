@@ -351,8 +351,12 @@ body {
   margin: 1.4em 0;
   text-align: center;
 }
+/* 高度也要设上限：竖版幻灯片与高卡片图在 PC 上会超过一屏，按 74vh 等比缩；
+   宽高都设 max、宽高 auto，浏览器会按比例取更紧的那一边 */
 .md-typeset figure img {
   max-width: 100%;
+  max-height: 74vh;
+  width: auto;
   height: auto;
 }
 .md-typeset figcaption {
@@ -375,6 +379,21 @@ body {
   border-radius: 0;
   background: none;
   color: inherit;
+}
+/* 图注里的分点列表：图题居中，列表本身要左对齐，否则项目符号与文字一起居中 */
+.md-typeset figcaption ul,
+.md-typeset figcaption ol {
+  display: inline-block;
+  text-align: left;
+  margin: .45em 0 .1em;
+  padding-left: 1.1em;
+}
+.md-typeset figcaption li {
+  margin: .18em 0;
+  line-height: 1.55;
+}
+.md-typeset figcaption li::marker {
+  color: var(--eda-teal-2);
 }
 
 /* 提示块：按类型上色——note 蓝、tip 绿、warning 琥珀，danger 红、quote/example 紫 */
