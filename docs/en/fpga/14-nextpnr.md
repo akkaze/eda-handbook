@@ -249,14 +249,43 @@ The same four stages, two completely different sets of algorithms and file forma
 
 The difference worth remembering is **the clock**: an ASIC clock tree is designed, an FPGA clock network is manufactured in advance. That is why nextpnr has no CTS stage and no `set_clock_uncertainty`.
 
-## 8. How much of the device does this use
+## 8. Placement and routing: who does which part
+
+The last section compared what the *tools* look like. Zoom into the algorithms and the skeletons almost coincide; only one thing really forks — where the resources come from.
+
+<figure markdown>
+  ![The division of labour in place and route: a shared skeleton and two branches](../assets/figures/fig-pnr-split.svg)
+  <figcaption markdown="1">The upper band is the solve skeleton both flows share; below it the two branches split — the left one may only *choose* among resources that already exist, the right one has to *create* the resources as it goes.</figcaption>
+</figure>
+
+- The shared skeleton is five things: a netlist hypergraph view (cell / net / pin), a weighted wirelength objective (HPWL or its quadratic relaxation), A\* routing with history-cost congestion negotiation, a separate legalization stage, and timing-driven weighting of the objective.
+- The simplest form of the timing weight is $W(e)=1+\alpha\sum_{p\ni e}c_p^2$, where $c_p$ is the criticality normalized into $[0,1]$ (nextpnr calls it `getCriticalities()`) and $\alpha$ is on the order of 10. Squaring rather than weighting linearly gives near-critical paths overwhelming weight without lifting every path at once.
+- The FPGA side is three "no"s: no sizing, no buffer insertion (buffers already in the netlist do not count — the router never creates one), no CTS; even DRC degenerates into a single rule — one wire serves one net.
+- That degeneration is also where nextpnr's routing invariants come from: resources are fixed and capacity is 1, so the router must be able to work back from "who took the wire I want" to "who should be ripped up", which is why an arch plugin has to implement calls such as `getConflictingWireWire()`.
+- The ASIC side is three "can"s: it can change drive strength, insert buffers, add metal layers, and build the clock tree with CTS on the spot. The feasible region is not given but expanded by the tool — which is also why ASIC iterations are counted in hours to days.
+
+Lay the two side by side and shared versus specific becomes obvious:
+
+| Dimension | Shared (same algorithms) | FPGA only | ASIC only |
+| --- | --- | --- | --- |
+| Cell view | A hypergraph of cell / net / pin | Cells are device primitives: LUT, FF, BRAM, DSP | Cells are standard cells and macros, hundreds of kinds |
+| Placement objective | Weighted wirelength plus timing weight | Assign to a fixed Bel — an assignment problem | Continuous coordinates snapped to row/site, with sizing alongside |
+| Legality | A separate legalization stage | `isBelLocationValid()`: discrete, finite, arch-defined | Row alignment, macro spacing, density grids |
+| Routing | A\* with history cost and repeated rip-up | Pick a path in a prefabricated wire / pip graph, capacity always 1 | Global plus detailed routing, drawing metal layer by layer, capacity set by track count |
+| Clock | Both feed timing analysis | Prefabricated global network, skew fixed by the architecture | Built by CTS, so useful skew is available |
+| Physical verification | Both must be manufacturable | Implied by "capacity is 1" | Separate DRC / LVS engines |
+| Iteration cost | — | Minutes, so you re-run freely | Hours to days, so trial and error costs money |
+
+So nextpnr's `bindBel` / `bindWire` / `bindPip` have something in common: each occupies a resource that **already exists**. An ASIC tool has no matching "occupy" action, only "create" — **an FPGA picks a route through a maze that was built for it, while an ASIC lays the maze down as it routes.**
+
+## 9. How much of the device does this use
 
 An iCE40 HX8K has 7680 logic cells, 32 blocks of 4 kbit BRAM, and a few PLLs. This handbook's `and_or` synthesizes to two or three LUT4s plus one flip-flop, against a denominator of 7680, so the log will show utilization close to 0%.
 
 !!! tip "Why it barely uses any resources"
     Four lines of RTL describe one 5-input combinational function plus a flip-flop. Five inputs do not fit in one LUT4, so it needs at least two LUT levels — and that is the end of it. With 7680 logic cells the device could hold thousands of such modules. To see what "actually full" looks like, read the utilization and timing reports for a RISC-V soft core such as picorv32.
 
-## 9. Clock resources and automatic buffer insertion
+## 10. Clock resources and automatic buffer insertion
 
 We said above that an FPGA's clock network is manufactured in advance. This section looks at which primitives it is built from, and at when nextpnr inserts buffers for you — every one of these primitives is a fixed resource already present in the device, so the tool only selects and places, it never creates.
 
@@ -291,7 +320,7 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
 
 So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
 
-## 10. How the tool builds the clock tree
+## 11. How the tool builds the clock tree
 
 A clock is not an ordinary net, and the tool runs a separate pipeline for it.
 
@@ -310,7 +339,7 @@ A clock is not an ordinary net, and the tool runs a separate pipeline for it.
   <figcaption markdown="1">After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning. Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.</figcaption>
 </figure>
 
-## 11. MMCMs and clock domains
+## 12. MMCMs and clock domains
 
 The clock may also come out of an MMCM/PLL, which adds a few more segments to the path.
 
