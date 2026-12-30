@@ -23,6 +23,15 @@ A cell arc returns six numbers: rising and falling, each with max_delay, min_del
   <figcaption>Measured values from one DelayModel::Vivado run (device xc7a100tftg256-3): most LUT arcs sit near 0.097 ns with about a quarter in the 0.21–0.25 ns range; flip-flop clk→Q is 0.313–0.393 ns with a 0.027 ns setup; MUXF7/MUXF8 have their own arcs; block RAM clk→out is about 1.846 ns. The magnitudes say it plainly: gate delay is hundreds of picoseconds, while block RAM and cross-layer interconnect are nanosecond class.</figcaption>
 </figure>
 
+## What a path looks like as a circuit
+
+Arcs and tables are abstractions. On silicon, a path is two flip-flops and the chain of gates between them.
+
+<figure markdown>
+  ![One timing path: DFF to logic to DFF](../assets/figures/fig-timing-path.svg)
+  <figcaption>The launch DFF's `q` runs through two AND stages into the capture DFF's `d`. The three delays are $t_{\text{clk}\rightarrow q}$, $t_1$ and $t_2$; add the capture flop's setup time and you have the period floor for this path. `x1` and `x2` are other fan-in — they do not change this path's delay, but every extra gate level adds another $t$, which is exactly the physical reason AOCV derates by logic depth.</figcaption>
+</figure>
+
 ## From arcs to frequency: a three-step derivation
 
 With a number on every arc, what remains is a fixed chain: weight every edge → propagate arrival times forward → propagate required times backward → subtract to get slack → turn slack into period and frequency.

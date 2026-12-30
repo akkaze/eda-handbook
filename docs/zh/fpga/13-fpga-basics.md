@@ -39,6 +39,13 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
   <figcaption>BEL 声明在每个同类型 tile 上实例化为一个 site（如 X3Y5/lc0_lut）；Pip 是 src wire → dst wire 的有向连接，bits 为空表示常开。</figcaption>
 </figure>
 
+把上面四个名词画成电路，就是下面这样：
+
+<figure markdown>
+  ![一个 CLB tile 的内部：LUT4、DFF、PIP 与轨道](../assets/figures/fig-tile-schematic.svg)
+  <figcaption>track_A 进 tile 后先经过一个 PIP（蓝色小方块，可编程开关），再接 LUT4 的输入；LUT4 的输出经内部 wire <code>n</code> 进 DFF，DFF 的 q 再经第二个 PIP 回到 track_Y。track_B/C/D 直接进 LUT 的另外三个输入，clk 走专用网络。LUT 和 DFF 合起来是一个 BEL；两个 PIP 决定这个 tile 的布线可能性，它们的状态就是你的比特流里那几位。</figcaption>
+</figure>
+
 这四层的分工正好对应后面每一步在改什么：综合决定 BEL 里填什么逻辑，布局决定 BEL 放进哪个 tile 的哪个位置，布线决定 Pip 的通断，生成比特流只是把结果翻译成配置位。
 
 ### 从 tile 到图

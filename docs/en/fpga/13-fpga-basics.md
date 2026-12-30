@@ -39,6 +39,13 @@ An FPGA die is not one uniform block; it is cut into regular rectangles called *
   <figcaption>A BEL declaration is instantiated as one site on every tile of its type (e.g. X3Y5/lc0_lut); a Pip is a directed src wire → dst wire connection, and an empty bits list means it is always on.</figcaption>
 </figure>
 
+Drawn as a circuit, those four nouns look like this:
+
+<figure markdown>
+  ![Inside a CLB tile: LUT4, DFF, PIPs and tracks](../assets/figures/fig-tile-schematic.svg)
+  <figcaption>`track_A` enters the tile through a PIP (the small blue square — a programmable switch) and reaches a LUT4 input; the LUT output crosses the internal wire `n` into the DFF, whose `q` returns to `track_Y` through a second PIP. `track_B/C/D` feed the LUT's other three inputs directly, and `clk` arrives on its dedicated network. LUT plus DFF is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.</figcaption>
+</figure>
+
 Those layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides Pip connections, and bitstream generation merely translates the result into configuration bits.
 
 ### From tile to graph

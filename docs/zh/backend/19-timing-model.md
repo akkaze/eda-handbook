@@ -23,6 +23,15 @@ description: 时序图只说明谁连谁，每个延迟数都是查出来的：�
   <figcaption>某次 DelayModel::Vivado 的实测值（器件 xc7a100tftg256-3）：LUT 的多数弧在 0.097 ns 附近，约四分之一落在 0.21–0.25 ns；触发器 clk→Q 在 0.313–0.393 ns、setup 0.027 ns；MUXF7/MUXF8 走独立的弧；块 RAM 的 clk→out 约 1.846 ns。数量级说明：门延迟是几百皮秒，块 RAM 与跨层互连是纳秒级。</figcaption>
 </figure>
 
+## 一条路径在电路上长什么样
+
+弧和表都是抽象说法，落到电路上就是两个寄存器，加中间那串门。
+
+<figure markdown>
+  ![一条时序路径：DFF → 两级逻辑 → DFF](../assets/figures/fig-timing-path.svg)
+  <figcaption>起点 DFF 的 q 穿过两级 AND，进终点 DFF 的 d。三段延迟依次是 $t_{\text{clk}\rightarrow q}$、$t_1$、$t_2$，再叠上终点寄存器的 setup 时间，就是这条路径的周期下界。x1、x2 是别的扇入，不影响这条路径的延迟，但每多一级门就多一段 $t$——这正是 AOCV 按逻辑深度打折的物理来源。</figcaption>
+</figure>
+
 ## 从弧到频率：三步推导
 
 有了每条弧的数，剩下的是一条固定的推导链：给每条边赋权 → 前向算到达时间 → 后向算要求时间 → 相减得 slack → 由 slack 反推周期与频率。
