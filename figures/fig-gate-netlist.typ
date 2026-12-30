@@ -2,7 +2,7 @@
 #import "@preview/cetz:0.3.4": draw
 #import "schematic.typ": card, teal, ink, soft, line-c, muted, blue, body-font
 
-#set page(width: 14cm, height: auto, margin: 0.45cm, fill: white)
+#set page(width: 18cm, height: auto, margin: 0.45cm, fill: white)
 #set text(font: body-font, size: 9pt, fill: ink)
 
 #card(
@@ -11,7 +11,7 @@
   sub: "y = (a & b) | (~c & d)",
   foot: [3 个 nand2 + 1 个 inv + 1 个 dfxtp。中间节点 n1、n2 是综合新造的，RTL 里并不存在。],
 )[
-  #scale(108%, reflow: true)[
+  #scale(145%, reflow: true)[
   #circuiteria.circuit({
     import circuiteria: *
     let g = 1.1pt + teal

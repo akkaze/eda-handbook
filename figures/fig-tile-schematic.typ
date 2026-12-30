@@ -2,7 +2,7 @@
 #import "@preview/cetz:0.3.4": draw
 #import "schematic.typ": card, teal, ink, soft, line-c, muted, blue, body-font
 
-#set page(width: 14cm, height: auto, margin: 0.45cm, fill: white)
+#set page(width: 18cm, height: auto, margin: 0.45cm, fill: white)
 #set text(font: body-font, size: 9pt, fill: ink)
 
 #card(
@@ -11,7 +11,7 @@
   sub: "tile (2,3)",
   foot: [蓝色小方块是 PIP（可编程开关）；LUT4 与 DFF 合起来是一个 BEL，它们的状态就是比特流里那几位],
 )[
-  #scale(96%, reflow: true)[
+  #scale(150%, reflow: true)[
     #circuiteria.circuit({
       import circuiteria: *
       let g = 1.1pt + teal

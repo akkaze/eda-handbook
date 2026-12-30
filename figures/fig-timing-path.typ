@@ -2,7 +2,7 @@
 #import "@preview/cetz:0.3.4": draw
 #import "schematic.typ": card, teal, ink, soft, line-c, muted, blue, danger, body-font
 
-#set page(width: 14cm, height: auto, margin: 0.45cm, fill: white)
+#set page(width: 18cm, height: auto, margin: 0.45cm, fill: white)
 #set text(font: body-font, size: 9pt, fill: ink)
 
 #card(
@@ -11,7 +11,7 @@
   sub: "setup 检查",
   foot: [$T >= t_("clk" arrow.r "q") + t_1 + t_2 + t_("setup")$，x1、x2 是别的扇入，不影响这条路径的延迟],
 )[
-  #scale(112%, reflow: true)[
+  #scale(150%, reflow: true)[
     #circuiteria.circuit({
       import circuiteria: *
       let g = 1.1pt + teal
