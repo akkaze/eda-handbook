@@ -276,6 +276,10 @@ nextpnr-ice40 --hx8k --package ct256 --json and_or.json --pcf and_or.pcf \
 | 物理验证 | 都要求结果可制造 | 隐含在「容量为 1」里 | 独立的 DRC / LVS 引擎 |
 | 迭代成本 | — | 分钟级，敢反复重跑 | 小时到天级，试错要算钱 |
 
+!!! note "参考项目：RustEDA 的 RustROAD，把「ASIC 三个可以」逐条走了一遍"
+    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 的物理实现模块 RustROAD 是纯 Rust 的开源 ASIC 后端，正好可以对着上表右列看：宏布局用确定性模拟退火，代价是 $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$——和 nextpnr 的 placer 同源；标准单元的全局布局换成 ePlace，把「密度均匀」写成静电场 $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$，再合法化到行与槽位；CTS 插时钟缓冲树；resize 与 STA 组成违例驱动的闭环，每轮 upsize、插 buffer、改扇出，局部合法化在微秒级，DRV 清零才交给布线；布线违例拆线重布，另有一个天线外环按 $AR=A_{\text{metal}}/A_{\text{gate}}\le CAR$ 插二极管或跳层。
+    值得盯着看的是这些闭环的退出条件——全都是「清零」，不是「跑够 N 轮」。这正是本章第五节那个 `--timing-allow-fail` 的镜像：FPGA 允许时序不过也先把位流吐出来，ASIC 的闭环不把 DRV 清干净就不往下走。它的文档同时标了边界：全片 detailed routing 尚未签核认证，现阶段是「块内全签核、顶层抽象装配」——所谓「工具能撑开可行域」，撑到哪一层要写清楚。
+
 所以 nextpnr 的 `bindBel` / `bindWire` / `bindPip` 三个动作有共同点：占用的都是**已经存在**的资源。ASIC 工具里没有对应的「占用」，只有「新建」——**FPGA 在造好的迷宫里选路，ASIC 一边选路一边铺迷宫。**
 
 ## 九、这个电路占多少资源
