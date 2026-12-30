@@ -32,22 +32,22 @@ LUT 和 FF 在物理上通常被做成一对，称为**逻辑单元（logic cell
 
 ### 一个 tile 里有什么
 
-FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫一个 **tile**。tile 里放什么由它的类型决定：CLB、IO、BRAM、DSP 各自是不同"房间"。一个 CLB tile 内部可以分成四层：BEL（可编程逻辑块）、WIRE（预置导线）、PIP（可编程开关）、ConfigBit（配置位）。
+FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫一个 **tile**。tile 里放什么由它的类型决定：CLB、IO、BRAM、DSP 各自是不同"房间"。reticle 把这个层次归纳成四个名词：BEL（基本逻辑单元）、Tile（容器）、Pip（可编程开关）、RTBS（比特流容器）。
 
 <figure markdown>
-  ![一个 CLB tile 的四层构成](../assets/figures/fig-tile-anatomy.svg)
-  <figcaption>布局决定哪个 BEL 落在哪个 tile，布线决定哪几根 WIRE 通过 PIP 连通，ConfigBit 是最终写进芯片的那一层。</figcaption>
+  ![BEL、Tile、Pip、RTBS 四个名词](../assets/figures/reticle/reticle-03-four-nouns.webp)
+  <figcaption>BEL 声明在每个同类型 tile 上实例化为一个 site（如 X3Y5/lc0_lut）；Pip 是 src wire → dst wire 的有向连接，bits 为空表示常开。</figcaption>
 </figure>
 
-这四层的分工正好对应后面每一步在改什么：综合决定 BEL 里填什么逻辑，布局决定 BEL 放进哪个 tile 的哪个位置，布线决定 PIP 的通断，生成比特流只是把结果翻译成配置位。
+这四层的分工正好对应后面每一步在改什么：综合决定 BEL 里填什么逻辑，布局决定 BEL 放进哪个 tile 的哪个位置，布线决定 Pip 的通断，生成比特流只是把结果翻译成配置位。
 
 ### 从 tile 到图
 
-布线器并不直接看 tile。它先把 WIRE 变成节点、把 PIP 变成有向边，得到一张**资源图**（routing graph），然后在这张图上找路。
+布线器并不直接看 tile。它沿着 BEL 引脚 → Wire → Pip → BEL 的引用链找路，得到一张**资源图**（routing graph），然后在这张图上搜索。
 
 <figure markdown>
-  ![从 tile 到资源图](../assets/figures/fig-tile-to-graph.svg)
-  <figcaption>左：tile 内的导线与开关；右：build_graph() 之后得到的资源图。之后所有"容量""拥塞"都定义在这张图上。</figcaption>
+  ![BEL 引脚、Wire、Pip 之间的引用链](../assets/figures/reticle/reticle-15-bel-and-pip.webp)
+  <figcaption>BEL 引脚之间没有直接边：中间隔着 Wire 与 Pip。所谓"容量"限制在 Wire 上，"能不能走"限制在 Pip 上。</figcaption>
 </figure>
 
 这也解释了 4.3 里那些数字的来源：容量（cap）是一条边能并行走几根线，FPGA 里通常就是 1；超容（over）就是 usage − cap。

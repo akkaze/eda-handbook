@@ -32,22 +32,22 @@ What really separates an FPGA from an ASIC is the **interconnect**. ASIC wiring 
 
 ### What is inside one tile
 
-An FPGA die is not one uniform block; it is cut into regular rectangles called **tiles**. What a tile contains depends on its type — CLB, IO, BRAM, DSP are different kinds of room. A CLB tile has four layers: BEL (programmable logic block), WIRE (pre-placed routing), PIP (programmable switch), and ConfigBit.
+An FPGA die is not one uniform block; it is cut into regular rectangles called **tiles**. What a tile contains depends on its type — CLB, IO, BRAM, DSP are different kinds of room. reticle reduces the hierarchy to four nouns: BEL (basic logic element), Tile (container), Pip (programmable interconnect point), and RTBS (bitstream container).
 
 <figure markdown>
-  ![The four layers inside a CLB tile](../assets/figures/fig-tile-anatomy.svg)
-  <figcaption>Placement decides which BEL sits in which tile, routing decides which WIREs connect through PIPs, and the ConfigBit layer is what finally gets written into the chip.</figcaption>
+  ![Four nouns: BEL, Tile, Pip, RTBS](../assets/figures/reticle/reticle-03-four-nouns.webp)
+  <figcaption>A BEL declaration is instantiated as one site on every tile of its type (e.g. X3Y5/lc0_lut); a Pip is a directed src wire → dst wire connection, and an empty bits list means it is always on.</figcaption>
 </figure>
 
-Those four layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides PIP connections, and bitstream generation merely translates the result into configuration bits.
+Those layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides Pip connections, and bitstream generation merely translates the result into configuration bits.
 
 ### From tile to graph
 
-The router never looks at tiles directly. It first turns WIREs into nodes and PIPs into directed edges, producing a **routing graph**, and then searches that graph.
+The router never looks at tiles directly. It follows BEL pin → Wire → Pip → BEL, which yields a **routing graph** to search.
 
 <figure markdown>
-  ![From tile to routing graph](../assets/figures/fig-tile-to-graph.svg)
-  <figcaption>Left: wires and switches inside a tile. Right: the resource graph after build_graph(). Capacity and congestion are defined on that graph.</figcaption>
+  ![The reference chain from BEL pins through wires and pips](../assets/figures/reticle/reticle-15-bel-and-pip.webp)
+  <figcaption>BEL pins have no direct edge between them: wires and pips sit in between. Capacity lives on wires; "may this connection exist" lives on pips.</figcaption>
 </figure>
 
 This also explains the numbers in 4.3: capacity (cap) is how many nets may share one edge — usually 1 in an FPGA — and overuse (over) is usage − cap.

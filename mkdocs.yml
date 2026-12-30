@@ -71,6 +71,7 @@ plugins:
             4.1 FPGA 与 ASIC: 4.1 FPGA versus ASIC
             4.2 用 nextpnr 走完一条流程: 4.2 A Full Pass with nextpnr
             4.3 为什么 FPGA 布线慢: 4.3 Why FPGA Routing Is Slow
+            4.4 图解：reticle 后端: "4.4 Figures: the reticle back end"
             第五部分 · 动手实验: Part V · Hands-On Labs
             5.1 环境搭建: 5.1 Setting Up the Environment
             5.2 实验一：4 行 RTL 跑到 GDS: 5.2 Lab 1 — Four Lines of RTL to GDS
@@ -100,6 +101,7 @@ nav:
       - 4.1 FPGA 与 ASIC: fpga/13-fpga-basics.md
       - 4.2 用 nextpnr 走完一条流程: fpga/14-nextpnr.md
       - 4.3 为什么 FPGA 布线慢: fpga/routing-slow.md
+      - 4.4 图解：reticle 后端: fpga/reticle-figures.md
   - 第五部分 · 动手实验:
       - 5.1 环境搭建: labs/15-setup.md
       - 5.2 实验一：4 行 RTL 跑到 GDS: labs/16-lab-rtl2gds.md

@@ -137,6 +137,8 @@ The same "find a path" task looks very different on the two sides.
 - **ASIC**: continuous geometry, any angle and position, looser capacity constraints, wirelength and RC as objectives, and fast analytical global routing;
 - **FPGA**: a fixed discrete graph, only existing wires and pips, capacity mostly 1, sharp conflicts, and every choice changes what others can use — so conflicts must be negotiated iteratively.
 
+The full set of 20 back-end figures is in [4.4 Figures: the reticle back end](reticle-figures.md).
+
 ## One sentence
 
 > Tens of thousands of nets crowd a discrete board of capacity 1; the router can only go one net at a time, and each choice changes the traffic the next net sees; every net must probe around in congestion; and when it jams, prices rise round after round. Nets × search cost × rounds — that product is why routing is slow.
