@@ -30,10 +30,18 @@ The trailing number in a cell name is drive strength — not area, not delay:
 
 In `sky130_fd_sc_hd` the `hd` means high density. The same PDK also ships `hdll` (high density, low leakage), `hs` (high speed), and `ls` (low speed) variants that share row height and track definitions, so they can be mixed. Other PDKs name things very differently; when in doubt read the library documentation, not the name.
 
+<figure markdown>
+  ![Inside a standard cell: four transistors, two rails, and a pin](../assets/figures/libs/libs-01-cell-inside.webp)
+  <figcaption markdown="1">A NAND2_X1 is four transistors plus the VDD and VSS rails, and the pin position is fixed by the layout; synthesis can pick a cell and place it, never reshape it.</figcaption>
+</figure>
+
+- Parallel PMOS on top, series NMOS below — the classic NAND structure, with the function baked in by the foundry.
+- The output pin Y sits where the cell layout puts it, on the routing grid, so the router can reach it.
+- That is why "changing drive strength" means swapping in a different cell of the same function and another width (`_1` / `_2` / `_4`), not editing this one.
+
 ## Liberty: the datasheet of a cell
 
 Liberty (`.lib`) is the text model used for timing and power analysis. It contains no geometry at all — only numbers: area, pin capacitance, delay tables, constraints, power. Every delay the back end reports originates here.
-
 ```liberty
 cell (sky130_fd_sc_hd__nand2_1) {
   area : 3.7538 ;                        /* layout area, µm² */
@@ -57,6 +65,7 @@ cell (sky130_fd_sc_hd__nand2_1) {
     }
   }
 }
+
 ```
 
 Middle rows are elided above and the numbers only show magnitude; a real `.lib` has a dozen timing groups per cell, one rise/fall pair per input-to-output arc.
@@ -97,7 +106,6 @@ LEF alone is enough for place and route because every decision the tools make is
 ## Inside a PDK: the sky130 layout
 
 The open-source `sky130A` PDK is a textbook skeleton that almost every PDK follows with different names:
-
 ```text
 $PDK_ROOT/sky130A/
 ├── libs.ref/                    # organised by library: .lib/.lef/.gds per library
@@ -109,9 +117,19 @@ $PDK_ROOT/sky130A/
     ├── magic/                   # process files for layout editing and extraction
     ├── netgen/                  # LVS setup
     └── openroad/                # layer maps, RC tables, track definitions
+
 ```
 
 `libs.ref` answers "which cells exist"; `libs.tech` answers "what rules those cells must obey". The first is a design resource, the second a process rule set, and the two versions must match.
+
+<figure markdown>
+  ![An SRAM compiler: six steps from parameters to layout and models](../assets/figures/libs/libs-02-sram-compiler.webp)
+  <figcaption markdown="1">An SRAM is not drawn, it is generated: give it depth, word width, port count and a process library, and the compiler hands back array, periphery, layout, netlist and timing models at once.</figcaption>
+</figure>
+
+- Parameter configuration fixes depth, word width, ports, library and voltage domain; the other five steps follow from it.
+- The bit cell is chosen per process (the 6T bistable one), and array plus decoding fix the row/column arrangement and how word and bit lines are driven.
+- Periphery (sense amps, precharge, read/write control) and layout assembly wrap the array into a hard macro the top level instantiates directly.
 
 ## Corners: why one cell can be three times slower
 
@@ -126,7 +144,6 @@ A slow corner lowers $V_{DD}$ and raises $V_{th}$: the numerator shrinks, but th
 So STA never runs a single corner: setup is checked at the slowest `ss`, hold at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](10-cts-sta.md).
 
 ## Take a look
-
 ```bash
 # 1. Where is the PDK? This should print a directory containing sky130A
 echo $PDK_ROOT
@@ -145,6 +162,7 @@ grep -A4 "^MACRO sky130_fd_sc_hd__nand2_1" \
 
 # 5. Version check; it should match whatever your docs assume, or numbers are not comparable
 openroad -version
+
 ```
 
 !!! note "Numbers move with library and version"

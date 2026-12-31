@@ -73,6 +73,16 @@ The clock modes and the two directions, in one picture:
 - **required (backward)**: starting at an output port or data pin, subtract stage by stage under the setup or hold constraint, all the way back to the same launch clock edge;
 - **slack**: $\text{slack}=\text{required}-\text{arrival}$, both recorded relative to the launch clock edge.
 
+<figure markdown>
+  ![The four steps of static timing analysis](../assets/figures/sta/sta-01-four-steps.webp)
+  <figcaption markdown="1">STA runs no simulation: it reads the gate-level netlist, the timing library and the SDC, walks every path in the timing graph, and checks setup and hold one by one.</figcaption>
+</figure>
+
+- Input and modelling: the netlist gives connectivity, the `.lib` gives each arc its delay, the SDC gives clocks and input/output delays.
+- Timing graph and paths: vertices are pins and edges are arcs, grouped by start point (input port or flip-flop) and end point, taking both the slowest and the fastest case.
+- Setup and hold: $T_{\text{setup}}$ wants data stable before the edge, $T_{\text{hold}}$ wants it stable after; a negative slack is a violation.
+- Report and converge: fix the worst path, re-run, until every slack is positive — it answers whether timing closes, not whether the logic is right.
+
 ## Setup and hold: two opposite deadlines
 
 Setup and hold are two requirements the same flip-flop places on data, in opposite directions:
@@ -120,7 +130,6 @@ A design rule violation (DRV) is not a functional error, but it breaks the assum
 DRVs usually show up inside timing reports (`-fields` prints slew and cap), and `report_check_types -violators` lists every limit exceeded at once. Fixing DRVs often fixes timing for free: insert buffers, split loads, upsize drivers — the same three moves improve edges and delay together.
 
 ## Reading reports in OpenSTA / OpenROAD
-
 ```tcl
 # Load two corners; setup needs ss, hold needs ff, and one alone cannot decide anything
 read_liberty $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
@@ -142,6 +151,7 @@ report_wns
 
 # List only the limit violations (transition/cap/fanout); no output means no DRVs
 report_check_types -violators
+
 ```
 
 Our example has five cells and one flip-flop, so the path count is tiny and `report_checks` fits on one screen. On a real design it prints only the worst few paths; use `-group_count` or report group by group.

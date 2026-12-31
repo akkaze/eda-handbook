@@ -17,6 +17,15 @@ Stripped down, synthesis is three steps, and every synthesizer (Yosys, Design Co
 
 The critical constraint is that step three must not change the behaviour that steps one and two established. A synthesizer constantly alternates between rewriting structure and preserving equivalence, and the equivalence half is signed off by [2.4 Formal Verification and LEC](07-formal.md).
 
+<figure markdown>
+  ![A gate-level netlist: cell instances, ports, and the nets between them](../assets/figures/netlist/netlist-01-gate-level.webp)
+  <figcaption markdown="1">After synthesis only three things remain — instances (U2, FF1), ports, and the nets that join their ports; the delays are not in the netlist, they are in the cell library.</figcaption>
+</figure>
+
+- An instance means "this standard cell appears here once": U2 is an OR gate, FF1 a flip-flop, and the same cell type can appear many times.
+- Ports are inputs (A, B, CLK), outputs (Y) and internal nodes; a net is one electrical connection, and n1 and n2 are two different nets.
+- The netlist states connectivity only, no geometry and no delay; the same netlist against a different library yields a different frequency.
+
 ## Where the synthesizer sits in the toolchain
 
 There is another layer outside the three steps: synthesis is not a standalone program but one consumer of the intermediate representation the front end produced. reticle's code layering makes that plain — the input layer feeds the front-end layer, both languages merge at the IR layer, and simulation, synthesis, formal verification, and the back end all sit above it.
@@ -48,9 +57,7 @@ Four faces sit side by side on that same IR, and synthesis is only one of them:
 </figure>
 
 That also explains why this handbook puts formal verification right next to synthesis: both consume the same thing — one rewrites it, the other proves the rewrite equivalent.
-
 ## The Yosys flow by hand
-
 ```bash
 # Point at the sky130 high-density cell library (the exact path depends on how your PDK
 # is installed; in the SkyWater PDK it usually lives under libs.ref/sky130_fd_sc_hd/lib/)
@@ -61,6 +68,7 @@ LIB=$PDK/sky130_fd_sc_hd__tt_025C_1v80.lib
 yosys -p "read_verilog and_or.v; hierarchy -check -top and_or; proc; flatten; opt; techmap; opt; abc -liberty $LIB; stat; write_verilog mapped.v"
 # Expect stat to show three nand2_1, one inv_1, one dfxtp_1 (counts vary by library and version)
 # mapped.v now contains only sky130_fd_sc_hd__* cells, with no assign and no always left
+
 ```
 
 Putting that sequence in a `synth.ys` file and running `yosys -s synth.ys` gives the same result; the `synth` script itself is just a wrapper around this pipeline. Running passes by hand lets you stop anywhere and inspect the intermediate result.
@@ -100,7 +108,6 @@ Given only RTL, a synthesizer has no idea what "fast" means. The full input set 
 - **RTL**: the function;
 - **Cell library (.lib)**: which cells exist, how large each is, how fast, how strong its output drive is;
 - **Timing constraints (.sdc)**: how fast the clock is, where inputs come from, and how much time the outputs must leave for the next stage.
-
 ```tcl
 # The minimal constraint set for and_or; without it the tool must assume "any speed is fine"
 create_clock -name clk -period 10 [get_ports clk]        # 100 MHz; period is the only ruler for timing
@@ -108,9 +115,19 @@ set_input_delay  -clock clk 2.0 [get_ports {a b c d}]   # upstream logic already
 set_output_delay -clock clk 2.0 [get_ports q]           # downstream needs 2 ns; we cannot take the whole period
 set_driving_cell -lib_cell inv_1 [get_ports {a b c d}]  # what drives the inputs decides input slew
 set_load 0.01 [get_ports q]                             # how much capacitance hangs off the output
+
 ```
 
 Those numbers are **constraints**, not measurements; real values depend on the process and the design. `create_clock` plus the two delays set the timing budget: combinational logic gets $10 - 2 - 2 = 6$ ns.
+
+<figure markdown>
+  ![A hierarchical netlist: a top module instantiating submodules and wiring their ports](../assets/figures/netlist/netlist-02-hierarchy.webp)
+  <figcaption markdown="1">The top level does two things — instantiate the submodules, then wire their ports together; that module boundary disappears once the design is flattened.</figcaption>
+</figure>
+
+- Inside a module only its own ports (clk, rst, d, q) are visible; w1 and w2 belong to the level above.
+- Instance names u_a and u_b let one module definition appear many times — the basis of hierarchical reuse.
+- Flattening leaves a single-level instance-and-net table, which is where synthesis and timing analysis normally work.
 
 ## The area, delay, power triangle
 
@@ -123,13 +140,13 @@ All three cannot be optimal at once, for physical reasons: a bigger gate is fast
 | Area first | `abc -liberty $LIB -script '+strash;dch,-f'` (extra balancing to reduce node count) | More levels of logic, longer paths |
 | Delay first | `abc -liberty $LIB -D` with a target delay in ns (maps along critical path cost) | Larger and more cells, area grows |
 | Default | `abc -liberty $LIB` (Yosys's built-in script, a compromise) | Optimal at neither end |
-
 ```bash
 # Area first: same function, fewer cells
 # Quote the -script value, otherwise yosys treats the ; inside it as its own separator
 yosys -p "read_verilog and_or.v; synth -top and_or; abc -liberty $LIB -script '+strash;dch,-f'; stat"
 # Expect Number of cells to be smaller than or equal to the default script,
 # possibly at the price of one extra level on the critical path
+
 ```
 
 !!! note "ABC script syntax changes between versions"

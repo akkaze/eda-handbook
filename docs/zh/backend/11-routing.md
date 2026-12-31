@@ -148,8 +148,16 @@ $$\frac{A_{\text{metal}}}{A_{\text{gate}}}\le \text{ratio}_{\max}$$
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 的 RustROAD 把上面这些算法排成三个闭环：全局布线把画布切成 gcell，按 track 给每条网分配通道，拥塞高的区域加惩罚；详细布线在通道内逐 track 搜索、用 via 换层，违例按开路、短路、间距三类分开修，修不掉的网拆线重布，直到违例清零才出环；天线是独立的外环，按金属工序序检查 $\mathrm{AR}=A_{\text{metal}}/A_{\text{gate}}\le \mathrm{CAR}$，超限就插二极管或跳层——而跳层本身可能引入新的间距违例，所以它只能是小循环，修完要回到前一个环再核一遍。
     三个环的退出条件都是「清零」，不是「跑够 N 轮」。它的文档给出的实测是布线加天线比 OpenROAD 26Q4 快 33.7×，同时注明全片 detailed routing 尚未签核认证——现阶段是块内全签核、顶层用 LEF 抽象装配。读这类数字时，括注的后半句往往比数字本身更值得记住。
 
-### 在 OpenROAD 里布一遍
+<figure markdown>
+  ![天线检查：几何、天线比、规则与修复](../assets/figures/routing/antenna-01-check.webp)
+  <figcaption markdown="1">天线检查看的是刻蚀过程中的电荷积累，不是电路功能：连到栅的金属越长，收集的电荷越多，越容易打穿栅氧。</figcaption>
+</figure>
 
+- 判据是天线比 $\mathrm{Ratio}=A_{\text{metal}}(M1)/A_{\text{gate}}(\text{poly})$，它随工艺工序顺序逐层累加。
+- 超限时 DRC 报 antenna 违例，修法是跳层（把长金属改到上层）或插反偏二极管泄放电荷。
+- 修完必须重跑检查——跳层本身会改变各层的天线比。
+
+### 在 OpenROAD 里布一遍
 ```tcl
 # 限定信号可用层；应无 warning，若某层没有 track 定义会在这里报错
 set_routing_layers -signal met1-met5
@@ -165,6 +173,7 @@ check_antennas
 
 # 线长汇总；可与布局阶段的 HPWL 对比，真实值一定更大
 report_wire_length
+
 ```
 
 本例只有十来条网（含端口）、5 个单元，布线在一秒内结束，`route_drc.rpt` 是空文件。真实设计的日志会长得多：全局布线报告每轮 overflow、详细布线报告迭代次数与违例分类（开路/短路/间距），最后才是整洁的 0。

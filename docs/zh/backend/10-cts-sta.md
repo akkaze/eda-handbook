@@ -73,6 +73,16 @@ slack 为负就是违例。整条路径上 slack 最小的那条叫关键路径�
 - **required（后向传播）**：从输出端口或数据引脚出发，按建立或保持约束逐段往回扣减，扣到同一个发射时钟沿；
 - **slack**：$\text{slack}=\text{required}-\text{arrival}$，两者都相对发射时钟沿记录。
 
+<figure markdown>
+  ![静态时序分析的四个步骤](../assets/figures/sta/sta-01-four-steps.webp)
+  <figcaption markdown="1">STA 不跑仿真：读门级网表、时序库与 SDC，把所有路径按时序图遍历一遍，逐条检查建立与保持。</figcaption>
+</figure>
+
+- 输入与建模：网表给连接，`.lib` 给每条弧的延迟，SDC 给时钟与输入输出延迟。
+- 时序图与路径：顶点是引脚、边是弧，按起点（输入端口或触发器）与终点分类，取最慢与最快两种情形。
+- 建立与保持：$T_{\text{setup}}$ 要求数据在时钟沿前稳定，$T_{\text{hold}}$ 要求沿后继续保持，slack 为负即违例。
+- 报告与收敛：先修最差的一条，改完重跑，直到 slack 全为正——它只回答时序收不收敛，不判断功能对不对。
+
 ## setup 与 hold：两条方向相反的生死线
 
 setup 与 hold 是同一个触发器对数据的两个要求，方向相反：
@@ -120,7 +130,6 @@ AOCV 与 POCV 是两种更细的模型：前者按级数与物理距离给出随
 DRV 通常在时序报告里附带出现（`-fields` 打印出 slew 与 cap），`report_check_types -violators` 能一次性列出所有越限项。修 DRV 往往顺手就修好了时序：插 buffer、拆负载、换强驱动，三件事同时改善边沿与延迟。
 
 ## 在 OpenSTA / OpenROAD 里读报告
-
 ```tcl
 # 读两个 corner 的库；setup 看 ss，hold 看 ff，缺一个都判不了
 read_liberty $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
@@ -142,6 +151,7 @@ report_wns
 
 # 只列越限项（transition/cap/fanout）；没有输出即没有 DRV
 report_check_types -violators
+
 ```
 
 本例只有 5 个单元、1 个触发器，路径数极少，`report_checks` 一屏就能看完。真实设计里它只会打印最差的若干条，要配合 `-group_count` 或按 group 分别报。

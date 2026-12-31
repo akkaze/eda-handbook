@@ -17,6 +17,15 @@ description: 综合先展开、后优化、再映射到工艺库；本节跟着 
 
 关键是第三步不能改变前两步定下的行为。综合器在优化时不停地在「改写结构」和「保持等价」之间切换，而等价这件事由[2.4 形式验证与等价检查](07-formal.md)来验收。
 
+<figure markdown>
+  ![门级网表：门实例、端口与连接它们的网络](../assets/figures/netlist/netlist-01-gate-level.webp)
+  <figcaption markdown="1">综合之后电路只剩三样东西——实例（U2、FF1）、端口，以及把端口连起来的网络（n1、n2）；延迟不在网表里，在标准单元的时序库里。</figcaption>
+</figure>
+
+- 实例是「某个标准单元在这里出现一次」：U2 是一个或门，FF1 是一个触发器；同一种单元可以出现很多次。
+- 端口分输入（A、B、CLK）、输出（Y）与内部节点；网络就是一根电气连接，n1 与 n2 是两个不同的网。
+- 网表只描述连接关系，不含几何与延迟；同一份网表换一个时序库，算出来的频率会完全不同。
+
 ## 综合器在工具链里的位置
 
 三步之外还有一层：综合不是独立程序，而是「前端交出的一份中间表示」之上的一个消费者。reticle 的代码分层把这一点摆得很直白——输入层进前端层，两种语言在 IR 层汇合，IR 之上才是仿真、综合、形式验证与后端。
@@ -48,9 +57,7 @@ description: 综合先展开、后优化、再映射到工艺库；本节跟着 
 </figure>
 
 这也解释了为什么本书把形式验证紧挨着综合讲：两者吃的是同一份东西，一个改写它，一个证明改写前后等价。
-
 ## Yosys 手工流程
-
 ```bash
 # 用环境变量指到 sky130 的高密度标准单元库（实际路径随 PDK 安装方式变化，
 # SkyWater PDK 里通常在 libs.ref/sky130_fd_sc_hd/lib/ 下）
@@ -61,6 +68,7 @@ LIB=$PDK/sky130_fd_sc_hd__tt_025C_1v80.lib
 yosys -p "read_verilog and_or.v; hierarchy -check -top and_or; proc; flatten; opt; techmap; opt; abc -liberty $LIB; stat; write_verilog mapped.v"
 # 期望 stat 里出现 nand2_1 3 个、inv_1 1 个、dfxtp_1 1 个（单元数随库与版本变化）
 # 生成的 mapped.v 里全是 sky130_fd_sc_hd__* 单元，不再有 assign 与 always
+
 ```
 
 把这一串写进 `synth.ys` 再 `yosys -s synth.ys` 效果相同：`synth` 脚本本身也只是这条流水线的封装。
@@ -100,7 +108,6 @@ $$\mathrm{OR}(x,y) = \lnot(\lnot x \cdot \lnot y)$$
 - **RTL**：功能；
 - **工艺库（.lib）**：有哪些单元、每个单元多大、多快、输出多强；
 - **时序约束（.sdc）**：时钟多快、输入从哪来、输出要给下游留多少时间。
-
 ```tcl
 # and_or 的最小约束集；没有这些，综合器只能按「随便多慢都行」来优化
 create_clock -name clk -period 10 [get_ports clk]        # 100 MHz，周期是时序的唯一标尺
@@ -108,9 +115,19 @@ set_input_delay  -clock clk 2.0 [get_ports {a b c d}]   # 上游到本模块输�
 set_output_delay -clock clk 2.0 [get_ports q]           # 下游还需要 2 ns，本模块不能占满整周期
 set_driving_cell -lib_cell inv_1 [get_ports {a b c d}]  # 输入端由什么驱动，决定输入转换时间
 set_load 0.01 [get_ports q]                             # 输出挂多大电容，决定输出延迟
+
 ```
 
 这些数字是**约束**不是实测值，具体取值随工艺与设计而定。`create_clock` 与两条 delay 决定了时序预算：留给组合逻辑的只有 $10 - 2 - 2 = 6$ ns。
+
+<figure markdown>
+  ![层次化网表：顶层例化子模块，用网线连接端口](../assets/figures/netlist/netlist-02-hierarchy.webp)
+  <figcaption markdown="1">顶层只做两件事——把子模块例化进来，再用网线把各自的端口接起来；这层模块边界在展平后就消失了。</figcaption>
+</figure>
+
+- 模块内部只看得见自己的端口（clk、rst、d、q），看不见外面的 w1、w2。
+- 例化名 u_a、u_b 让同一份模块定义可以出现多次，这是层次化复用的基础。
+- 展平（flatten）之后只剩一张单层的实例—网络表，综合与时序分析通常都在展平后的图上做。
 
 ## 面积、时序、功耗的三角
 
@@ -123,12 +140,12 @@ set_load 0.01 [get_ports q]                             # 输出挂多大电容�
 | 面积优先 | `abc -liberty $LIB -script +strash;dch,-f`（多做结构平衡，减少节点） | 逻辑级数变多，路径变长 |
 | 延迟优先 | `abc -liberty $LIB -D` 加一个目标延迟（单位 ns，按关键路径代价映射） | 单元变大变多，面积上升 |
 | 默认 | `abc -liberty $LIB`（Yosys 内置脚本，折中） | 两头都不极致 |
-
 ```bash
 # 面积优先：同样的功能，单元更少
 # -script 的值要用单引号包住，否则 yosys 会把里面的 ; 当成自己的命令分隔符
 yosys -p "read_verilog and_or.v; synth -top and_or; abc -liberty $LIB -script '+strash;dch,-f'; stat"
 # 期望 Number of cells 比默认脚本小或相等，但最长路径的级数可能多一级
+
 ```
 
 !!! note "ABC 脚本语法随版本变化"

@@ -59,9 +59,9 @@ Signoff does not accept in-memory objects, only files. If any of the four inputs
 ### 1 Parasitic extraction: RCX / PEX
 
 Derive each net's R and C from layout geometry and write the standard SPEF format. Tools are StarRC, Quantus, Calibre xACT, OpenRCX and the like, producing one file per RC corner — Cworst, Cbest, RCworst, RCbest, Typical — for STA to back-annotate corner by corner. Extraction is the first link of the whole electrical chain: if it is wrong, everything after it is wrong. See [3.6 Parasitic Extraction (PEX)](17-pex.md) for the mechanism and the accuracy tiers.
-
 ```text
 layout (GDS/DEF) ──RCX/PEX──▶ SPEF ──read_spef──▶ STA ──▶ slack
+
 ```
 
 **Why signoff STA and in-flow STA disagree** has three causes, all of which matter:
@@ -171,6 +171,15 @@ The last manufacturability layer: is metal density uniform, will CMP leave dishi
   <figcaption markdown="1">Every check's input, typical criterion, and cost of failure pressed into one quick-reference table. Any red row goes back to ECO, then re-extraction and a fresh STA run; only an all-green matrix may export the final GDSII. The bottom line states why the FPGA flow has no such chain.</figcaption>
 </figure>
 
+<figure markdown>
+  ![LVS: extracting a layout netlist and comparing it with the schematic](../assets/figures/signoff/signoff-04-lvs.webp)
+  <figcaption markdown="1">LVS compares connectivity, not geometry: how the layout is drawn does not matter, the circuit it connects must match the schematic.</figcaption>
+</figure>
+
+- Extract devices and wires from the layout first (poly, diffusion, contact, metal and the layer relationships) to obtain a layout netlist.
+- Then compare it with the schematic netlist by isomorphism: device type, size and topological connection must correspond one to one.
+- There are only two outcomes: MATCH, or MISMATCH (short, open, missing device, wrong size) — and every mismatch goes back to the layout.
+
 ## Checks and typical tools
 
 | Check | Typical tools | Cost of failing |
@@ -188,7 +197,6 @@ The last manufacturability layer: is metal density uniform, will CMP leave dishi
 | DFM / yield | vendor DFM decks | yield loss |
 
 ## The order, on one page
-
 ```text
 routing done
   └─ fill / decap insertion (geometry frozen)
@@ -204,6 +212,7 @@ routing done
                               tapeout checklist (manual review)
                                     ▼
                                  tapeout
+
 ```
 
 Two places in that order must not be swapped: fill before extraction, and LEC after DRC and LVS (LEC works on netlists, not layout, but the netlist it must prove is the final one).
@@ -235,7 +244,6 @@ Once signoff passes, the data is packaged for the fab or the downstream team. A 
 | README / version log | chip name, process, area, frequency, known issues | you will thank yourself in six months |
 
 ## Running the signoff
-
 ```bash
 # 1. DRC: batch KLayout through the rule deck; expect "no errors" or a violation count of 0
 #    The deck path changes with PDK versions, confirm it with ls first
@@ -252,6 +260,7 @@ sta signoff.tcl     # expect worst slack >= 0 and TNS = 0 at the end
 
 # 4. Archive: keep every report next to the tool versions
 openroad -version > reports/tool_versions.txt
+
 ```
 
 In a real flow these three steps are chained by a script that reads parameters from a config file. They are spelled out here so you can substitute your own paths — and so you can see exactly which inputs signoff depends on.

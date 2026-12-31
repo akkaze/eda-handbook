@@ -148,8 +148,16 @@ Two repairs exist: **layer jumping** (route the long metal up to a higher layer 
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) arranges the algorithms above into three nested loops: global routing cuts the canvas into gcells and assigns every net a channel sequence by track, penalising congested regions; detailed routing searches track by track inside a channel and changes layers through vias, sorting violations into open, short and spacing so each is repaired differently, with unroutable nets ripped up and rerouted until the violation count reaches zero and the loop exits; antenna repair is a separate outer loop that walks the metal process order checking $\mathrm{AR}=A_{\text{metal}}/A_{\text{gate}}\le \mathrm{CAR}$ and inserts a diode or jumps layers when exceeded — and since a layer jump can create a fresh spacing violation, that loop has to stay small and hand control back to the previous one.
     All three exit on "cleared", not on "ran N rounds". The documentation reports routing plus antenna repair running 33.7× faster than OpenROAD 26Q4, and in the same breath notes that full-chip detailed routing is not yet signoff-certified — today it is signoff inside each block and assembly at the top through LEF abstracts. When reading numbers like that, the second half of the qualifier usually outlasts the number.
 
-### A pass through routing in OpenROAD
+<figure markdown>
+  ![Antenna check: geometry, ratio, rule, repair](../assets/figures/routing/antenna-01-check.webp)
+  <figcaption markdown="1">The antenna check looks at charge accumulated during etch, not at circuit function: the longer the metal reaching a gate, the more charge it collects and the likelier the gate oxide ruptures.</figcaption>
+</figure>
 
+- The criterion is the antenna ratio $\mathrm{Ratio}=A_{\text{metal}}(M1)/A_{\text{gate}}(\text{poly})$, accumulated layer by layer in process order.
+- Over the limit, DRC reports an antenna violation; the fixes are a layer jump (moving the long metal upstairs) or a reverse-biased diode to bleed the charge.
+- Re-run the check afterwards — a layer jump itself changes the ratio on every layer it touches.
+
+### A pass through routing in OpenROAD
 ```tcl
 # Restrict signal layers; expect no warnings, though a layer without track definitions errors here
 set_routing_layers -signal met1-met5
@@ -165,6 +173,7 @@ check_antennas
 
 # Wirelength summary; compare with the placement HPWL, the real value is always larger
 report_wire_length
+
 ```
 
 Our design has about a dozen nets including ports, and five cells, so routing finishes in under a second and `route_drc.rpt` is empty. A real design's log is much longer: global routing reports overflow per round, detailed routing reports iterations and violation classes (open, short, spacing), and only then the tidy zero.

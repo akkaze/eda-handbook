@@ -32,6 +32,15 @@ Arcs and tables are abstractions. On silicon, a path is two flip-flops and the c
   <figcaption markdown="1">The launch DFF's `q` runs through two AND stages into the capture DFF's `d`. The three delays are $t_{\text{clk}\rightarrow q}$, $t_1$ and $t_2$; add the capture flop's setup time and you have the period floor for this path. `x1` and `x2` are other fan-in — they do not change this path's delay, but every extra gate level adds another $t$, which is exactly the physical reason AOCV derates by logic depth.</figcaption>
 </figure>
 
+<figure markdown>
+  ![Timing propagating event by event: input flips at t0, n1 at t1, n2 at t2](../assets/figures/sta/sta-02-event-propagation.webp)
+  <figcaption markdown="1">Event by event: the input flips at t0, the cell delays place n1 at t1 and n2 at t2, and that arrival finally lands inside the flip-flop's setup window.</figcaption>
+</figure>
+
+- Each node flips at the upstream time plus its cell delay, and events scheduled for the same instant leave the queue in time order.
+- The accumulated t2 is the data arrival time; its distance to the next clock edge decides the slack.
+- STA just does that accumulation once over the graph, with no stimulus at all.
+
 ## From arcs to frequency: a three-step derivation
 
 With a number on every arc, what remains is a fixed chain: weight every edge → propagate arrival times forward → propagate required times backward → subtract to get slack → turn slack into period and frequency.

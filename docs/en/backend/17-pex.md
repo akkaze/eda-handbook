@@ -130,6 +130,15 @@ The three are independent pieces of evidence and none substitutes for another: p
 !!! note "Reference project: three of these are separate modules in RustEDA"
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust RTL → GDS open-source suite that splits these steps into separate modules: RustDRC (GDS / OASIS → violations), RustLVS (GDS against CDL / SPICE devices), RustRCX (GDS → SPEF / SPICE). Its rule accounting is worth remembering: DRC for one PDK is not a single number but a collection of four rule sets — for IHP SG13G2 the standard profile has 148 rules (main 103, antenna 28, density 15, latch-up 2) and the maximal profile 668; SKY130A has 97 and GF180MCU D 103. The repository states itself that these counts are entries in a rule deck: they are neither a coverage percentage nor evidence of agreement with a foundry runset. So "DRC passes" always needs three qualifiers: which PDK, which profile, which rule sets were run.
 
+<figure markdown>
+  ![Parasitic extraction: from layout geometry to a parasitic netlist](../assets/figures/pex/pex-01-geometry-to-rc.webp)
+  <figcaption markdown="1">Extraction only translates: metal and dielectric geometry from the layout are turned into R, C and coupling capacitance by each layer's electrical rules, producing a parasitic netlist.</figcaption>
+</figure>
+
+- Resistance is sheet resistance times length over width; capacitance sums area, fringe and the coupling term looked up from neighbour spacing.
+- The output is a parasitic netlist such as SPEF (`R1 net1 net2 12.4`, `C1 net3 0.003p`), consumed by gate-level simulation, timing and power analysis.
+- It does not judge geometric legality (DRC does) nor connectivity against the netlist (LVS does).
+
 ## Boundaries: what it is not
 
 | Concept | Input | Output | The question it answers |

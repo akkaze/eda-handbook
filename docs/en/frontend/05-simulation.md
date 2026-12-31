@@ -22,7 +22,6 @@ A testbench is not hardware; it is ordinary software that generates a clock, app
 3. **Stimulus**: change inputs *after* the clock edge to avoid races with sampling;
 4. **Observation and printing**: `$display` prints time and key signals so a script can decide PASS or FAIL;
 5. **Teardown**: `$dumpfile` / `$dumpvars` write the waveform and `$finish` stops the run — without it `vvp` keeps going forever.
-
 ```verilog
 `timescale 1ns / 1ps
 module tb_and_or;
@@ -63,10 +62,10 @@ module tb_and_or;
         $finish;                        // without this, vvp runs forever
     end
 endmodule
+
 ```
 
 ## Running it
-
 ```bash
 # Compile and run: iverilog compiles, vvp is its runtime
 iverilog -g2012 -o sim.out tb_and_or.v and_or.v && vvp sim.out
@@ -79,6 +78,7 @@ gtkwave dump.vcd
 # Static checking only: no waveform, no stimulus, just suspicious code shapes
 verilator --lint-only -Wall and_or.v
 # Expect zero warnings; WIDTH means a width mismatch, LATCH means the previous section
+
 ```
 
 The difference between lint and simulation is worth stating plainly: lint looks at the *shape* of the code at compile time (widths, undriven and unused signals, combinational loops). It needs no stimulus and says nothing about functional correctness. It is the best return on effort available and belongs in every commit hook. Simulation looks at values at *runtime*: it verifies function, but only the part you wrote stimulus for.
@@ -86,7 +86,6 @@ The difference between lint and simulation is worth stating plainly: lint looks 
 ## Verilator's compiled simulation
 
 Verilator does not interpret. It translates your Verilog into C++, then compiles that into an executable. The flow is Verilog → C++ model → executable → runtime and waveform. The upside is one to two orders of magnitude in speed; the cost is a recompile after every edit, plus explicit flags for non-synthesizable constructs.
-
 ```bash
 # --binary makes Verilator generate and build the C++ harness itself (needs 5.0+)
 # --timing enables #delay and initial blocks, without it the #5 in the testbench does nothing
@@ -94,6 +93,7 @@ Verilator does not interpret. It translates your Verilog into C++, then compiles
 verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 ./obj_dir/sim_veri
 # Expect the same PASS / FAIL verdict as the vvp run, but much faster; waveform in dump.vcd
+
 ```
 
 Large projects do not write testbenches in Verilog at all. They write a C++ harness: `#include "Vand_or.h"`, call `dut->eval()` once per cycle, and read or write `dut->a` and `dut->q` directly. That is the path open-source CPU projects (XiangShan, Vortex) take, and it is why Verilator scales where event-driven simulators do not.
@@ -110,11 +110,11 @@ Large projects do not write testbenches in Verilog at all. They write a C++ harn
 Coverage earns its keep by *disproving* "I tested enough": if input `c` never toggled, you have grounds to distrust your stimulus. But coverage counts what happened, not whether it was right, so it must be paired with a scoreboard or assertions.
 
 ## Assertions: intent as a checkable property
-
 ```verilog
 // The entire intent of and_or: q on an edge equals the y sampled at the previous edge
 ap_q_follows_y: assert property (@(posedge clk) q == $past(y));
 // On failure the tool prints "Assertion failed" with the time and the source line
+
 ```
 
 `assert property` requires simulator or formal support: Icarus and Verilator each implement a subset of SVA, commercial simulators are the most complete, and SymbiYosys can treat the property as a mathematical claim to prove. If your version rejects the syntax, read the snippet as documentation; it does not affect the rest of the section.
@@ -134,6 +134,15 @@ Three concrete reasons: **finite sampling** — you ran the few hundred cycles y
   ![The two objects of simulation](../assets/figures/fig-rtl-to-netlist.svg)
   <figcaption markdown="1">The same figure is both the input and output of synthesis and the two simulation targets: the left side is RTL simulation (iverilog / Verilator read the .v directly), the right side needs behavioural models of the standard cells (the .v files shipped with sky130_fd_sc_hd), otherwise the simulator has no idea what nand2_1 is.</figcaption>
 </figure>
+
+<figure markdown>
+  ![Timing simulation: putting cell delays back into the netlist](../assets/figures/netlist/netlist-03-timing-sim.webp)
+  <figcaption markdown="1">The gate-level netlist carries no delay; a timing simulation adds each cell's delay event by event and reads the setup margin for this stimulus off the waveform.</figcaption>
+</figure>
+
+- Every transition schedules a new instant from a delay such as `INV_X1 0.08 ns` or `NAND2_X1 0.12 ns`, and pushes it onto the event queue.
+- The propagation delay measured on the waveform, against the next clock edge, is the slack under this stimulus.
+- It only covers the timing of this particular stimulus; exhausting all paths is STA's job.
 
 Gate-level simulation exists to confirm that synthesis changed nothing and that timing holds once it is annotated, but it runs one to two orders of magnitude slower than RTL simulation and cannot afford long stimulus. Industry splits the work: RTL simulation for function, formal equivalence checking to prove synthesis preserved it, static timing analysis for timing. None of the three replaces the others.
 

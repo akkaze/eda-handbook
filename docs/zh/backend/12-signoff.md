@@ -59,9 +59,9 @@ corner 是工艺/电压/温度的组合，mode 是功能模式（正常、测试
 ### 1 寄生提取 RCX / PEX
 
 从版图几何算出每根网的 R 与 C，写成标准格式 SPEF。工具是 StarRC、Quantus、Calibre xACT、OpenRCX 一类，按 RC corner 出多份——Cworst、Cbest、RCworst、RCbest、Typical——供 STA 逐角反标。提取是整条电学签核链条的第一环：它错了，后面每一项都错。原理与精度分层见 [3.6 寄生提取（PEX）](17-pex.md)。
-
 ```text
 版图 (GDS/DEF) ──RCX/PEX──▶ SPEF ──read_spef──▶ STA ──▶ slack
+
 ```
 
 **为什么签核 STA 与 PnR 内部的 STA 结果不同**，有三个原因，缺一不可：
@@ -171,6 +171,15 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
   <figcaption markdown="1">每一项检查的输入、典型判据与失败后果压在一张速查表里。任何一项红都回到 ECO 修改，然后重新提取并重跑 STA，全绿才导出最终 GDSII；最下面一行点明了 FPGA 流程为什么没有这条链。</figcaption>
 </figure>
 
+<figure markdown>
+  ![LVS：版图提取网表与原理图网表的同构比对](../assets/figures/signoff/signoff-04-lvs.webp)
+  <figcaption markdown="1">LVS 比的是连接关系而不是几何形状：版图画成什么样不重要，连出来的电路必须和原理图一致。</figcaption>
+</figure>
+
+- 先从版图提取「器件 + 连线」（poly、diffusion、contact、metal 与层次关系），得到版图网表。
+- 再与原理图网表做同构比对：器件类型、尺寸、拓扑连接必须一一对应。
+- 结果只有两种：MATCH，或 MISMATCH（短路、开路、器件缺失、尺寸不符）——每一条都要回版图改。
+
 ## 检查项与典型工具
 
 | 检查 | 典型工具 | 失败后果 |
@@ -188,7 +197,6 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 | DFM / Yield | 各家的 DFM deck | 良率下降 |
 
 ## 一张图记住顺序
-
 ```text
 布线完成
   └─ Fill / Decap 插入（几何冻结）
@@ -204,6 +212,7 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
                               Tapeout Checklist（人工复核）
                                     ▼
                                  Tapeout
+
 ```
 
 顺序里有两处不能调换：Fill 必须在提取之前，LEC 必须在 DRC 与 LVS 之后（LEC 用的是网表，不是版图，但它要证明的是「最终这份网表」）。
@@ -235,7 +244,6 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 | README / 版本记录 | 芯片名、工艺、面积、频率、已知问题 | 半年后你会感谢自己 |
 
 ## 跑一遍签核
-
 ```bash
 # 1. DRC：用 KLayout 批处理跑规则脚本；期望最后打印 "no errors" 或违例数为 0
 #    规则文件路径随 PDK 版本变化，先用 ls 确认
@@ -252,6 +260,7 @@ sta signoff.tcl     # 期望最后打印 worst slack >= 0 且 TNS = 0
 
 # 4. 存档：把每份报告与工具版本一起留下
 openroad -version > reports/tool_versions.txt
+
 ```
 
 真实流程里这三步由脚本串联，参数从配置文件读入；上面把关键参数显式写出来，一是方便你替换，二是让你看清「签核依赖哪些输入」。

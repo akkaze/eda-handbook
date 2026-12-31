@@ -22,7 +22,6 @@ testbench 不是硬件，它是一段纯软件：产生时钟、施加激励、�
 3. **激励**：在时钟沿**之后**改输入，避免与采样竞争；
 4. **观察与打印**：`$display` 打出时刻与关键信号，供自动化判断 PASS / FAIL；
 5. **收尾**：`$dumpfile` / `$dumpvars` 写波形，`$finish` 结束仿真，否则 `vvp` 会一直跑到天荒地老。
-
 ```verilog
 `timescale 1ns / 1ps
 module tb_and_or;
@@ -64,10 +63,10 @@ module tb_and_or;
         $finish;                        // 不写这句，vvp 会一直跑
     end
 endmodule
+
 ```
 
 ## 跑起来
-
 ```bash
 # 编译并运行：iverilog 负责编译，vvp 是它的运行时
 iverilog -g2012 -o sim.out tb_and_or.v and_or.v && vvp sim.out
@@ -80,6 +79,7 @@ gtkwave dump.vcd
 # 只做静态检查，不仿真：不产生波形、不跑激励，只挑可疑写法
 verilator --lint-only -Wall and_or.v
 # 期望 0 warning；出现 WIDTH 基本就是位宽不匹配，出现 LATCH 就是上一节的事
+
 ```
 
 lint 与仿真的差别值得说清：lint 在**编译期**看代码形状（位宽、未驱动、未使用、组合环），不需要你写激励，也不关心功能是否正确。它是性价比最高的检查，应该挂在每次提交上。仿真在**运行期**看取值，能验证功能，但只验证你给了激励的那部分。
@@ -87,7 +87,6 @@ lint 与仿真的差别值得说清：lint 在**编译期**看代码形状（位
 ## Verilator 的编译型仿真
 
 Verilator 不做解释执行，它把你的 Verilog 翻译成 C++，再用 g++ 编成一个可执行文件。流程是：Verilog → C++ 模型 → 可执行文件 → 运行时打印波形。好处是快一到两个数量级，代价是每次改代码都要重新编译，而且对「非可综合」语法的支持要显式打开。
-
 ```bash
 # --binary 让 Verilator 自己生成并编译 C++ harness（需要 5.0 及以上）
 # --timing 打开 #delay 与 initial 块支持，否则 testbench 里的 #5 不生效
@@ -95,6 +94,7 @@ Verilator 不做解释执行，它把你的 Verilog 翻译成 C++，再用 g++ �
 verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 ./obj_dir/sim_veri
 # 期望输出与 vvp 版一致的 PASS / FAIL 结论，但快得多；波形在 dump.vcd
+
 ```
 
 大型项目里不会把 testbench 写成 Verilog，而是用 C++ 写 harness：`#include "Vand_or.h"`，每个周期 `dut->eval()`，直接读写 `dut->a`、`dut->q`。这就是 UVM 之外的另一条路，也是开源 CPU 项目（如香山、Vortex）的主力验证方式。
@@ -111,11 +111,11 @@ verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 覆盖率的价值在于**证伪「我测够了」**：如果 `c` 这个输入从来没翻转过，你就有理由怀疑自己的激励。但它只统计「发生过什么」，不判断「对不对」，所以必须和记分板或断言配合。
 
 ## 断言：把意图写成可检查的性质
-
 ```verilog
 // 每个上升沿，q 都应等于上一个沿采样到的 y —— 这就是 and_or 的全部功能
 ap_q_follows_y: assert property (@(posedge clk) q == $past(y));
 // 失败时工具打印 "Assertion failed"，并给出时刻与所在文件行号
+
 ```
 
 `assert property` 需要仿真器或形式工具支持：Icarus 与 Verilator 都只实现了 SVA 的一个子集，商用仿真器最完整，SymbiYosys 则能把它当成数学命题来证明。如果你的工具版本报语法错误，把这段当作文档读，不影响后面的理解。
@@ -137,5 +137,14 @@ $$\frac{\#\,\text{sequences actually run}}{2^{\,n+m}} \approx 0$$
 </figure>
 
 门级仿真的用途是确认「综合没改坏」以及「时序信息加进来之后对不对」，但它比 RTL 仿真慢一到两个数量级，跑不了长激励。工业界的做法是：RTL 仿真跑功能，形式等价检查证明综合前后一致，静态时序分析管时序——三者分工，不互相替代。
+
+<figure markdown>
+  ![时序仿真：把标准单元延迟放回网表](../assets/figures/netlist/netlist-03-timing-sim.webp)
+  <figcaption markdown="1">门级网表本身不含延迟，时序仿真把每个单元的延迟按事件逐个累加，用波形看这次激励下的建立裕量。</figcaption>
+</figure>
+
+- 每次信号跳变都按 `INV_X1 0.08 ns`、`NAND2_X1 0.12 ns` 这样的延迟算出新时刻，插进事件队列。
+- 波形上量到的传播延迟与下一个时钟沿的对齐关系，就是这次激励下的 slack。
+- 它只覆盖「这一组激励」的时序，穷举所有路径是 STA 的活。
 
 下一步：[2.4 形式验证与等价检查](07-formal.md) 会说明怎么用 SAT 把「没有错误」这句话变成可执行的证明。

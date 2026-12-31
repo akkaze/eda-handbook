@@ -32,6 +32,15 @@ description: 时序图只说明谁连谁，每个延迟数都是查出来的：�
   <figcaption markdown="1">起点 DFF 的 q 穿过两级 AND，进终点 DFF 的 d。三段延迟依次是 $t_{\text{clk}\rightarrow q}$、$t_1$、$t_2$，再叠上终点寄存器的 setup 时间，就是这条路径的周期下界。x1、x2 是别的扇入，不影响这条路径的延迟，但每多一级门就多一段 $t$——这正是 AOCV 按逻辑深度打折的物理来源。</figcaption>
 </figure>
 
+<figure markdown>
+  ![时序在网表上逐事件传播：t0 输入跳变、t1 n1 翻转、t2 n2 翻转](../assets/figures/sta/sta-02-event-propagation.webp)
+  <figcaption markdown="1">逐事件推进：输入在 t0 跳变，按单元延迟依次算出 n1 在 t1 翻转、n2 在 t2 翻转，最后落到触发器的建立窗口里。</figcaption>
+</figure>
+
+- 每个节点的翻转时刻等于上游时刻加单元延迟，同一时刻的多个事件按时间先后出队。
+- 这条链上累加出的 t2 就是数据到达时间，它与下一个时钟沿的距离决定 slack。
+- STA 只是把这套累加搬到图上一次算完，不必真的跑激励。
+
 ## 从弧到频率：三步推导
 
 有了每条弧的数，剩下的是一条固定的推导链：给每条边赋权 → 前向算到达时间 → 后向算要求时间 → 相减得 slack → 由 slack 反推周期与频率。

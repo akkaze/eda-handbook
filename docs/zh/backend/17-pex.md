@@ -130,6 +130,15 @@ LVS 做两件事：先从 GDS 里**抽**出器件和它们的连接关系（这�
 !!! note "参考项目：RustEDA 里这三件事各是一个模块"
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 是一个纯 Rust 的 RTL → GDS 开源套件，把这三步拆成了独立模块：RustDRC（GDS / OASIS → 违例）、RustLVS（GDS 对 CDL / SPICE 的器件比对）、RustRCX（GDS → SPEF / SPICE）。它的规则口径值得记下来：同一份 PDK 的 DRC 不是一个数字，而是四类规则集的合集——IHP SG13G2 标准档共 148 条（main 103、antenna 28、density 15、latch-up 2），最大档 668 条；SKY130A 97 条；GF180MCU D 103 条。仓库自己也写明：这些条数只是 rule deck 的条目数，既不等于覆盖率，也不等于与代工厂 runset 的一致性。所以「DRC 通过」永远要带三个限定：哪个 PDK、哪一档、跑了哪些规则集。
 
+<figure markdown>
+  ![寄生提取：从版图几何到寄生网表](../assets/figures/pex/pex-01-geometry-to-rc.webp)
+  <figcaption markdown="1">提取只做翻译：把版图里的金属与介质几何，按工艺层的电学规则算成 R、C 与耦合电容，输出一张寄生网表。</figcaption>
+</figure>
+
+- 电阻按方块电阻乘长宽比，电容由面积、边缘与相邻线间距三部分查表得到。
+- 输出是 SPEF 这类寄生网表（`R1 net1 net2 12.4`、`C1 net3 0.003p`），交给后仿真、时序与功耗分析。
+- 它不判断图形是否违规（那是 DRC），也不判断连接是否与网表一致（那是 LVS）。
+
 ## 边界：它不是什么
 
 | 概念 | 输入 | 输出 | 回答的问题 |

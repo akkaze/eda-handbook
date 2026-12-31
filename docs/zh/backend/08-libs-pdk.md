@@ -30,10 +30,18 @@ description: 标准单元为什么等高、按 site 对齐，Liberty 与 LEF 各
 
 `sky130_fd_sc_hd` 里的 `hd` 表示高密度库（high density）；同一 PDK 还有 `hdll`（高密度低漏电）、`hs`（高速度）、`ls`（低速度）等变体，它们的行高与轨道定义相同，所以可以混用。不同 PDK 的命名习惯差别很大，读网表时要以库文档为准。
 
+<figure markdown>
+  ![标准单元内部：四个晶体管、两条电源轨与引脚](../assets/figures/libs/libs-01-cell-inside.webp)
+  <figcaption markdown="1">一个 NAND2_X1 内部就是四个晶体管加 VDD/VSS 两条轨，引脚位置由版图定死；综合只能选哪个单元、放哪里，改不了里面。</figcaption>
+</figure>
+
+- 上半是并联的 PMOS、下半是串联的 NMOS——与非门最经典的结构，功能由工艺厂固化。
+- 输出脚 Y 的位置来自单元版图，落在布线网格上，布线器才接得到。
+- 所以「换驱动强度」不是改这个单元，而是换一个同功能、不同尺寸的单元（`_1` / `_2` / `_4`）。
+
 ## Liberty：单元的「说明书」
 
 Liberty（`.lib`）是给时序与功耗分析用的文本模型。它不含任何几何，只有数字：面积、引脚电容、延迟查找表、约束、功耗。后端所有延迟计算的源头都在这里。
-
 ```liberty
 cell (sky130_fd_sc_hd__nand2_1) {
   area : 3.7538 ;                        /* 版图面积，µm² */
@@ -57,6 +65,7 @@ cell (sky130_fd_sc_hd__nand2_1) {
     }
   }
 }
+
 ```
 
 上面为节省篇幅删掉了中间行，数值只表示量级；真实 `.lib` 里每个单元有十来个 timing group（每个输入到每个输出一组 rise/fall 表）。
@@ -97,7 +106,6 @@ LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功
 ## PDK 目录：sky130 长什么样
 
 开源 PDK `sky130A` 的目录结构几乎是所有 PDK 的通用骨架，只是名字不同：
-
 ```text
 $PDK_ROOT/sky130A/
 ├── libs.ref/                    # 按「库」组织：每个库一份 .lib/.lef/.gds
@@ -109,9 +117,19 @@ $PDK_ROOT/sky130A/
     ├── magic/                   # 版图编辑与提取的工艺文件
     ├── netgen/                  # LVS 用的 setup
     └── openroad/                # OpenROAD 的层映射、RC 表、tracks
+
 ```
 
 `libs.ref` 回答「有哪些单元」，`libs.tech` 回答「这些单元必须遵守什么规则」。前者是设计资源，后者是工艺规则，两者版本必须配套。
+
+<figure markdown>
+  ![SRAM 编译器的六个步骤：从参数到版图与模型](../assets/figures/libs/libs-02-sram-compiler.webp)
+  <figcaption markdown="1">SRAM 不是画出来的，是生成出来的：给容量、字长、端口数与工艺库，编译器一次交付阵列、外围电路、版图、网表与时序模型。</figcaption>
+</figure>
+
+- 参数配置决定容量、字长、端口数、工艺库与电压域，后面五步全部由它推出。
+- 存储单元按工艺选型（6T 双稳态），阵列与译码决定行列排布与字线位线的驱动方式。
+- 外围电路（灵敏放大器、预充电、读写控制）与版图装配把阵列包成硬核，上层当 macro 直接例化。
 
 ## corner：同一个单元为什么能差两三倍
 
@@ -126,7 +144,6 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 所以 STA 不会只跑一个角：setup 要看最慢的 `ss`，hold 要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](10-cts-sta.md)里展开。
 
 ## 动手看一眼
-
 ```bash
 # 1. 确认 PDK 装在哪里；应打印出一个含 sky130A 的目录
 echo $PDK_ROOT
@@ -145,6 +162,7 @@ grep -A4 "^MACRO sky130_fd_sc_hd__nand2_1" \
 
 # 5. 版本校验；输出应与你读文档时的版本一致，否则数字不可比
 openroad -version
+
 ```
 
 !!! note "数字随库与版本变化"
