@@ -13,6 +13,11 @@ description: 仿真与综合读同一份代码却语义不同；本节用 iveril
 
 两套语义的交集就是可综合子集。这也解释了为什么「仿真通过」不能保证综合通过——你写的 `$display`、`initial`、`#delay` 在仿真器里都有明确语义，在综合器眼里只是需要忽略的东西。反过来说，综合器报的 latch 警告在仿真里完全看不出来，因为仿真器不需要为「保持」造一个元件。
 
+<figure markdown>
+  ![同一份代码，两种语义](../assets/figures/sim/sim-02-two-semantics.webp)
+  <figcaption markdown="1">同一行 `always @(posedge clk) if (sel) q <= d;`：左边被读成触发器加一个 mux，右边被读成事件队列里按时间顺序执行的一句赋值。</figcaption>
+</figure>
+
 ## testbench 的骨架
 
 testbench 不是硬件，它是一段纯软件：产生时钟、施加激励、观察输出、写波形。五个组成部分缺一不可：
@@ -22,6 +27,12 @@ testbench 不是硬件，它是一段纯软件：产生时钟、施加激励、�
 3. **激励**：在时钟沿**之后**改输入，避免与采样竞争；
 4. **观察与打印**：`$display` 打出时刻与关键信号，供自动化判断 PASS / FAIL；
 5. **收尾**：`$dumpfile` / `$dumpvars` 写波形，`$finish` 结束仿真，否则 `vvp` 会一直跑到天荒地老。
+
+<figure markdown>
+  ![testbench 的五个组成部分](../assets/figures/sim/sim-01-testbench-parts.webp)
+  <figcaption markdown="1">时钟、复位、激励、观察打印、收尾：五部分各有各的职责，缺一环就得到一份「跑完了但什么也没说」的日志。</figcaption>
+</figure>
+
 ```verilog
 `timescale 1ns / 1ps
 module tb_and_or;
@@ -101,6 +112,13 @@ verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 
 ## 验证方法学简表
 
+四种做法各管一段，谁也替代不了谁：
+
+<figure markdown>
+  ![验证方法学简表](../assets/figures/sim/sim-03-verify-methods.webp)
+  <figcaption markdown="1">四种做法各自能发现什么、又漏掉什么；覆盖率只统计发生过什么，判断对错要靠记分板或断言。</figcaption>
+</figure>
+
 | 方法 | 做法 | 能发现 | 漏掉 |
 | --- | --- | --- | --- |
 | 定向测试 | 手写激励覆盖典型场景 | 你想到的场景里的功能错误 | 你没想到的组合 |
@@ -129,7 +147,14 @@ ap_q_follows_y: assert property (@(posedge clk) q == $past(y));
 
 $$\frac{\#\,\text{sequences actually run}}{2^{\,n+m}} \approx 0$$
 
-三个具体原因：**采样有限**，你只跑了自己给的几百个周期；**激励偏差**，随机激励的分布仍然是你选的概率分布，边界值往往落不进去；**结论方向**，仿真只能给出「未发现错误」，不能给出「没有错误」。想得到后者，必须换一种方法——用数学证明两个电路在所有输入下行为一致。
+三个具体原因：**采样有限**，你只跑了自己给的几百个周期；**激励偏差**，随机激励的分布仍然是你选的概率分布，边界值往往落不进去；**结论方向**，仿真只能给出「未发现错误」，不能给出「没有错误」。
+
+<figure markdown>
+  ![仿真为什么证明不了正确](../assets/figures/sim/sim-04-why-sim-cannot-prove.webp)
+  <figcaption markdown="1">$2^{n+m}$ 种组合里只走过一条路径，所以结论只能是「未发现错误」。</figcaption>
+</figure>
+
+想得到后者，必须换一种方法——用数学证明两个电路在所有输入下行为一致。
 
 <figure markdown>
   ![仿真的两种对象](../assets/figures/fig-rtl-to-netlist.svg)

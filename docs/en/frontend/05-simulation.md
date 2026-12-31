@@ -13,6 +13,11 @@ A synthesizer reads an `always` block as hardware: `posedge clk` is a flip-flop,
 
 The intersection of those two semantics is the synthesizable subset. That also explains why "simulation passes" cannot guarantee "synthesis passes": `$display`, `initial`, and `#delay` all have well-defined meaning for a simulator and are simply things a synthesizer must ignore. Conversely, the latch warning a synthesizer emits is invisible in simulation, because a simulator never needs to build a component that "holds".
 
+<figure markdown>
+  ![One piece of code, two semantics](../assets/figures/sim/sim-02-two-semantics.webp)
+  <figcaption markdown="1">The same line, `always @(posedge clk) if (sel) q <= d;`: on the left it is read as a flip-flop plus a mux, on the right as one assignment run in time order on an event queue.</figcaption>
+</figure>
+
 ## The anatomy of a testbench
 
 A testbench is not hardware; it is ordinary software that generates a clock, applies stimulus, observes outputs, and dumps waveforms. Five parts, none optional:
@@ -22,6 +27,12 @@ A testbench is not hardware; it is ordinary software that generates a clock, app
 3. **Stimulus**: change inputs *after* the clock edge to avoid races with sampling;
 4. **Observation and printing**: `$display` prints time and key signals so a script can decide PASS or FAIL;
 5. **Teardown**: `$dumpfile` / `$dumpvars` write the waveform and `$finish` stops the run — without it `vvp` keeps going forever.
+
+<figure markdown>
+  ![The five parts of a testbench](../assets/figures/sim/sim-01-testbench-parts.webp)
+  <figcaption markdown="1">Clock, reset, stimulus, observation, teardown: each part has one job, and dropping any of them leaves you with a log that ran but says nothing.</figcaption>
+</figure>
+
 ```verilog
 `timescale 1ns / 1ps
 module tb_and_or;
@@ -100,6 +111,13 @@ Large projects do not write testbenches in Verilog at all. They write a C++ harn
 
 ## Methods at a glance
 
+Each method covers one slice, and none replaces another:
+
+<figure markdown>
+  ![Methods at a glance](../assets/figures/sim/sim-03-verify-methods.webp)
+  <figcaption markdown="1">What each of the four methods finds and what it misses; coverage counts what happened, so judging right or wrong still needs a scoreboard or assertions.</figcaption>
+</figure>
+
 | Method | How it works | Finds | Misses |
 | --- | --- | --- | --- |
 | Directed tests | Hand-written stimulus for typical scenarios | Functional bugs in scenarios you thought of | Combinations you did not think of |
@@ -128,7 +146,14 @@ With $n$ input bits and $m$ bits of state, the space to check is on the order of
 
 $$\text{fraction covered by simulation} = \frac{\text{input sequences executed}}{2^{n+m}} \approx 0$$
 
-Three concrete reasons: **finite sampling** — you ran the few hundred cycles you wrote; **stimulus bias** — even random stimulus follows a distribution you chose, and corner values rarely come up; **direction of the conclusion** — simulation produces "no bug found", never "no bug exists". To get the latter you must change method and prove that two circuits agree for all inputs.
+Three concrete reasons: **finite sampling** — you ran the few hundred cycles you wrote; **stimulus bias** — even random stimulus follows a distribution you chose, and corner values rarely come up; **direction of the conclusion** — simulation produces "no bug found", never "no bug exists".
+
+<figure markdown>
+  ![Why simulation cannot prove correctness](../assets/figures/sim/sim-04-why-sim-cannot-prove.webp)
+  <figcaption markdown="1">One path walked out of $2^{n+m}$ combinations, so the verdict can only be "no bug found".</figcaption>
+</figure>
+
+To get the latter you must change method and prove that two circuits agree for all inputs.
 
 <figure markdown>
   ![The two objects of simulation](../assets/figures/fig-rtl-to-netlist.svg)
