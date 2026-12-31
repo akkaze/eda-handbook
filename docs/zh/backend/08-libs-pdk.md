@@ -103,6 +103,15 @@ LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功
 | `.spef` | 提取出的寄生 R/C | RCX | 后仿、signoff STA |
 | `.gds` | 完整版图几何 | 布线后的导出 | DRC、LVS、tapeout |
 
+<figure markdown>
+  ![GDS、PDK、LEF 三种文件各有什么](../assets/figures/libs/libs-03-gds-pdk-lef.webp)
+  <figcaption markdown="1">三个文件回答三个问题：造出来是什么、能用什么工艺造、模块对外长什么样。</figcaption>
+</figure>
+
+- GDSII 是物理版图：多边形、路径、矩形按层组织，含金属层、扩散层、多晶硅、通孔与接触孔。
+- PDK 是工艺设计套件：层定义与层映射表、设计规则（线宽/间距/包围/密度）、器件与 SPICE 模型、DRC/LVS 规则。
+- LEF 是抽象视图：引脚名称/方向/位置、尺寸与站点、引脚阻塞层，看不到内部走线。
+
 ## PDK 目录：sky130 长什么样
 
 开源 PDK `sky130A` 的目录结构几乎是所有 PDK 的通用骨架，只是名字不同：
@@ -131,6 +140,24 @@ $PDK_ROOT/sky130A/
 - 存储单元按工艺选型（6T 双稳态），阵列与译码决定行列排布与字线位线的驱动方式。
 - 外围电路（灵敏放大器、预充电、读写控制）与版图装配把阵列包成硬核，上层当 macro 直接例化。
 
+<figure markdown>
+  ![为什么要用 RAM 编译器](../assets/figures/libs/libs-04-ram-compiler-why.webp)
+  <figcaption markdown="1">手写一个 SRAM 要重新画位单元、译码、预充、灵敏放大与写驱动，改一次参数几乎从头再来，这正是编译器要解决的问题。</figcaption>
+</figure>
+
+- 手写四难：从零搭太慢、面积与速度难兼顾、容易踩工艺坑（天线效应、密度不足、CMP 不均）、改一次参数返工一轮。
+- 编译器按深度、位宽、端口数、工艺节点生成网表与版图，DRC/LVS 先过一遍，同一套脚本可重跑、可追溯。
+- 产出仍是硬核：时序、功耗与物理验证一样要签核，只是「生成」这一步从手工艺变成了可复用流程。
+
+<figure markdown>
+  ![OpenRAM SRAM 的端口组织](../assets/figures/libs/libs-05-sram-architecture.webp)
+  <figcaption markdown="1">SRAM 按端口组织：每个端口各有一套地址译码、字线驱动、列选、预充、读出放大与写驱动。</figcaption>
+</figure>
+
+- 位单元阵列（多端口位单元）是主体，外围电路全部为它服务。
+- 读写端口各有自己的地址通路与 `DIN`/`DOUT`，`#rw` 与 `#r` 决定端口总数。
+- 控制逻辑由 `CSe`、`CSb`、`clka`、`WEbw`、`clk` 组合出片选与读写时序。
+
 ## corner：同一个单元为什么能差两三倍
 
 工艺角（corner）是「最坏情况」的组合：`tt`（typical-typical）、`ss`（slow-slow）、`ff`（fast-fast），再叠加温度与电压，例如 `ss_100C_1v60`、`ff_n40C_1v95`。名字里的两个字母指 NMOS 与 PMOS 各自偏慢还是偏快。
@@ -142,6 +169,15 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 慢角把 $V_{DD}$ 降低、把 $V_{th}$ 抬高，分子变小但分母掉得更快（$V_{DD}-V_{th}$ 被减去后更接近零），于是延迟变大；快角反过来。$\alpha$ 由速度饱和效应决定，短沟道器件取小值。
 
 所以 STA 不会只跑一个角：setup 要看最慢的 `ss`，hold 要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](10-cts-sta.md)里展开。
+
+<figure markdown>
+  ![技术能力与后端落点的一一对应](../assets/figures/flow/flow-04-capability-map.webp)
+  <figcaption markdown="1">四项技术能力各自落在后端流程的一个位置上：能力与流程是一一对应的。</figcaption>
+</figure>
+
+- EDA 算法 → Floorplan → Placement → CTS → Routing，负责把网表变成几何。
+- 工艺与器件（PDK）→ 单元库与标准单元；抽象建模（LEF）→ 布局布线接口。
+- 验证与签核（DRC、LVS、STA、PEX）→ Sign-off 与 GDSII 交付。
 
 ## 动手看一眼
 ```bash

@@ -31,6 +31,15 @@ HPWL is a lower bound on real wirelength (real wires detour around obstructions 
 
 Minimising wirelength alone is not the same as optimising timing, so production placers weight nets: nets on critical paths get larger weights, pulling them closer. This is timing-driven placement. Our example has two levels of logic and no real critical path, so all weights are 1 and it can be read as a pure wirelength problem.
 
+<figure markdown>
+  ![The panorama from floorplan to GDSII](../assets/figures/flow/flow-01-tech-panorama.webp)
+  <figcaption markdown="1">From floorplan to GDSII there are three refinements, two file formats and three kinds of verification.</figcaption>
+</figure>
+
+- Five steps: floorplan → global routing → detailed routing → timing/power/parasitic closure → signoff.
+- Three inputs: the PDK gives rules, LEF gives interfaces, the netlist gives connectivity.
+- DRC, LVS and STA run throughout, and the flow ends with a GDSII layout.
+
 ## Row-based geometry: row, site, core, die
 
 Standard cells may only sit on rows, rows are tiled from sites, and rows are separated by routing resources and power rails. The search space is therefore a diced grid rather than a continuous plane. Four geometric quantities need to be kept apart:
@@ -78,6 +87,15 @@ A floorplan fixes the site before placement. Four jobs belong to this step:
 
 !!! note "Fix the site before optimising"
     Die size, pin locations, and macro coordinates set at floorplan time can only be nudged by everything downstream. Re-working the floorplan means re-running placement, CTS, and routing — the most expensive kind of re-work in the back end.
+
+<figure markdown>
+  ![One design, three levels of refinement](../assets/figures/place/place-refine-01-three-views.webp)
+  <figcaption markdown="1">The same design at three levels of refinement: the floorplan fixes positions, global routing fixes directions, detailed routing fixes widths.</figcaption>
+</figure>
+
+- Floorplan fixes die size, block positions, pads and the power ring, and emits a block-level netlist plus area estimate.
+- Global routing fixes each layer's direction and rough path, emitting a routing demand assignment without exact wires.
+- Detailed routing fixes exact widths, layer assignment and via positions, emitting a manufacturable metal layout.
 
 ## Algorithm families
 
@@ -198,6 +216,15 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
   ![How placement, negotiated congestion, and rip-up interact](../assets/figures/place/place-impact-03-feedback-loop.webp)
   <figcaption markdown="1">All three in one picture: placement provides the initial conditions (coordinates, density, clock positions, timing weights); the routing loop runs two mechanisms on top — negotiated congestion (raise prices, re-route) and rip-up and re-route (free resources immediately) — tallying $over(n)$ and slack each round; and the congestion and timing results can be fed back into a new placement or adjusted net weights, closing the loop. All three share one resource accounting.</figcaption>
 </figure>
+
+<figure markdown>
+  ![Why the back-end flow is a net, not a line](../assets/figures/flow/flow-02-backend-net.webp)
+  <figcaption markdown="1">The back end is not a straight line: each step's solution becomes the next step's constraint, and any failing metric bounces you upstream.</figcaption>
+</figure>
+
+- Ten steps: synthesis and DFT → floorplan → placement → CTS → routing → PEX → STA → DRC/LVS → power and IR drop → signoff.
+- Feedback loops: congestion returns to floorplan, bad skew rebuilds the clock tree, IR drop widens the power grid, timing non-convergence revisits constraints.
+- Three root causes: local optima are not global ones, every step works on an estimate, and the metrics pull against each other — fixing timing with buffers costs power and area.
 
 ## Next
 

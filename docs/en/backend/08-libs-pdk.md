@@ -103,6 +103,15 @@ LEF alone is enough for place and route because every decision the tools make is
 | `.spef` | extracted parasitic R/C | RCX | post-layout sim, signoff STA |
 | `.gds` | full layout geometry | export after routing | DRC, LVS, tapeout |
 
+<figure markdown>
+  ![What GDS, PDK and LEF each hold](../assets/figures/libs/libs-03-gds-pdk-lef.webp)
+  <figcaption markdown="1">Three files answer three questions: what gets built, what process builds it, and what a block looks like from outside.</figcaption>
+</figure>
+
+- GDSII is the physical layout: polygons, paths and rectangles grouped by layer, with metal, diffusion, poly, vias and contacts.
+- The PDK is the process design kit: layer map, design rules (width, spacing, enclosure, density), device and SPICE models, DRC/LVS rules.
+- LEF is the abstract view: pin name, direction and position, size and site, pin blockage layers — no internal routing.
+
 ## Inside a PDK: the sky130 layout
 
 The open-source `sky130A` PDK is a textbook skeleton that almost every PDK follows with different names:
@@ -131,6 +140,24 @@ $PDK_ROOT/sky130A/
 - The bit cell is chosen per process (the 6T bistable one), and array plus decoding fix the row/column arrangement and how word and bit lines are driven.
 - Periphery (sense amps, precharge, read/write control) and layout assembly wrap the array into a hard macro the top level instantiates directly.
 
+<figure markdown>
+  ![Why use an RAM compiler such as OpenRAM](../assets/figures/libs/libs-04-ram-compiler-why.webp)
+  <figcaption markdown="1">Hand-drawing an SRAM means redrawing bit cells, decoding, precharge, sense amps and write drivers, and one parameter change restarts most of it — which is the problem a compiler solves.</figcaption>
+</figure>
+
+- Four pains of hand work: slow from scratch, area and speed fight each other, process traps (antenna, density, CMP), and a parameter change costs a full re-run.
+- A compiler generates netlist and layout from depth, word width, port count and node, with DRC/LVS run once, reproducible and traceable from one script.
+- The output is still a hard macro: timing, power and physical verification still sign off; only "making it" turns from craft into a repeatable flow.
+
+<figure markdown>
+  ![How an OpenRAM SRAM is organised by port](../assets/figures/libs/libs-05-sram-architecture.webp)
+  <figcaption markdown="1">An SRAM is organised per port: each port gets its own address decoder, word-line driver, column mux, precharge, sense amplifier and write driver.</figcaption>
+</figure>
+
+- The bit-cell array (multi-port cells) is the body; every peripheral circuit serves it.
+- Each read/write port has its own address path and `DIN`/`DOUT`, with `#rw` and `#r` fixing the port count.
+- Control logic combines `CSe`, `CSb`, `clka`, `WEbw` and `clk` into chip-select and read/write timing.
+
 ## Corners: why one cell can be three times slower
 
 A process corner (corner) is a worst-case combination: `tt` (typical-typical), `ss` (slow-slow), `ff` (fast-fast), stacked with temperature and voltage, for example `ss_100C_1v60` or `ff_n40C_1v95`. The two letters say whether NMOS and PMOS are individually slow or fast.
@@ -142,6 +169,15 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 A slow corner lowers $V_{DD}$ and raises $V_{th}$: the numerator shrinks, but the denominator shrinks faster because $V_{DD}-V_{th}$ moves closer to zero, so delay grows. A fast corner does the opposite. The exponent $\alpha$ comes from velocity saturation and is smaller for short-channel devices.
 
 So STA never runs a single corner: setup is checked at the slowest `ss`, hold at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](10-cts-sta.md).
+
+<figure markdown>
+  ![Capabilities mapped one-to-one onto back-end steps](../assets/figures/flow/flow-04-capability-map.webp)
+  <figcaption markdown="1">Four technical capabilities each land on one position in the back-end flow: capabilities and stages correspond one to one.</figcaption>
+</figure>
+
+- EDA algorithms → floorplan → placement → CTS → routing, turning a netlist into geometry.
+- Process and devices (PDK) → the cell library; abstract modelling (LEF) → the place-and-route interface.
+- Verification and signoff (DRC, LVS, STA, PEX) → signoff and GDSII handoff.
 
 ## Take a look
 ```bash

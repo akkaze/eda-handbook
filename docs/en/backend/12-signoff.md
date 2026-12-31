@@ -38,6 +38,15 @@ $$\text{#reports}\approx \#\text{corners}\times\#\text{checks}\times\#\text{mode
 
 A corner is a process/voltage/temperature combination; a mode is a functional mode (normal, test, low power). A dozen timing reports on a mid-size project is normal, which is exactly why signoff needs a scripted flow and a strict report naming scheme.
 
+<figure markdown>
+  ![The five questions signoff must answer](../assets/figures/signoff/signoff-05-five-questions.webp)
+  <figcaption markdown="1">Signoff is not running a few reports; it is standing behind five kinds of metric at the same time.</figcaption>
+</figure>
+
+- Five questions: timing (slack per corner), power and IR drop, physical verification (DRC/LVS clean), parasitics (RC matching silicon), DFM and yield.
+- Three preconditions: one set of data (same netlist, parasitics and constraints), complete corners, and reproducibility from scripts.
+- Signoff is not the end: any failing metric sends you back to implementation for another round.
+
 ## Freezing the geometry: fill and decap first
 
 The first job of signoff is not to run checks but to make the layout final:
@@ -120,6 +129,15 @@ A red item is never "note it and move on"; you go back into the design: insert b
 !!! warning "Re-extract after every ECO"
     An ECO changes metal, so the geometry changes and the previous SPEF is stale. Reporting "fixed" right after the edit is navigating with an old map — re-extract, re-run STA, and only then export.
 
+<figure markdown>
+  ![Power and IR drop bite back at timing](../assets/figures/signoff/signoff-06-ir-drop.webp)
+  <figcaption markdown="1">IR drop bites back at timing: lower voltage → slower cells → setup violations → fixing timing adds switching and power.</figcaption>
+</figure>
+
+- Static drop follows average current and reflects the grid's own resistance; dynamic drop follows peak current at clock edges and simultaneous switching.
+- Watch three things: power-grid resistance and via count, package and board supply drop, and the interplay of temperature and leakage.
+- So IR drop and timing are mutually causal and must close together, never one after the other.
+
 ## Physical Signoff: the physical side
 
 ### 7 GDSII stream-out
@@ -196,6 +214,15 @@ The last manufacturability layer: is metal density uniform, will CMP leave dishi
 | LEC | Conformal, Formality, EQY | an ECO smuggles in a functional change |
 | DFM / yield | vendor DFM decks | yield loss |
 
+<figure markdown>
+  ![The three clean bills of physical verification](../assets/figures/signoff/signoff-07-physical-verify.webp)
+  <figcaption markdown="1">DRC reads geometry, LVS reads the circuit, PEX hands parasitics back to timing; all three must clear before tapeout.</figcaption>
+</figure>
+
+- DRC: width, spacing, enclosure, density, antenna — otherwise the shapes cannot be printed faithfully.
+- LVS: compare device types, sizes and connectivity; a failure means the layout is not the schematic circuit.
+- PEX: emit the R and C netlist that timing and power analysis consume.
+
 ## The order, on one page
 ```text
 routing done
@@ -228,6 +255,15 @@ Even with every tool green there is a pass that only a human can do, because too
 - **DRC waivers**: each one carries written fab approval and maps one-to-one onto the waiver file;
 - **LVS soft check**: results match expectations (a soft check lets some "known acceptable" differences through — write down why);
 - **Vendor checklists for special IP**: SRAM, PLL, IO, and analog blocks each have their own delivery requirements; go through them item by item.
+
+<figure markdown>
+  ![DFM and yield](../assets/figures/signoff/signoff-08-dfm-yield.webp)
+  <figcaption markdown="1">DFM is a probability problem, not a rule problem: a clean DRC means no rule is broken, not that every die works.</figcaption>
+</figure>
+
+- Four yield killers: antenna effects, low metal density (uneven CMP), narrow notches and lines (lithography breaks), dense via arrays (resistance and reliability).
+- Three remedies: diodes or layer jumps to bleed charge, dummy metal to restore density, wider critical lines and redundant vias.
+- Yield falls with defect density and die area — the bigger the die, the lower the yield.
 
 ## The handoff package
 
@@ -273,6 +309,14 @@ That is why signoff is deliberately independent of the PnR tool, and why "it sho
 
 !!! warning "Signoff is not a formality"
     Treating signoff as "press the last button" is the most common project mistake. Someone has to read the reports: was each violation fixed, or waived? Is the reason for every waiver in the version log? Those two answers decide whether a chip passed signoff or merely appeared to.
+
+<figure markdown>
+  ![Where back-end time actually goes](../assets/figures/flow/flow-03-time-share.webp)
+  <figcaption markdown="1">Most back-end time goes to place-and-route and timing closure; signoff is a small slice yet the likeliest to force re-work.</figcaption>
+</figure>
+
+- Indicative split: place and route 35%, timing optimisation and closure 25%, physical verification (DRC/LVS) 18%, parasitic extraction and simulation 14%, power and integrity signoff 8%.
+- The first two are about 60% — which is why fast runs and easy edits beat a bigger pile of signoff scripts (numbers vary by project and node, order of magnitude only).
 
 ## FPGA and nextpnr: this chain does not exist
 

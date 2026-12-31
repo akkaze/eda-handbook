@@ -117,6 +117,15 @@ AOCV 与 POCV 是两种更细的模型：前者按级数与物理距离给出随
 
 推导细节、CRPR 的返还公式与三代的适用范围，见 [3.7 OCV：片上变异](18-ocv.md)。
 
+<figure markdown>
+  ![时序签核：所有 corner 都要正 slack](../assets/figures/sta/sta-04-corner-pairs.webp)
+  <figcaption markdown="1">时序签核看的是所有 corner 下的最差组合，而不是典型情况。</figcaption>
+</figure>
+
+- setup 怕太慢（慢工艺、低电压、高温），hold 怕太快（快工艺、高电压、低温），两者要在同一套寄生下同时成立。
+- slack 为负即违例，单位 ns 或 ps；$\text{setup slack}=(T+t_{\text{capture}}-t_{\text{launch}})-t_{\text{data}}-t_{\text{setup}}$。
+- 三个易漏点：OCV/AOCV/POCV 的建模、CPPR 返还的 credit、CRPR 与 SI 串扰。
+
 ## DRV：先看这三条
 
 设计规则违例（DRV，design rule violation）不是功能错误，但会破坏时序模型的假设：

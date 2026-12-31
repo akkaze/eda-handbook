@@ -38,6 +38,15 @@ $$\text{#reports}\approx \#\text{corners}\times\#\text{checks}\times\#\text{mode
 
 corner 是工艺/电压/温度的组合，mode 是功能模式（正常、测试、低功耗）。一个中等项目十几份时序报告是常态，这也是为什么签核要有脚本化流程与统一的报告命名。
 
+<figure markdown>
+  ![签核要回答的五件事](../assets/figures/signoff/signoff-05-five-questions.webp)
+  <figcaption markdown="1">签核不是跑完几个 report，而是对五类指标同时成立负责。</figcaption>
+</figure>
+
+- 五问：时序（各 corner 的 slack）、功耗与 IR Drop、物理验证（DRC/LVS 清零）、寄生参数（RC 是否与硅一致）、DFM 与良率。
+- 三个前提：数据一致（同一套网表/寄生/约束）、corner 齐全、可复现（脚本化并可追溯）。
+- 签核不是终点：任一指标不过，就回到实现阶段修改，再收敛一轮。
+
 ## 几何冻结：先把 Fill 与 Decap 落地
 
 签核的第一件事不是跑检查，而是把版图「定稿」：
@@ -120,6 +129,15 @@ $W$ 是线宽、$T$ 是金属厚度，$J_{\max}$ 随温度与电流占空比下�
 !!! warning "ECO 之后必须重跑提取"
     ECO 改了金属，几何就变了，之前那份 SPEF 已经过期。直接改完就报「修好了」，等于用旧地图找新路——必须重新提取、重跑 STA，全绿之后才能导出。
 
+<figure markdown>
+  ![功耗与 IR Drop 会反打时序](../assets/figures/signoff/signoff-06-ir-drop.webp)
+  <figcaption markdown="1">IR Drop 与电压降会反过来打时序：电压低 → 单元变慢 → setup 违例 → 修时序又增加翻转与功耗。</figcaption>
+</figure>
+
+- 静态压降由平均电流决定，反映供电网络本身的电阻；动态压降由瞬时大电流决定，出现在时钟跳变、模块同时翻转时。
+- 分析要盯三处：power grid 的电阻与通孔数量、封装与板级供电的压降、温度与漏电的相互影响。
+- 所以 IR Drop 与时序互为因果，必须一起收敛，不能先修完一个再修另一个。
+
 ## Physical Signoff：物理侧
 
 ### 7 GDSII Stream Out
@@ -196,6 +214,15 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 | LEC | Conformal、Formality、EQY | ECO 引入未察觉的功能偏差 |
 | DFM / Yield | 各家的 DFM deck | 良率下降 |
 
+<figure markdown>
+  ![物理验证的三项清零](../assets/figures/signoff/signoff-07-physical-verify.webp)
+  <figcaption markdown="1">DRC 看几何、LVS 看电路、PEX 把寄生交回时序，三项都清零才具备流片条件。</figcaption>
+</figure>
+
+- DRC：线宽、间距、包围、密度、天线效应，不过则图形无法被工艺忠实印出。
+- LVS：比对器件类型、尺寸与连接关系，不过说明版图与电路图不是同一个电路。
+- PEX：输出 R 与 C 的网表，供时序与功耗分析使用。
+
 ## 一张图记住顺序
 ```text
 布线完成
@@ -228,6 +255,15 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 - **DRC waiver**：每一条都有 Foundry 的书面确认，与 waiver 文件一一对应；
 - **LVS soft check**：结果与预期一致（soft check 会放行一些「已知可接受」的差异，放行的理由要写下来）；
 - **特殊 IP 的 vendor checklist**：SRAM、PLL、IO、模拟模块各有自己的交付要求，逐条对照。
+
+<figure markdown>
+  ![DFM 与良率](../assets/figures/signoff/signoff-08-dfm-yield.webp)
+  <figcaption markdown="1">DFM 处理的是概率问题而不是规则问题：DRC 清零只代表不违规，不代表每一颗芯片都能用。</figcaption>
+</figure>
+
+- 四个良率杀手：天线效应、金属密度不足（CMP 不均）、窄缺口与窄线条（光刻断线）、密集通孔（电阻偏高、可靠性下降）。
+- 三条补救：插二极管或跳线泄放电荷、加 dummy 金属补齐密度、加宽关键线条并增加冗余通孔。
+- 良率随缺陷密度与 die 面积下降——die 越大，良率越低。
 
 ## 交付清单
 
@@ -273,6 +309,14 @@ openroad -version > reports/tool_versions.txt
 
 !!! warning "签核不是走过场"
     把签核当成「最后点一下按钮」是项目里最常见的失误。签核报告必须有人读：违例是被修掉了，还是被 waive（豁免）掉了？waive 的理由有没有写进版本记录？这两件事决定了一颗芯片是「通过签核」还是「看起来通过签核」。
+
+<figure markdown>
+  ![后端时间都花在哪](../assets/figures/flow/flow-03-time-share.webp)
+  <figcaption markdown="1">后端时间的大头在布局布线与时序收敛，签核占比小却最容易返工。</figcaption>
+</figure>
+
+- 示意占比：布局与布线 35%、时序优化与收敛 25%、物理验证（DRC/LVS）18%、寄生提取与仿真 14%、功耗与完整性签核 8%。
+- 前两项合计六成——所以「跑得快」和「改得动」比「签核脚本多」更值钱（数字随项目与工艺变化，只作量级参考）。
 
 ## FPGA 与 nextpnr：没有这条链
 

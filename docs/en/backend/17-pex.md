@@ -156,6 +156,15 @@ An FPGA's routing resources are fixed at the factory: which pip reaches which sw
 
 The price is that accuracy is the vendor's decision and beyond your reach: the tables are typical values plus conservative margin, and real on-die variation can only be absorbed by timing margin. That path is described in [4.1 FPGA versus ASIC](../fpga/13-fpga-basics.md).
 
+<figure markdown>
+  ![Three accuracies of parasitic extraction](../assets/figures/pex/pex-02-three-accuracies.webp)
+  <figcaption markdown="1">One set of parasitics comes in three accuracies — fast estimate, layout extraction, silicon-calibrated extraction — used for iteration, closure and signoff respectively.</figcaption>
+</figure>
+
+- Three quantities: wire resistance $R$ (sheet resistance times length over width), coupling capacitance $C_c$ from neighbours and layers above/below, and capacitance to substrate $C_g$.
+- Fast estimates during placement, layout extraction for timing closure after detailed routing, silicon-calibrated extraction for final signoff.
+- Signoff checks three things: RC scaling per foundry guidance, coupling capacitance included in crosstalk, and extraction matching the same routing revision.
+
 ## Next
 
 Extraction is the "geometry → electrical" translation, and only after it can timing be discussed: how signoff STA consumes this SPEF, which corners and criteria it uses, is [3.5 Signoff and Handoff](12-signoff.md); how routing decided this geometry in the first place is [3.4 Routing](11-routing.md).

@@ -31,6 +31,15 @@ HPWL 是真实布线长度的下界（真实走线要绕障碍、要打孔），
 
 纯线长最优不等于时序最优。因此工业布局器还会给网加权重：落在关键路径上的网权重加大，让布局偏向于把它们拉近，这一步叫时序驱动布局（timing-driven placement）。本例只有两级逻辑、没有真正的关键路径，权重全为 1，可以当成纯线长问题看。
 
+<figure markdown>
+  ![从 Floorplan 到 GDSII 的技术全景](../assets/figures/flow/flow-01-tech-panorama.webp)
+  <figcaption markdown="1">从 Floorplan 到 GDSII，一共三次细化、两种文件格式与三类验证。</figcaption>
+</figure>
+
+- 五步：平面规划 → 全局布线 → 详细布线 → 时序/功耗/寄生收敛 → Sign-off 物理验证。
+- 输入是三样：PDK 定规则、LEF 给接口、网表给连接关系。
+- DRC、LVS、STA 三类检查贯穿全程，最后交出 GDSII 版图。
+
 ## 行式布局：row、site、core、die
 
 标准单元只能落在行（row）上，行由 site 拼成，行与行之间留出布线资源和电源轨。于是布局的搜索空间是一个被切碎的网格，而不是连续平面。四个几何量要先分清：
@@ -78,6 +87,15 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
 
 !!! note "先有场地，再有优化"
     floorplan 定下的 die 尺寸、pin 位置、macro 坐标，后面所有步骤都只能在这个框架里做微调。返工到 floorplan，等于把布局、CTS、布线全部重跑一遍——这是后端最贵的一种返工。
+
+<figure markdown>
+  ![同一设计的三次细化](../assets/figures/place/place-refine-01-three-views.webp)
+  <figcaption markdown="1">同一个设计的三次细化：平面规划定位置，全局布线定方向，详细布线定线宽。</figcaption>
+</figure>
+
+- Floorplan 决定芯片尺寸、功能块位置、PAD 与供电环，输出块级网表与面积估计。
+- Global Routing 决定每层金属的走向与大致路径，输出布线需求分配，尚未定线。
+- Detailed Routing 决定具体线宽、层分配与通孔位置，输出可制造的金属版图。
 
 ## 算法谱系
 
@@ -201,6 +219,15 @@ report_design_area
   ![布局、协商拥塞与拆线重布如何联动](../assets/figures/place/place-impact-03-feedback-loop.webp)
   <figcaption markdown="1">把三者放进一张图：布局给出初始条件（坐标、打包密度、时钟位置、时序权重），布线主循环在其上跑「协商拥塞（抬价改道）」与「拆线重布（直接腾资源）」两套机制，每轮统计 $over(n)$ 与 slack；跑完还可以把拥塞与时序反馈回去重新布局或调整网线权重，形成闭环。三者共享同一套资源统计。</figcaption>
 </figure>
+
+<figure markdown>
+  ![后端流程为什么是一张网](../assets/figures/flow/flow-02-backend-net.webp)
+  <figcaption markdown="1">后端不是一条直线：每一步的解都变成下一步的约束，任一指标不过就弹回上游。</figcaption>
+</figure>
+
+- 十步：综合与 DFT → Floorplan → Placement → CTS → Routing → PEX → STA → DRC/LVS → 功耗与 IR Drop → Sign-off。
+- 反馈回路：拥塞严重回 Floorplan 加通道、skew 太大重建时钟树、IR Drop 超限加宽电源网络、时序不收敛回头调约束。
+- 三条根因：局部最优不等于全局最优、每一步都在用估算模型、指标互相拉扯（加缓冲修时序，功耗与面积随之上升）。
 
 ## 下一步
 

@@ -117,6 +117,15 @@ AOCV and POCV are finer models: AOCV scales the derate with path depth and physi
 
 The derivation, the CRPR credit formula, and where each generation applies are in [3.7 OCV: on-chip variation](18-ocv.md).
 
+<figure markdown>
+  ![Timing signoff: positive slack in every corner](../assets/figures/sta/sta-04-corner-pairs.webp)
+  <figcaption markdown="1">Timing signoff reads the worst combination across all corners, never the typical case.</figcaption>
+</figure>
+
+- Setup fears slow (slow process, low voltage, hot), hold fears fast (fast process, high voltage, cold), and both must hold on the same parasitics.
+- Negative slack is a violation, in ns or ps; $\text{setup slack}=(T+t_{\text{capture}}-t_{\text{launch}})-t_{\text{data}}-t_{\text{setup}}$.
+- Three things easy to miss: OCV/AOCV/POCV modelling, the CPPR credit, and CRPR with SI crosstalk.
+
 ## DRV: check these three first
 
 A design rule violation (DRV) is not a functional error, but it breaks the assumptions of the timing model:
