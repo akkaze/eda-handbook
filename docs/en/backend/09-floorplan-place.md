@@ -228,4 +228,4 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
 
 ## Next
 
-With positions fixed, the clock is still an ideal net: the tool assumes every clock edge arrives everywhere at once. On real silicon the clock is a wire through buffers, so arrival times differ. The next section covers that and the timing analysis built on top of it, in [3.3 Clock Trees and Timing Analysis](10-cts-sta.md).
+With positions fixed, the clock is still an ideal net: the tool assumes every clock edge arrives everywhere at once. On real silicon the clock is a wire through buffers, so arrival times differ. The next section covers that and the timing analysis built on top of it, in [3.3 Clock Trees and Timing Analysis](cts-sta/01-clock.md).

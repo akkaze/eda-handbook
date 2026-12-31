@@ -154,7 +154,7 @@ That is why it is the first link of the signoff chain: **extraction → STA → 
 
 An FPGA's routing resources are fixed at the factory: which pip reaches which switch box, and how much delay that run carries, are all characterised in advance and simply looked up. There is no per-design geometry, so there is no geometry to translate into RC — timing analysis reads pre-characterised delay tables directly.
 
-The price is that accuracy is the vendor's decision and beyond your reach: the tables are typical values plus conservative margin, and real on-die variation can only be absorbed by timing margin. That path is described in [4.1 FPGA versus ASIC](../fpga/13-fpga-basics.md).
+The price is that accuracy is the vendor's decision and beyond your reach: the tables are typical values plus conservative margin, and real on-die variation can only be absorbed by timing margin. That path is described in [4.1 FPGA versus ASIC](../fpga/fpga-basics/01-inside.md).
 
 <figure markdown>
   ![Three accuracies of parasitic extraction](../assets/figures/pex/pex-02-three-accuracies.webp)

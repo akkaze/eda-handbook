@@ -150,7 +150,7 @@ At the schematic level, that mapping looks like this:
 - **Width mismatch and silent truncation**: in `wire [7:0] s = a + b;` the 8-bit add produces 9 bits and the top bit is dropped without a word. Verilator's `WIDTH` warning exists for this.
 - **X propagation**: uninitialized registers, out-of-range bit selects, `case` without `default`. X is visible in simulation and does not exist in silicon, so "the waveform has X but the result is right" is the most dangerous signal there is.
 - **Uninitialized registers**: flip-flops power up to arbitrary values in an ASIC, so anything that depends on an initial value must be reset first.
-- **Clock domain crossing**: a bare wire between two clock domains passes synthesis, passes simulation, and fails randomly in silicon. It needs a synchronizer; see [3.3 Clock Trees and Timing Analysis](../backend/10-cts-sta.md).
+- **Clock domain crossing**: a bare wire between two clock domains passes synthesis, passes simulation, and fails randomly in silicon. It needs a synchronizer; see [3.3 Clock Trees and Timing Analysis](../backend/cts-sta/01-clock.md).
 
 ## Confirming what the code is with tools
 

@@ -1,0 +1,60 @@
+---
+title: "Timing models: arcs, tables, and paths"
+description: "Where the six numbers of a cell arc come from, how large they are, what a path looks like as a circuit, and the three-step derivation from arcs to a top frequency."
+---
+
+# Timing models: arcs, tables, and paths
+
+The last few chapters leaned on slack, but none of the delays inside slack are computed — they are **looked up**. This chapter fills that gap: a timing graph only says who connects to whom, and knowing how slow each edge is requires weights on the edges, which come from the timing model (DelayModel).
+
+## One arc, one table
+
+A cell arc returns six numbers: rising and falling, each with max_delay, min_delay, and slew. On the ASIC side they come from Liberty's two-dimensional table — input transition time on one axis, output load capacitance on the other, with the delay at each intersection characterised by the vendor.
+
+<figure markdown>
+  ![The Liberty table and bilinear interpolation](../../assets/figures/sta/timing-model-01-liberty-lut.webp)
+  <figcaption markdown="1">Each cell of the table corresponds to a pair (input transition time, output load), so a lookup is $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$; between grid points the value is bilinearly interpolated — twice along one axis, then once along the other. Two footnotes: the slower the input transition and the larger the load, the longer the delay; and replacing this table with a single linear formula systematically underestimates slow paths.</figcaption>
+</figure>
+
+## Measured: how big are these numbers
+
+<figure markdown>
+  ![DelayModel reading real Vivado timing data](../../assets/figures/sta/timing-model-02-measured-values.webp)
+  <figcaption markdown="1">Measured values from one DelayModel::Vivado run (device xc7a100tftg256-3): most LUT arcs sit near 0.097 ns with about a quarter in the 0.21–0.25 ns range; flip-flop clk→Q is 0.313–0.393 ns with a 0.027 ns setup; MUXF7/MUXF8 have their own arcs; block RAM clk→out is about 1.846 ns. The magnitudes say it plainly: gate delay is hundreds of picoseconds, while block RAM and cross-layer interconnect are nanosecond class.</figcaption>
+</figure>
+
+## What a path looks like as a circuit
+
+Arcs and tables are abstractions. On silicon, a path is two flip-flops and the chain of gates between them.
+
+<figure markdown>
+  ![One timing path: DFF to logic to DFF](../../assets/figures/fig-timing-path.svg)
+  <figcaption markdown="1">The launch DFF's `q` runs through two AND stages into the capture DFF's `d`. The three delays are $t_{\text{clk}\rightarrow q}$, $t_1$ and $t_2$; add the capture flop's setup time and you have the period floor for this path. `x1` and `x2` are other fan-in — they do not change this path's delay, but every extra gate level adds another $t$, which is exactly the physical reason AOCV derates by logic depth.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Timing propagating event by event: input flips at t0, n1 at t1, n2 at t2](../../assets/figures/sta/sta-02-event-propagation.webp)
+  <figcaption markdown="1">Event by event: the input flips at t0, the cell delays place n1 at t1 and n2 at t2, and that arrival finally lands inside the flip-flop's setup window.</figcaption>
+</figure>
+
+- Each node flips at the upstream time plus its cell delay, and events scheduled for the same instant leave the queue in time order.
+- The accumulated t2 is the data arrival time; its distance to the next clock edge decides the slack.
+- STA just does that accumulation once over the graph, with no stimulus at all.
+
+## From arcs to frequency: a three-step derivation
+
+With a number on every arc, what remains is a fixed chain: weight every edge → propagate arrival times forward → propagate required times backward → subtract to get slack → turn slack into period and frequency.
+
+<figure markdown>
+  ![The five-step derivation from timing graph to frequency](../../assets/figures/sta/timing-model-03-derivation.webp)
+  <figcaption markdown="1">Five steps: build the graph and weight the cell and net arcs; walk one path forward and accumulate arrival (0.313 + 0.13 + 0.50 + … up to 1.52 ns in the figure); compute required from the clock period and the setup constraint; subtract to get slack; then $T_{\min}=T_{\text{clk}}-\text{slack}$ and $f_{\max}=1/T_{\min}$ translate margin into frequency (about 1.92 GHz here).</figcaption>
+</figure>
+
+<figure markdown>
+  ![The geometry of slack and frequency](../../assets/figures/sta/timing-model-04-slack-geometry.webp)
+  <figcaption markdown="1">The same period drawn on a timeline: the data must settle before the next clock edge, the setup window pushes that deadline earlier, and whatever is left unused is slack. Shrink the period until the slack is consumed and you get $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ and $f_{\max}=1/T_{\min}$ — frequency is not a new quantity, it is slack written differently.</figcaption>
+</figure>
+
+## Next
+
+Once the model is built, ask whether it is right: miss one path and the tool still reports a pass — [3.8.2 When the model fails, and two clock modes](02-modes.md).

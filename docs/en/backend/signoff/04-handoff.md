@@ -96,7 +96,7 @@ What "signoff" means for nextpnr shrinks to three things:
 2. **Resources and congestion**: logic, registers, BRAM, and DSP do not overflow, no unrouted nets remain, and the congestion report has no surprises;
 3. **Bitstream generation**: `icepack` (iCE40) or `ecppack` (ECP5) turns the routed result into a programmable bitstream — that step is the handoff.
 
-That other path deserves its own walk-through; see [4.1 FPGA versus ASIC](../../fpga/13-fpga-basics.md).
+That other path deserves its own walk-through; see [4.1 FPGA versus ASIC](../../fpga/fpga-basics/01-inside.md).
 
 ## Next
 

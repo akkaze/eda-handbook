@@ -225,4 +225,4 @@ done
 
 ## Next
 
-Any field in a timing report you cannot parse is defined in the [concept manual](../concepts.md) (slack, CPPR, Tsetup/Thold are all there). To shore up the theory, read [3.3 Clock trees and timing analysis](../backend/10-cts-sta.md), which explains where skew comes from and why CTS improves setup.
+Any field in a timing report you cannot parse is defined in the [concept manual](../concepts/01-design.md) (slack, CPPR, Tsetup/Thold are all there). To shore up the theory, read [3.3 Clock trees and timing analysis](../backend/cts-sta/01-clock.md), which explains where skew comes from and why CTS improves setup.

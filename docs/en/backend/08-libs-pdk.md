@@ -168,7 +168,7 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 
 A slow corner lowers $V_{DD}$ and raises $V_{th}$: the numerator shrinks, but the denominator shrinks faster because $V_{DD}-V_{th}$ moves closer to zero, so delay grows. A fast corner does the opposite. The exponent $\alpha$ comes from velocity saturation and is smaller for short-channel devices.
 
-So STA never runs a single corner: setup is checked at the slowest `ss`, hold at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](10-cts-sta.md).
+So STA never runs a single corner: setup is checked at the slowest `ss`, hold at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](cts-sta/01-clock.md).
 
 <figure markdown>
   ![Capabilities mapped one-to-one onto back-end steps](../assets/figures/flow/flow-04-capability-map.webp)

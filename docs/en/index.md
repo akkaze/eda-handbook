@@ -103,4 +103,4 @@ Six parts. Parts I and IV are the map and the comparison; Parts II and III are t
 
 ## Where to start
 
-For the big picture, read [1.2 The whole flow at a glance](intro/02-flow-overview.md); to get your hands dirty right away, jump to [5.1 Setting up the environment](labs/15-setup.md); if a term is blocking you, search the [concept manual](concepts.md).
+For the big picture, read [1.2 The whole flow at a glance](intro/02-flow-overview.md); to get your hands dirty right away, jump to [5.1 Setting up the environment](labs/15-setup.md); if a term is blocking you, search the [concept manual](concepts/01-design.md).

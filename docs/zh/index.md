@@ -103,4 +103,4 @@ endmodule
 
 ## 从哪开始
 
-如果只想先看看全貌，读[1.2 全流程总览](intro/02-flow-overview.md)；如果想立刻动手，跳到[5.1 环境搭建](labs/15-setup.md)；如果被某个名词卡住，直接查[概念手册](concepts.md)。
+如果只想先看看全貌，读[1.2 全流程总览](intro/02-flow-overview.md)；如果想立刻动手，跳到[5.1 环境搭建](labs/15-setup.md)；如果被某个名词卡住，直接查[概念手册](concepts/01-design.md)。

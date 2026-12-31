@@ -168,7 +168,7 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 
 慢角把 $V_{DD}$ 降低、把 $V_{th}$ 抬高，分子变小但分母掉得更快（$V_{DD}-V_{th}$ 被减去后更接近零），于是延迟变大；快角反过来。$\alpha$ 由速度饱和效应决定，短沟道器件取小值。
 
-所以 STA 不会只跑一个角：setup 要看最慢的 `ss`，hold 要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](10-cts-sta.md)里展开。
+所以 STA 不会只跑一个角：setup 要看最慢的 `ss`，hold 要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](cts-sta/01-clock.md)里展开。
 
 <figure markdown>
   ![技术能力与后端落点的一一对应](../assets/figures/flow/flow-04-capability-map.webp)

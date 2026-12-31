@@ -223,4 +223,4 @@ done
 
 ## 下一步
 
-时序报告的任何字段看不懂，去 [概念手册](../concepts.md) 查定义（slack、CPPR、Tsetup/Thold 都在里面）。想把理论补扎实，读 [3.3 时钟树与时序分析](../backend/10-cts-sta.md)，那一章讲清了 skew 从哪来、CTS 为什么能改善 setup。
+时序报告的任何字段看不懂，去 [概念手册](../concepts/01-design.md) 查定义（slack、CPPR、Tsetup/Thold 都在里面）。想把理论补扎实，读 [3.3 时钟树与时序分析](../backend/cts-sta/01-clock.md)，那一章讲清了 skew 从哪来、CTS 为什么能改善 setup。

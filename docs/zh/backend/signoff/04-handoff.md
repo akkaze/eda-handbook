@@ -96,7 +96,7 @@ nextpnr 意义上的「签核」只剩三件事：
 2. **资源与拥塞**：逻辑/寄存器/BRAM/DSP 不溢出，布线没有未布通的网络，拥塞报告没有异常；
 3. **比特流生成**：`icepack`（iCE40）或 `ecppack`（ECP5）把布线结果打成可烧录的比特流，这一步相当于「交付」。
 
-这条岔路本身值得单独走一遍，见 [4.1 FPGA 与 ASIC](../../fpga/13-fpga-basics.md)。
+这条岔路本身值得单独走一遍，见 [4.1 FPGA 与 ASIC](../../fpga/fpga-basics/01-inside.md)。
 
 ## 下一步
 

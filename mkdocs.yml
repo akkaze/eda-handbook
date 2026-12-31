@@ -68,6 +68,9 @@ plugins:
             3.1 工艺库、标准单元与 PDK: 3.1 Libraries, Standard Cells, and PDKs
             3.2 布局规划与布局: 3.2 Floorplanning and Placement
             3.3 时钟树综合与时序分析: 3.3 Clock Trees and Timing Analysis
+            3.3.1 从理想时钟到 STA: 3.3.1 From an ideal clock to STA
+            3.3.2 DRV、报告与修违例: 3.3.2 DRVs, reports, and repairs
+            3.3.3 门控、时钟树与 slack: 3.3.3 Gating, clock trees, and slack
             3.4 布线: 3.4 Routing
             3.4.1 问题、层与容量: 3.4.1 The problem, layers, and capacity
             3.4.2 算法与首次跑通: 3.4.2 Algorithms and a first pass
@@ -81,20 +84,30 @@ plugins:
             3.6 寄生提取（PEX）: "3.6 Parasitic Extraction (PEX)"
             3.7 OCV：片上变异: "3.7 OCV - On-Chip Variation"
             3.8 时序模型：延迟从哪来: "3.8 Timing Models - Where Delay Comes From"
+            3.8.1 弧、表与路径: 3.8.1 Arcs, tables, and paths
+            3.8.2 模型失效与时钟模式: 3.8.2 When the model fails, and clock modes
             第四部分 · FPGA：另一条路径: Part IV · FPGA — The Other Path
             4.1 FPGA 与 ASIC: 4.1 FPGA versus ASIC
+            4.1.1 器件、LUT 与位流: 4.1.1 The device, LUTs, and the bitstream
+            4.1.2 从 RTL 到 LUT：时序与选型: "4.1.2 From RTL to LUTs: timing and choosing"
+            4.1.3 时钟网络与器件描述: 4.1.3 Clock networks and device description
             4.2 用 nextpnr 走完一条流程: 4.2 A Full Pass with nextpnr
             4.2.1 nextpnr 定位与第一次跑通: 4.2.1 Where nextpnr fits, and a first pass
             4.2.2 位流与内部三阶段: 4.2.2 Bitstream and the three internal stages
             4.2.3 读懂输出与 ASIC 对照: 4.2.3 Reading the output, and the ASIC comparison
             4.2.4 资源与时钟: 4.2.4 Resources and clocks
             4.3 为什么 FPGA 布线慢: 4.3 Why FPGA Routing Is Slow
+            4.3.1 组合爆炸与串行协商: 4.3.1 Combinatorics and serial negotiation
+            4.3.2 搜索、收敛与实测: 4.3.2 Search, convergence, and measurement
             第五部分 · 动手实验: Part V · Hands-On Labs
             5.1 环境搭建: 5.1 Setting Up the Environment
             5.2 实验一：4 行 RTL 跑到 GDS: 5.2 Lab 1 — Four Lines of RTL to GDS
             5.3 实验二：看时序、修违例: 5.3 Lab 2 — Read Timing, Fix Violations
             第六部分 · 概念手册: Part VI · Concept Manual
             6.1 概念、公式与图解: 6.1 Concepts, Formulas, and Diagrams
+            6.1.1 设计与时序: 6.1.1 Design and timing
+            6.1.2 物理实现: 6.1.2 Physical implementation
+            6.1.3 验证、格式与单位: 6.1.3 Verification, formats, and units
             致谢与许可: Acknowledgements
 
 nav:
@@ -111,7 +124,10 @@ nav:
   - 第三部分 · 后端：从网表到版图:
       - 3.1 工艺库、标准单元与 PDK: backend/08-libs-pdk.md
       - 3.2 布局规划与布局: backend/09-floorplan-place.md
-      - 3.3 时钟树综合与时序分析: backend/10-cts-sta.md
+      - 3.3 时钟树综合与时序分析:
+          - 3.3.1 从理想时钟到 STA: backend/cts-sta/01-clock.md
+          - 3.3.2 DRV、报告与修违例: backend/cts-sta/02-reports.md
+          - 3.3.3 门控、时钟树与 slack: backend/cts-sta/03-clocks.md
       - 3.4 布线:
           - 3.4.1 问题、层与容量: backend/routing/01-problem.md
           - 3.4.2 算法与首次跑通: backend/routing/02-algorithms.md
@@ -124,21 +140,31 @@ nav:
           - 3.5.4 交付清单与最后复核: backend/signoff/04-handoff.md
       - 3.6 寄生提取（PEX）: backend/17-pex.md
       - 3.7 OCV：片上变异: backend/18-ocv.md
-      - 3.8 时序模型：延迟从哪来: backend/19-timing-model.md
+      - 3.8 时序模型：延迟从哪来:
+          - 3.8.1 弧、表与路径: backend/timing-model/01-arcs.md
+          - 3.8.2 模型失效与时钟模式: backend/timing-model/02-modes.md
   - 第四部分 · FPGA：另一条路径:
-      - 4.1 FPGA 与 ASIC: fpga/13-fpga-basics.md
+      - 4.1 FPGA 与 ASIC:
+          - 4.1.1 器件、LUT 与位流: fpga/fpga-basics/01-inside.md
+          - 4.1.2 从 RTL 到 LUT：时序与选型: fpga/fpga-basics/02-mapping.md
+          - 4.1.3 时钟网络与器件描述: fpga/fpga-basics/03-clock-arch.md
       - 4.2 用 nextpnr 走完一条流程:
           - 4.2.1 nextpnr 定位与第一次跑通: fpga/nextpnr/01-nextpnr.md
           - 4.2.2 位流与内部三阶段: fpga/nextpnr/02-bitstream.md
           - 4.2.3 读懂输出与 ASIC 对照: fpga/nextpnr/03-reading.md
           - 4.2.4 资源与时钟: fpga/nextpnr/04-clocks.md
-      - 4.3 为什么 FPGA 布线慢: fpga/routing-slow.md
+      - 4.3 为什么 FPGA 布线慢:
+          - 4.3.1 组合爆炸与串行协商: fpga/routing-slow/01-causes.md
+          - 4.3.2 搜索、收敛与实测: fpga/routing-slow/02-convergence.md
   - 第五部分 · 动手实验:
       - 5.1 环境搭建: labs/15-setup.md
       - 5.2 实验一：4 行 RTL 跑到 GDS: labs/16-lab-rtl2gds.md
       - 5.3 实验二：看时序、修违例: labs/17-lab-sta.md
   - 第六部分 · 概念手册:
-      - 6.1 概念、公式与图解: concepts.md
+      - 6.1 概念、公式与图解:
+          - 6.1.1 设计与时序: concepts/01-design.md
+          - 6.1.2 物理实现: concepts/02-physical.md
+          - 6.1.3 验证、格式与单位: concepts/03-verify.md
   - 致谢与许可: acknowledgements.md
 
 extra_css:
