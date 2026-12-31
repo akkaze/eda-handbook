@@ -190,7 +190,7 @@ The same "find a path" task looks very different on the two sides.
 </figure>
 
 - **ASIC**: continuous geometry, any angle and position, looser capacity constraints, wirelength and RC as objectives, and fast analytical global routing;
-- **FPGA\**: a fixed discrete graph, only existing wires and pips, capacity mostly 1, sharp conflicts, and every choice changes what others can use — so conflicts must be negotiated iteratively.
+- **FPGA**: a fixed discrete graph, only existing wires and pips, capacity mostly 1, sharp conflicts, and every choice changes what others can use — so conflicts must be negotiated iteratively.
 
 The figures in this chapter come from reticle's own back-end walkthrough. Device structure and the architecture database are in [4.1 FPGA versus ASIC](13-fpga-basics.md), the toolchain and bitstream generation in [4.2 A Full Pass with nextpnr](14-nextpnr.md), and where the delay numbers come from in [3.8 Timing Models - Where Delay Comes From](../backend/19-timing-model.md).
 

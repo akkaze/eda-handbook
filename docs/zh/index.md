@@ -55,7 +55,7 @@ endmodule
 
 <div class="grid cards" markdown>
 
--   **第一部分 · 认识 EDA\**
+-   **第一部分 · 认识 EDA**
 
     ---
 

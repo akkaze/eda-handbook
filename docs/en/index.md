@@ -55,7 +55,7 @@ Six parts. Parts I and IV are the map and the comparison; Parts II and III are t
 
 <div class="grid cards" markdown>
 
--   **Part I · Meet EDA\**
+-   **Part I · Meet EDA**
 
     ---
 
