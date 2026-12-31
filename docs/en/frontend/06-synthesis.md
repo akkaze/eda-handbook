@@ -183,6 +183,6 @@ So synthesis produces the back end's *input*, not a chip. Part III starts at [3.
 | `write_json mapped.json` | JSON | nextpnr, OpenROAD, netlistsvg | Keeps module hierarchy, port directions, parameters, and attributes; machine-friendly |
 | `write_blif mapped.blif` | BLIF | ABC, older academic tools, some FPGA flows | Only `.model` / `.inputs` / `.outputs` / `.names` / `.subckt`; a pure Boolean netlist that drops attributes |
 
-The FPGA path uses the former: Yosys writes JSON and nextpnr reads it for placement and routing, as in [4.2 A Full Pass with nextpnr](../fpga/14-nextpnr.md). The ASIC path also uses JSON — OpenROAD's `read_json` takes it directly.
+The FPGA path uses the former: Yosys writes JSON and nextpnr reads it for placement and routing, as in [4.2 A Full Pass with nextpnr](../fpga/nextpnr/01-nextpnr.md). The ASIC path also uses JSON — OpenROAD's `read_json` takes it directly.
 
 Synthesis rewrote the structure, so we owe a proof that behaviour did not change. Next: [2.4 Formal Verification and LEC](07-formal.md).

@@ -25,7 +25,7 @@ Sitting after routing is not a convention but a physical necessity: before routi
 | Input | Geometry: DEF (post-route, pre-GDS) or GDSII (including fill, the most complete); process: layer stack, permittivity, sheet resistance, look-up tables for area and fringe capacitance; libraries: in-cell RC or pin capacitance |
 | Output | SPEF or DSPF: each net broken into RC segments (R nodes plus ground and coupling capacitance); converted to SDF only when gate-level simulation needs it |
 
-One geometry usually yields one SPEF per RC corner (Cworst, Cbest, RCworst, RCbest, Typical); how signoff uses each corner is covered in [3.5 Signoff and Handoff](12-signoff.md). The SPEF header states its units (pF, ohm, ns) and the design name — reading the units wrong is the classic "everything looks broken" failure: every delay off by a factor of a thousand, so check units before you check models.
+One geometry usually yields one SPEF per RC corner (Cworst, Cbest, RCworst, RCbest, Typical); how signoff uses each corner is covered in [3.5 Signoff and Handoff](signoff/01-two-stages.md). The SPEF header states its units (pF, ohm, ns) and the design name — reading the units wrong is the classic "everything looks broken" failure: every delay off by a factor of a thousand, so check units before you check models.
 
 ## Accuracy tiers: PEX appears several times
 
@@ -167,4 +167,4 @@ The price is that accuracy is the vendor's decision and beyond your reach: the t
 
 ## Next
 
-Extraction is the "geometry → electrical" translation, and only after it can timing be discussed: how signoff STA consumes this SPEF, which corners and criteria it uses, is [3.5 Signoff and Handoff](12-signoff.md); how routing decided this geometry in the first place is [3.4 Routing](11-routing.md).
+Extraction is the "geometry → electrical" translation, and only after it can timing be discussed: how signoff STA consumes this SPEF, which corners and criteria it uses, is [3.5 Signoff and Handoff](signoff/01-two-stages.md); how routing decided this geometry in the first place is [3.4 Routing](routing/01-problem.md).

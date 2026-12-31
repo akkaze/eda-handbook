@@ -1,0 +1,108 @@
+---
+title: "Routing: the problem, the layers, the capacity"
+description: "Why routing is a hard combinatorial problem: the global/detailed split, track, pitch and via vocabulary, the four families of design rules, and where gcell capacity comes from."
+---
+
+# Routing: the problem, the layers, the capacity
+
+Everything before this point was still "logical" arrangement: cells have sizes and coordinates, the clock has a tree. Routing is the first step that turns connections into geometry — each net becomes a chain of metal segments and vias, and none of them may touch a neighbour, break a spacing rule, or punch through a gate oxide.
+
+It is also the most classical algorithmic problem in the back end: given a layer stack, a rule set, and two endpoints, find a legal path.
+
+
+## Definition, and why it is hard
+
+**The routing problem**: under a given metal stack and design rule set, find for every net a connected geometric path that satisfies width, spacing, via, and area rules, with no two nets shorted together.
+
+Two things make it hard. First, it is combinatorial — once path selection is formalised, deciding whether a legal routing exists is NP-complete. Second, it is huge: a mid-size design has hundreds of thousands of nets and tens of millions of graph elements, and the rules vary by layer and direction. Production tools therefore always decompose and iterate rather than solve once.
+
+## Global and detailed: splitting the problem in two
+
+<figure markdown>
+  ![The four stages of routing](../../assets/figures/fig-routing.svg)
+  <figcaption markdown="1">From pins, global routing first allocates channels on the coarse gcell grid, detailed routing then fixes exact geometry and vias on tracks, and finally DRC and antenna checks run. The red loop is rip-up and reroute: violating nets are torn out and redone until convergence.</figcaption>
+</figure>
+
+- **Global routing**: dice the core into gcells and decide only which gcells each net crosses and through which edge. Exact coordinates are unknown, but usage and capacity per cell can be computed, which is what makes congestion control possible. This step decides whether detailed routing has a solution at all.
+- **Detailed routing**: place concrete coordinates on each layer's track grid, handling spacing, vias, inter-layer alignment, and every DRC rule. This is the step that actually draws metal.
+
+$$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
+
+Global routing satisfies this as far as it can; cells it cannot satisfy are overflow, reported as hotspots.
+
+Routing really runs five steps, and global and detailed are only two adjacent ones.
+
+<figure markdown>
+  ![The five steps of routing](../../assets/figures/routing/route-steps-01-five-steps.webp)
+  <figcaption markdown="1">Five steps: preparation (read the DEF, process files, and timing constraints; build the grid and resource graph) → global routing (plan the rough path on the grid) → detailed routing (assign concrete tracks and vias) → spacing and short repair (local detours or layer changes) → post-route optimization (compress wirelength, fix timing). The line underneath is the point: adjacent steps loop back into each other, so this is not a one-way pipeline.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Global routing: planning the path on a grid](../../assets/figures/routing/route-steps-02-global.webp)
+  <figcaption markdown="1">Global routing cuts the die into G-cell tiles and decides only which tiles each net roughly passes through and how much capacity it consumes per tile — no actual metal is drawn. Capacity and congestion are what it cares about: each net is annotated with used over total capacity, and an over-capacity tile is a warning that detailed routing will fail there later.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Detailed routing: turning paths into real metal](../../assets/figures/routing/route-steps-03-detailed.webp)
+  <figcaption markdown="1">Detailed routing turns the global path into real geometry: assign segments to specific tracks, insert vias where layers change, and connect the wire to the standard-cell pins. This step must obey every layer's design rules, which is why a route that "looked available" in global routing can be impossible here.</figcaption>
+</figure>
+
+<figure markdown>
+  ![Post-route checks: spacing violations and repair](../../assets/figures/routing/route-steps-04-post-check.webp)
+  <figcaption markdown="1">After routing, check item by item: spacing violations (two wires too close), shorts (different nets joined), and opens (a connection that should exist and does not). Repair means local detours or layer changes, and each change forces a re-check of the affected region — which is why routing rarely converges in one pass.</figcaption>
+</figure>
+
+## Vocabulary
+
+| Term | Meaning |
+| --- | --- |
+| track | an equally spaced routing channel on a metal layer; wires live on tracks |
+| pitch | distance between adjacent tracks (wire width plus minimum spacing) |
+| via | a cut connecting two adjacent layers; any layer change needs one |
+| preferred direction | the preferred routing direction of a layer, typically met1 horizontal, met2 vertical, alternating |
+| NDR | non-default rule: wider wire or double spacing for special nets (clock, differential) |
+| antenna | charge accumulated on long metal during etch, which can break gate oxide |
+| crosstalk | interference through coupling capacitance between adjacent wires |
+| DRC / DRV | design rule violations: the former geometric, the latter also covering timing-side limits |
+
+The alternating-direction convention matters: adjacent layers are naturally orthogonal, which reduces parallel-run crosstalk and makes "change layer = turn" the router's basic move.
+
+A net is the protagonist of the whole routing problem, so its accounting is worth pinning down first.
+
+<figure markdown>
+  ![What a net is](../../assets/figures/routing/net-01-definition.webp)
+  <figcaption markdown="1">A net is the electrical connection shared by one driver and all of its loads. In the example, A drives B and C, which counts as one net (net1, fanout=2); D drives a flip-flop, another net (net2); the segment crossing a module boundary is net3. The footnote states the convention: nets are counted from connection relationships, not pin counts, so several loads on one signal remain one net.</figcaption>
+</figure>
+
+<figure markdown>
+  ![How many nets, counted by fanout](../../assets/figures/routing/net-02-count.webp)
+  <figcaption markdown="1">Nets are counted as $\text{N\_net}=\text{total pins}-\text{repeated driver count}$; the example has 4 pins and 3 connection relationships, hence 3 nets. The fanout histogram on the right (values illustrative, not measured) shows that most nets drive only one or two loads and the average fanout is small, while the few high-fanout nets are exactly the ones that need Steiner trees and negotiated congestion to allocate resources.</figcaption>
+</figure>
+
+<figure markdown>
+  ![The routing region: layers, tracks, and vias](../../assets/figures/routing/route-layers-01-track-via.webp)
+  <figcaption markdown="1">Routing happens in a stack of metal layers: the preferred direction alternates between adjacent layers (horizontal, vertical), every wire must sit on a track in its own layer, and changing layers requires a via; the area occupied by standard cells leaves routing channels above. Upper layers have wider wires and lower resistance, which suits long-distance and global nets, but a via is itself a source of resistance and yield risk.</figcaption>
+</figure>
+
+## How fine a rule really is
+
+Design rules are far more than "wires may not be close". A router handles at least four families:
+
+- **Width**: minimum width per layer, plus recommended widths for special nets (clock, power);
+- **Spacing**: minimum distance between two wires on the same layer, usually growing with wire width;
+- **Notch and end-of-line**: small notches in one shape and wire-end-to-wire-end distances each have their own thresholds;
+- **Via rules (enclosure and cut spacing)**: metal must extend a margin around a via, and vias need spacing from each other.
+
+These rules are tabulated in the layered definitions of the tech LEF. Every segment laid down is checked against those tables, which is why detailed routing is two to three orders of magnitude slower than global routing.
+
+## The arithmetic of capacity
+
+A gcell's routing capacity is not arbitrary; it follows from how many tracks the cell holds and how many of them may carry signal:
+
+$$\mathrm{capacity}(g)\approx\sum_{l\in \text{layers}} \mathrm{usable\_tracks}(g,l)$$
+
+"Usable" excludes what the power grid (PDN), macro obstructions (OBS), and existing wires have taken. The thicker the PDN, the less capacity for signal — one more reason the PDN is fixed at floorplan time.
+
+## Next
+
+The next page walks the search itself: the algorithm family, why a global pass can still fail in detailed routing, the antenna rule, and one OpenROAD command line — [3.4.2 Algorithms and a first pass](02-algorithms.md).

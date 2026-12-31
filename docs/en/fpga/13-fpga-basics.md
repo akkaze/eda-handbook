@@ -279,4 +279,4 @@ The key line is the last one: neither stores BELs or Pips; both merely provide a
 
 ## Next
 
-That is the theory. [4.2 A full pass with nextpnr](14-nextpnr.md) walks this chain on the command line: from a JSON netlist to an `.asc`, and then to a `.bin` you can load onto a board.
+That is the theory. [4.2 A full pass with nextpnr](nextpnr/01-nextpnr.md) walks this chain on the command line: from a JSON netlist to an `.asc`, and then to a `.bin` you can load onto a board.

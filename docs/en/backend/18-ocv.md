@@ -178,4 +178,4 @@ One sentence to close: **OCV does not bring you closer to reality, it makes it h
 
 ## Next
 
-Every derate lands back inside the slack arithmetic — see how it multiplies into the launch, data, capture, and setup terms in [3.3 Clock Trees and Timing Analysis](10-cts-sta.md); and how these derates are organised with multi-corner, multi-mode reports in signoff is [3.5 Signoff and Handoff](12-signoff.md).
+Every derate lands back inside the slack arithmetic — see how it multiplies into the launch, data, capture, and setup terms in [3.3 Clock Trees and Timing Analysis](10-cts-sta.md); and how these derates are organised with multi-corner, multi-mode reports in signoff is [3.5 Signoff and Handoff](signoff/01-two-stages.md).

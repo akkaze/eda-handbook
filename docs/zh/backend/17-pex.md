@@ -25,7 +25,7 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 | 输入 | 几何：DEF（布线后、GDS 导出前）或 GDSII（含 fill，最完整）；工艺：层定义、介电常数、方块电阻、单位面积/边缘电容的查找表；单元库：单元内部的 RC 或引脚电容 |
 | 输出 | SPEF 或 DSPF：每根网被拆成若干 RC 段（R 节点 + 对地/耦合电容）；需要门级仿真时再转成 SDF |
 
-同一份几何通常要按 RC corner 出多份 SPEF（Cworst、Cbest、RCworst、RCbest、Typical），各 corner 在签核里怎么用见 [3.5 签核与交付](12-signoff.md)。SPEF 文件头会写清单位（pF、ohm、ns）与设计名，单位读错是最常见的一种「看起来全错」——所有延迟一起大了一千倍，先查单位，再查模型。
+同一份几何通常要按 RC corner 出多份 SPEF（Cworst、Cbest、RCworst、RCbest、Typical），各 corner 在签核里怎么用见 [3.5 签核与交付](signoff/01-two-stages.md)。SPEF 文件头会写清单位（pF、ohm、ns）与设计名，单位读错是最常见的一种「看起来全错」——所有延迟一起大了一千倍，先查单位，再查模型。
 
 ## 按精度分层：PEX 会出现好几次
 
@@ -167,4 +167,4 @@ FPGA 的布线资源在出厂时就固定下来了：哪条 pip 连哪个 switch
 
 ## 下一步
 
-提取是「几何 → 电学」的翻译，翻译之后才有资格谈时序：签核 STA 怎么用这份 SPEF、要看哪些 corner 与判据，见 [3.5 签核与交付](12-signoff.md)；这份 SPEF 在布线阶段是怎么被几何决定的，见 [3.4 布线](11-routing.md)。
+提取是「几何 → 电学」的翻译，翻译之后才有资格谈时序：签核 STA 怎么用这份 SPEF、要看哪些 corner 与判据，见 [3.5 签核与交付](signoff/01-two-stages.md)；这份 SPEF 在布线阶段是怎么被几何决定的，见 [3.4 布线](routing/01-problem.md)。

@@ -173,4 +173,4 @@ t_{\text{path}} = \sum_i \mu_i + n\sqrt{\sum_i \sigma_i^2}$$
 
 ## 下一步
 
-derate 最终要落回那条 slack 算式里，看它在 launch、data、capture、setup 四项中分别乘在哪一项上，见 [3.3 时钟树综合与时序分析](10-cts-sta.md)；这些 derate 在签核流程里怎么与多 corner、多模式一起组织成报告，见 [3.5 签核与交付](12-signoff.md)。
+derate 最终要落回那条 slack 算式里，看它在 launch、data、capture、setup 四项中分别乘在哪一项上，见 [3.3 时钟树综合与时序分析](10-cts-sta.md)；这些 derate 在签核流程里怎么与多 corner、多模式一起组织成报告，见 [3.5 签核与交付](signoff/01-two-stages.md)。

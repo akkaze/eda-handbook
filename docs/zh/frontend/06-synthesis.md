@@ -182,6 +182,6 @@ yosys -p "read_verilog and_or.v; synth -top and_or; abc -liberty $LIB -script '+
 | `write_json mapped.json` | JSON | nextpnr、OpenROAD、netlistsvg | 保留模块层次、端口方向、参数与属性，机读友好 |
 | `write_blif mapped.blif` | BLIF | ABC、老一代学术工具、部分 FPGA 流程 | 只有 `.model` / `.inputs` / `.outputs` / `.names` / `.subckt`，纯布尔网表，丢属性 |
 
-FPGA 那条路走前者：Yosys 写出 JSON，nextpnr 读进去做布局布线，见[4.2 用 nextpnr 走完一条流程](../fpga/14-nextpnr.md)。ASIC 那条路也走 JSON，OpenROAD 的 `read_json` 直接吃。
+FPGA 那条路走前者：Yosys 写出 JSON，nextpnr 读进去做布局布线，见[4.2 用 nextpnr 走完一条流程](../fpga/nextpnr/01-nextpnr.md)。ASIC 那条路也走 JSON，OpenROAD 的 `read_json` 直接吃。
 
 综合改写了结构，就必须证明行为没变。下一步：[2.4 形式验证与等价检查](07-formal.md)。

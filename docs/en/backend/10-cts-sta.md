@@ -281,4 +281,4 @@ What CTS really does is build a tree out of buffers, so start by looking at the 
 
 ## Next
 
-Once timing converges, positions, the clock tree, and buffers are fixed, and all that remains is drawing these connections as metal. This is also the step that can overturn earlier conclusions: parasitics introduced by routing change every slack, see [3.4 Routing](11-routing.md).
+Once timing converges, positions, the clock tree, and buffers are fixed, and all that remains is drawing these connections as metal. This is also the step that can overturn earlier conclusions: parasitics introduced by routing change every slack, see [3.4 Routing](routing/01-problem.md).

@@ -192,7 +192,7 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 - **ASIC**：连续几何空间，可以任意角度与位置走线，容量约束相对宽松，优化目标以线长和 RC 为主，全局阶段可用解析或近似方法快速求解；
 - **FPGA**：预固定的离散资源图，只能走已有的 wire 与 pip，容量多为 1，冲突尖锐，每根线的选择直接改变别人的可用资源，必须靠迭代协商消除冲突。
 
-这一章的图来自 reticle 项目的后端讲解。器件结构与架构数据库见 [4.1 FPGA 与 ASIC](13-fpga-basics.md)，工具链与位流生成见 [4.2 用 nextpnr 走完一条流程](14-nextpnr.md)，延迟数值从哪来见 [3.8 时序模型：延迟从哪来](../backend/19-timing-model.md)。
+这一章的图来自 reticle 项目的后端讲解。器件结构与架构数据库见 [4.1 FPGA 与 ASIC](13-fpga-basics.md)，工具链与位流生成见 [4.2 用 nextpnr 走完一条流程](nextpnr/01-nextpnr.md)，延迟数值从哪来见 [3.8 时序模型：延迟从哪来](../backend/19-timing-model.md)。
 
 ## 一句话总结
 
@@ -200,4 +200,4 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 
 这不是某个环节的实现效率问题，而是**在离散、有限、高冲突的资源空间里寻找全局无冲突路径分配**这一组合优化问题的结构决定的。
 
-想动手感受这个代价，回到 [4.2 用 nextpnr 走完一条流程](14-nextpnr.md)，在 log 里找到 `Routing` 那一段的耗时；想补理论，[3.4 布线](../backend/11-routing.md) 讲了全局/详细布线的分工，[6.1 概念手册](../concepts.md) 里有拥塞与 HPWL 的定义。
+想动手感受这个代价，回到 [4.2 用 nextpnr 走完一条流程](nextpnr/01-nextpnr.md)，在 log 里找到 `Routing` 那一段的耗时；想补理论，[3.4 布线](../backend/routing/01-problem.md) 讲了全局/详细布线的分工，[6.1 概念手册](../concepts.md) 里有拥塞与 HPWL 的定义。

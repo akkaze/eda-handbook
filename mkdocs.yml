@@ -69,13 +69,25 @@ plugins:
             3.2 布局规划与布局: 3.2 Floorplanning and Placement
             3.3 时钟树综合与时序分析: 3.3 Clock Trees and Timing Analysis
             3.4 布线: 3.4 Routing
+            3.4.1 问题、层与容量: 3.4.1 The problem, layers, and capacity
+            3.4.2 算法与首次跑通: 3.4.2 Algorithms and a first pass
+            3.4.3 时序与拥塞信号: 3.4.3 Timing and congestion signals
+            3.4.4 协商、拆线与拓扑: 3.4.4 Negotiation, rip-up, and topology
             3.5 签核与交付: 3.5 Signoff and Handoff
+            3.5.1 两段分工与几何冻结: 3.5.1 Two stages, and freezing the geometry
+            3.5.2 电学侧 Signoff Prep: 3.5.2 The electrical side
+            3.5.3 物理侧 Physical Signoff: 3.5.3 The physical side
+            3.5.4 交付清单与最后复核: 3.5.4 The handoff package and final review
             3.6 寄生提取（PEX）: "3.6 Parasitic Extraction (PEX)"
             3.7 OCV：片上变异: "3.7 OCV - On-Chip Variation"
             3.8 时序模型：延迟从哪来: "3.8 Timing Models - Where Delay Comes From"
             第四部分 · FPGA：另一条路径: Part IV · FPGA — The Other Path
             4.1 FPGA 与 ASIC: 4.1 FPGA versus ASIC
             4.2 用 nextpnr 走完一条流程: 4.2 A Full Pass with nextpnr
+            4.2.1 nextpnr 定位与第一次跑通: 4.2.1 Where nextpnr fits, and a first pass
+            4.2.2 位流与内部三阶段: 4.2.2 Bitstream and the three internal stages
+            4.2.3 读懂输出与 ASIC 对照: 4.2.3 Reading the output, and the ASIC comparison
+            4.2.4 资源与时钟: 4.2.4 Resources and clocks
             4.3 为什么 FPGA 布线慢: 4.3 Why FPGA Routing Is Slow
             第五部分 · 动手实验: Part V · Hands-On Labs
             5.1 环境搭建: 5.1 Setting Up the Environment
@@ -100,14 +112,26 @@ nav:
       - 3.1 工艺库、标准单元与 PDK: backend/08-libs-pdk.md
       - 3.2 布局规划与布局: backend/09-floorplan-place.md
       - 3.3 时钟树综合与时序分析: backend/10-cts-sta.md
-      - 3.4 布线: backend/11-routing.md
-      - 3.5 签核与交付: backend/12-signoff.md
+      - 3.4 布线:
+          - 3.4.1 问题、层与容量: backend/routing/01-problem.md
+          - 3.4.2 算法与首次跑通: backend/routing/02-algorithms.md
+          - 3.4.3 时序与拥塞信号: backend/routing/03-congestion.md
+          - 3.4.4 协商、拆线与拓扑: backend/routing/04-negotiation.md
+      - 3.5 签核与交付:
+          - 3.5.1 两段分工与几何冻结: backend/signoff/01-two-stages.md
+          - 3.5.2 电学侧 Signoff Prep: backend/signoff/02-electrical.md
+          - 3.5.3 物理侧 Physical Signoff: backend/signoff/03-physical.md
+          - 3.5.4 交付清单与最后复核: backend/signoff/04-handoff.md
       - 3.6 寄生提取（PEX）: backend/17-pex.md
       - 3.7 OCV：片上变异: backend/18-ocv.md
       - 3.8 时序模型：延迟从哪来: backend/19-timing-model.md
   - 第四部分 · FPGA：另一条路径:
       - 4.1 FPGA 与 ASIC: fpga/13-fpga-basics.md
-      - 4.2 用 nextpnr 走完一条流程: fpga/14-nextpnr.md
+      - 4.2 用 nextpnr 走完一条流程:
+          - 4.2.1 nextpnr 定位与第一次跑通: fpga/nextpnr/01-nextpnr.md
+          - 4.2.2 位流与内部三阶段: fpga/nextpnr/02-bitstream.md
+          - 4.2.3 读懂输出与 ASIC 对照: fpga/nextpnr/03-reading.md
+          - 4.2.4 资源与时钟: fpga/nextpnr/04-clocks.md
       - 4.3 为什么 FPGA 布线慢: fpga/routing-slow.md
   - 第五部分 · 动手实验:
       - 5.1 环境搭建: labs/15-setup.md
