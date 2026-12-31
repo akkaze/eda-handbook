@@ -56,6 +56,16 @@ The first job of signoff is not to run checks but to make the layout final:
 
 Getting this order wrong (extract first, fill later) is the most common systematic mistake in beginner flows: the reports will look wonderful, but they describe a different layout.
 
+<figure markdown>
+  ![Fill and decap: metal dummy and decoupling capacitors in the empty area](../assets/figures/signoff/signoff-09-fill-decap.webp)
+  <figcaption markdown="1">Filling is not "covering the blank area" — it satisfies two process constraints at once: metal density and supply stability.</figcaption>
+</figure>
+
+- Metal fill connects to nothing; it only pushes each layer's metal density into the CMP window. Too little density means uneven polishing, drifting metal thickness and drifting resistance.
+- Fill cells and decaps sit on empty cell sites: a decap holds local charge and damps supply ripple and dynamic IR drop.
+- Insertion happens after detailed routing and before GDSII export; reverse the order (extract first, fill later) and every report describes a different layout.
+- Fill changes parasitics and density, so re-run RCX → STA → DRC afterwards.
+
 ## Signoff Prep: the electrical side
 
 Signoff does not accept in-memory objects, only files. If any of the four inputs is missing or version-mismatched the report is worthless — pairing a `tt` `.lib` with an `ss` SPEF yields slack with no meaning.
@@ -138,6 +148,16 @@ A red item is never "note it and move on"; you go back into the design: insert b
 - Watch three things: power-grid resistance and via count, package and board supply drop, and the interplay of temperature and leakage.
 - So IR drop and timing are mutually causal and must close together, never one after the other.
 
+<figure markdown>
+  ![The ECO loop: locate, change the netlist or routing, re-extract](../assets/figures/signoff/signoff-12-eco-loop.webp)
+  <figcaption markdown="1">One ECO round is a closed loop: locate the violation → change netlist or routing → re-extract RC → re-run STA, and loop while it is still red.</figcaption>
+</figure>
+
+- When: timing violations (swap drive strength, insert a buffer, resize), DRC and antenna red items (local re-route, jumper), LVS mismatch (add a connection, delete an extra device).
+- Two kinds: a functional ECO changes logic and must pass LEC; a physical ECO only moves layout and routing, leaving logic untouched.
+- Cost: re-work gets more expensive the later it lands — one ECO means re-extraction and a full signoff re-run.
+- Rule of thumb: keep the change inside the intended region, then use XOR to confirm nothing else moved.
+
 ## Physical Signoff: the physical side
 
 ### 7 GDSII stream-out
@@ -147,6 +167,15 @@ Write the final layout as GDSII (or OASIS). This file is the single physical sou
 ### 8 XOR
 
 XOR the current GDS against the previous revision; the differences should be only the fill and ECO edits you intended. XOR is cheap self-defence: it catches shapes lost during export, wires a tool quietly deleted, and cells modified by accident.
+
+<figure markdown>
+  ![XOR: layer-by-layer boolean XOR of two GDS versions](../assets/figures/signoff/signoff-10-xor.webp)
+  <figcaption markdown="1">XOR the two layouts layer by layer and read the difference geometry — it checks the picture, not a report headline.</figcaption>
+</figure>
+
+- What to compare: exported GDSII against the router GDSII (fill and tap insertion did not touch the circuit), a restarted run against the previous one (the tool is reproducible), and before against after an ECO (the change stayed where intended).
+- The criterion: differences may appear only on whitelisted layers (fill, tapcell, welltap); a difference on signal wires, power rings or cell placement is a red item.
+- Cost of failure: an unconfirmed difference may mean the circuit was quietly modified, and an all-green DRC / LVS is then untrustworthy too.
 
 ### 9 Antenna check
 
@@ -173,6 +202,15 @@ Device parameters must also agree within tolerance (width/length ratios, paralle
 ### 12 ERC / PERC
 
 Electrical and reliability rules: floating gates, complete ESD paths, latch-up guard rings and substrate contacts in place, antenna rules holding across the full chain. None of them change function, but they decide whether the chip survives power-up and whether it still works after a few years.
+
+<figure markdown>
+  ![ERC and PERC: is the connection sane](../assets/figures/signoff/signoff-11-erc-perc.webp)
+  <figcaption markdown="1">DRC governs geometry, ERC governs whether the connection makes sense, PERC carries project-specific placement rules — none of the three is optional.</figcaption>
+</figure>
+
+- ERC looks at floating inputs, shorted outputs, drive conflicts, substrate and supply paths, unconnected pins and floating nodes.
+- PERC (programmable electrical rule check) lets a project write its own rules, such as "these cells may not be adjacent" or "this net may not cross that region".
+- Cost of failure: a floating input leaks and sits at an undefined level; a drive conflict draws short-circuit current and can burn silicon.
 
 ### 13 Logic equivalence check: LEC
 
@@ -264,6 +302,15 @@ Even with every tool green there is a pass that only a human can do, because too
 - Four yield killers: antenna effects, low metal density (uneven CMP), narrow notches and lines (lithography breaks), dense via arrays (resistance and reliability).
 - Three remedies: diodes or layer jumps to bleed charge, dummy metal to restore density, wider critical lines and redundant vias.
 - Yield falls with defect density and die area — the bigger the die, the lower the yield.
+
+<figure markdown>
+  ![Tapeout checklist: manual review after everything is green](../assets/figures/signoff/signoff-13-tapeout-checklist.webp)
+  <figcaption markdown="1">Tools only check the rules they know; package, versions, recipients and boundary conditions need a human.</figcaption>
+</figure>
+
+- The list: GDSII version and checksum, DRC/LVS cleared and archived, positive slack in every corner, IR drop and EM within budget, antenna and XOR confirmed item by item, supply pads matching package pins, metal density and fill coverage met, LEC passed, plus written sign-off from the fab-facing parties.
+- What to focus on: data consistency (one netlist, one set of parasitics, one set of constraints), corner completeness (process, voltage, temperature and mode), reproducibility (scripted, traceable).
+- The handoff package: final GDSII, netlist, constraints, timing and physical verification reports, layout notes.
 
 ## The handoff package
 

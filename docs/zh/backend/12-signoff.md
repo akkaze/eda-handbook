@@ -56,6 +56,16 @@ corner 是工艺/电压/温度的组合，mode 是功能模式（正常、测试
 
 顺序搞反（先提取、后填 fill）是新手流程里最常见的一处系统性错误：报告会很好看，但它们描述的是另一份版图。
 
+<figure markdown>
+  ![Fill 与 Decap：空白区填金属虚片与去耦电容](../assets/figures/signoff/signoff-09-fill-decap.webp)
+  <figcaption markdown="1">填充不是「把空白涂满」，而是同时满足两项工艺约束：金属密度与供电稳定性。</figcaption>
+</figure>
+
+- metal fill（金属虚片）不连任何网络，只为让各层金属密度落进 CMP 要求的窗口；密度不足会研磨不均、金属厚度漂移，电阻跟着变。
+- Fill Cell / decap 落在空白区的单元位置上：decap 提供就近电荷储备，压住电源纹波与动态 IR drop。
+- 插入时机在详细布线之后、导出 GDSII 之前；顺序颠倒（先提取后填充）会让报告描述的是另一份版图。
+- 填充会改变寄生与密度，插完必须重跑 RCX → STA → DRC。
+
 ## Signoff Prep：电学侧
 
 签核不接受「流程内对象」，只接受文件。四项输入缺一或版本不配套，报告都不可信——用 `tt` 的 `.lib` 去解释 `ss` 的 SPEF，得到的 slack 毫无意义。
@@ -138,6 +148,16 @@ $W$ 是线宽、$T$ 是金属厚度，$J_{\max}$ 随温度与电流占空比下�
 - 分析要盯三处：power grid 的电阻与通孔数量、封装与板级供电的压降、温度与漏电的相互影响。
 - 所以 IR Drop 与时序互为因果，必须一起收敛，不能先修完一个再修另一个。
 
+<figure markdown>
+  ![ECO 循环：定位违例、改网表或布线、重新提取](../assets/figures/signoff/signoff-12-eco-loop.webp)
+  <figcaption markdown="1">一轮 ECO 就是一个闭环：定位违例 → 改网表或布线 → 重新提取 RC → 重跑 STA，仍红则再循环。</figcaption>
+</figure>
+
+- 什么时候用：时序违例（换驱动、插 buffer、调尺寸）、DRC 与天线红项（局部改线、跳线）、LVS 不一致（补连接、删多余器件）。
+- 两类改法：功能型 ECO 改逻辑，必须过 LEC 等价检查；物理型 ECO 只动布局布线，逻辑不变。
+- 代价：越晚返工越贵，一轮 ECO 意味着重新提取、重跑全套签核。
+- 原则：改动只落在预期区域，改完用 XOR 确认没有波及别处。
+
 ## Physical Signoff：物理侧
 
 ### 7 GDSII Stream Out
@@ -147,6 +167,15 @@ $W$ 是线宽、$T$ 是金属厚度，$J_{\max}$ 随温度与电流占空比下�
 ### 8 XOR
 
 把本次 GDS 与上一版做异或，差异应该只剩「预期内的 fill 与 ECO 改动」。XOR 是低成本的自查：它能抓到导出时意外丢失的图形、被工具悄悄删掉的连线，以及误改的单元。
+
+<figure markdown>
+  ![XOR 检查：两版 GDS 逐层布尔异或](../assets/figures/signoff/signoff-10-xor.webp)
+  <figcaption markdown="1">把两版 GDS 逐层做布尔异或，输出的是差异图形——XOR 看的是图，不是报告结论。</figcaption>
+</figure>
+
+- 比什么：导出 GDSII 对布线器 GDSII（确认 fill、tap 插入没动到电路）；重启后对重启前（确认工具可复现）；ECO 前后（确认改动只落在预期区域）。
+- 判据：差异只允许出现在白名单层（fill、tapcell、welltap）；信号线、电源环、单元摆放出现差异即为红项。
+- 失败后果：未确认的差异可能意味着电路被悄悄改动，后续 DRC / LVS 全绿也不可信。
 
 ### 9 天线检查
 
@@ -173,6 +202,15 @@ $$\exists\, f:\;V_{L}\to V_{S}\ \text{双射},\quad
 ### 12 ERC / PERC
 
 电气规则与可靠性规则：悬浮栅（floating gate）、ESD 通路是否完整、latch-up 的 guard ring 与衬底接触是否到位、天线规则是否在整链上成立。它们不改变功能，但决定芯片上电会不会挂、用几年会不会坏。
+
+<figure markdown>
+  ![ERC 与 PERC：连接是否合理](../assets/figures/signoff/signoff-11-erc-perc.webp)
+  <figcaption markdown="1">DRC 管几何尺寸，ERC 管电连接是否合理，PERC 管项目自定义的排布约束——三者都不能省。</figcaption>
+</figure>
+
+- ERC 看：输入悬空、输出短路、多驱动冲突、衬底与电源地通路是否成立、未连接引脚与浮空节点。
+- PERC（programmable electrical rule check）允许项目自己写规则，例如某些单元不许相邻、某些网络不许跨区。
+- 失败后果：悬空输入带来漏电与不确定电平，驱动冲突带来短路电流与烧毁风险。
 
 ### 13 形式化等价 LEC
 
@@ -264,6 +302,15 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 - 四个良率杀手：天线效应、金属密度不足（CMP 不均）、窄缺口与窄线条（光刻断线）、密集通孔（电阻偏高、可靠性下降）。
 - 三条补救：插二极管或跳线泄放电荷、加 dummy 金属补齐密度、加宽关键线条并增加冗余通孔。
 - 良率随缺陷密度与 die 面积下降——die 越大，良率越低。
+
+<figure markdown>
+  ![Tapeout Checklist：全绿之后的人工复核](../assets/figures/signoff/signoff-13-tapeout-checklist.webp)
+  <figcaption markdown="1">工具只查它知道的规则，封装、版本、交付对象与边界条件要靠人核对。</figcaption>
+</figure>
+
+- 清单含：GDSII 版本与 checksum、DRC/LVS 清零并归档、各 corner slack 全正、IR drop 与 EM 在预算内、天线与 XOR 逐项确认、电源地 pad 与封装引脚一致、金属密度与 fill 覆盖达标、LEC 通过，以及流片相关方书面确认。
+- 核对重点：数据一致（同一套网表、寄生、约束）、corner 齐全（工艺电压温度与模式无遗漏）、可复现（脚本化、结果可追溯）。
+- 交付清单：最终 GDSII、网表、约束、时序与物理验证报告、版图说明。
 
 ## 交付清单
 
