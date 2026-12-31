@@ -105,6 +105,16 @@ t_{\text{path}} = \sum_i \mu_i + n\sqrt{\sum_i \sigma_i^2}$$
 
 注意这里不是把 $\sigma$ 直接相加，而是「平方和开根号」：独立的随机偏差部分抵消，所以路径越长，相对悲观度越低。这也解释了为什么先进工艺反而敢用看起来「更松」的模型——它不是放松，而是把悲观放到了该放的地方。
 
+<figure markdown>
+  ![三代演进：OCV、AOCV、POCV 的悲观度与依据](../assets/figures/sta/sta-03-ocv-generations.webp)
+  <figcaption markdown="1">给全芯片乘同一个 derate 太粗：一条十级的路径和一条两级的路径被同等对待，而级数越多，偏差按统计规律越会互相抵消。</figcaption>
+</figure>
+
+- OCV：全局固定 derate（如 ±10%），悲观度最高、一刀切，适用 90 nm 及以上。
+- AOCV：按逻辑深度与物理距离查表，深度越大、距离越远 derate 越小，悲观度中等，65–16 nm 常用。
+- POCV / SOCV：每个单元的延迟建模为 $\mu\pm n\sigma$（常取 $n=3$，$\sigma$ 来自 LVF 库），悲观度最低但带统计意义，16 nm 及以下签核默认。
+- 一句话直觉：全员恶人 → 分级管理 → 精准画像。
+
 ## 与相邻概念的分界
 
 | 概念 | 它做什么 | 与 OCV 的关系 |

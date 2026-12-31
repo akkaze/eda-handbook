@@ -110,6 +110,16 @@ t_{\text{path}} = \sum_i \mu_i + n\sqrt{\sum_i \sigma_i^2}$$
 
 Note that $\sigma$ is not summed directly but added in quadrature: independent random deviations partly cancel, so the longer the path the lower the relative pessimism. That is why advanced nodes can afford a model that looks "looser" — it is not relaxation, it is pessimism placed where it belongs.
 
+<figure markdown>
+  ![Three generations: pessimism and basis in OCV, AOCV and POCV](../assets/figures/sta/sta-03-ocv-generations.webp)
+  <figcaption markdown="1">One derate for the whole chip is too blunt: a ten-level path and a two-level path get the same treatment, while more levels mean random variation cancels out statistically.</figcaption>
+</figure>
+
+- OCV: a single global derate (say ±10%), the most pessimistic and the bluntest; the practice for 90 nm and above.
+- AOCV: derate looked up from logic depth and physical distance — the deeper and the farther, the smaller the derate; medium pessimism, usual for 65–16 nm.
+- POCV / SOCV: each cell's delay is modelled as $\mu\pm n\sigma$ (usually $n=3$, $\sigma$ from an LVF library); the least pessimistic but statistical, and the default for 16 nm and below.
+- One-line intuition: everyone is a suspect → graded management → a precise portrait.
+
 ## Boundaries against neighbouring concepts
 
 | Concept | What it does | Relation to OCV |
