@@ -99,9 +99,9 @@ Path Type: max
 对照 `fig-sta-path.svg`，四个量一一对应：
 
 - `Startpoint` 是图上左边的 FF1（这里是输入端口 `a`），`Endpoint` 是右边的 FF2，`Path Group` 说明这条路径属于哪个时钟域；
-- `data arrival time` = $T_{\text{clk2q}} + T_{\text{logic}}$，即数据从起点走到终点花了多久；
-- `data required time` = $T_{\text{period}} + T_{\text{skew}} - T_{\text{setup}}$，即数据最晚必须在什么时候到；
-- `slack` = required − arrival，非负即满足，括号里会写 `MET` 或 `VIOLATED`。
+- $\text{data arrival time} = T_{\text{clk2q}} + T_{\text{logic}}$，即数据从起点走到终点花了多久；
+- $\text{data required time} = T_{\text{period}} + T_{\text{skew}} - T_{\text{setup}}$，即数据最晚必须在什么时候到；
+- $\text{slack} = \text{required} - \text{arrival}$，非负即满足，括号里会写 `MET` 或 `VIOLATED`。
 
 <figure markdown>
   ![setup 与 hold](../assets/figures/fig-setup-hold.svg)
@@ -131,7 +131,7 @@ sta -no_init -exit sta.tcl
 | `data required time` | $T_{\text{period}} + T_{\text{skew}} - T_{\text{setup}}$ | 放长周期（降频）、减小 clock skew、选 setup 更小的单元 |
 | `library setup time` | 图上红色窗口 $T_{\text{setup}}$ | 换 setup 时间更小的单元（通常面积更大） |
 | `library hold time` | 图上蓝色窗口 $T_{\text{hold}}$ | 加延迟单元或 buffer，把数据推晚一点 |
-| `slack (VIOLATED)` | required − arrival < 0 | 先看约束是否真实，再决定改频率还是改设计 |
+| `slack (VIOLATED)` | $\text{required} - \text{arrival} < 0$ | 先看约束是否真实，再决定改频率还是改设计 |
 
 ## 六、三种修法
 

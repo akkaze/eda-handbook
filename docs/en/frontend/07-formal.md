@@ -20,11 +20,15 @@ Simulation cannot catch these: stimulus covers what you thought of, and synthesi
 
 ## Miter construction and SAT
 
-Tie the same-named inputs of both circuits together, put an XOR on each same-named output, and OR the XOR results into a single output — that structure is called a miter. If the circuits are equivalent, the miter output is 0 for every input; if it is ever 1, that input is a counterexample.
+Tie the same-named inputs of both circuits together, put an XOR on each same-named output, and OR the XOR results into a single output — that structure is called a miter. The circuits are equivalent exactly when $\text{miter}(\vec{x}) = 0$ for every input vector $\vec{x}$; conversely, any $\vec{x}$ with $\text{miter}(\vec{x}) = 1$ is a counterexample.
 
-$$\text{unsat}\big(\text{miter}(C_{rtl}, C_{net})\big) \iff C_{rtl} \equiv C_{net}$$
+$$
+\text{unsat}\big(\text{miter}(C_{rtl}, C_{net})\big)
+\iff \forall \vec{x}:\ \text{miter}(\vec{x}) = 0
+\iff C_{rtl} \equiv C_{net}
+$$
 
-The left side is the SAT solver's verdict: translate the miter into conjunctive normal form (CNF) and ask "is this formula satisfiable". `unsat` means no input makes the output 1, so the circuits are equivalent. This is **complete** — unlike simulation, which walks one path, SAT covers all $2^n$ input combinations in principle.
+The left side is the SAT solver's verdict: translate the miter into conjunctive normal form (CNF) and ask "is this formula satisfiable". `unsat` means no input satisfies $\text{miter}(\vec{x}) = 1$, so the circuits are equivalent. This is **complete** — unlike simulation, which walks one path, SAT covers all $2^n$ input combinations in principle.
 
 Sequential circuits need one more layer: equivalence requires matching next states as well as current outputs, and both sides must start from the same initial state. That is why tools first push equivalence level by level (`equiv_simple`) and then finish the remainder by induction (`equiv_induct`).
 

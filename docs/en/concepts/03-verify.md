@@ -98,5 +98,5 @@ $$
 
 ## Next
 
-To read in flow order, go back to [1.2 The whole flow at a glance](../intro/02-flow-overview.md); to get your hands dirty, go to [5.1 Setting up the environment](../labs/15-setup.md).
+The concept manual ends here. To run these checks yourself, go to [5.2 Lab 1 — Four Lines of RTL to GDS](../labs/16-lab-rtl2gds.md); to see how they are ordered in a real project and when the electrical side counts as green, revisit [3.5 Signoff and Handoff](../backend/signoff/01-two-stages.md). Sources for the tools and figures are in [Acknowledgements](../acknowledgements.md).
 

@@ -106,7 +106,7 @@ $$
 
 ### arrival, required, slack
 
-**What it is**: when a signal actually arrives (arrival), the latest moment it is allowed to arrive (required), and the difference (slack). Slack ≥ 0 means the path passes.
+**What it is**: when a signal actually arrives (arrival), the latest moment it is allowed to arrive (required), and the difference (slack). $\text{slack} \ge 0$ means the path passes.
 
 **Formula**:
 

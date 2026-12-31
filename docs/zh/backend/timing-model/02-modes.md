@@ -83,7 +83,7 @@ description: "模型缺失如何让频率变成假的、两种时钟模式与沿
   ![三种模型实现与精度层级](../../assets/figures/reticle/reticle-26-three-models.webp)
   <figcaption markdown="1">同一接口的三种实现：三种模型各自的延迟算法。
 
-  - UnitModel 令 cell arc delay = 1、net arc delay = 0，手算可验证但不反映真实器件，用于单元测试或无工艺库时的默认。
+  - UnitModel 令 $\text{cell arc delay} = 1$、$\text{net arc delay} = 0$，手算可验证但不反映真实器件，用于单元测试或无工艺库时的默认。
   - LibertyModel 读 `.lib` 二维查找表（轴为输入转换时间与输出负载），双线性插值得到延迟与输出 slew，是 ASIC 路径。
   - FpgaModel 按原语索引 SB_LUT4、TRELLIS_FF、MUXF7/MUXF8、BRAM，表外原语回退 UnitModel，占位符中的数字只是占位，不是表征数据。
   - 越往下越贴近真实硅片，也越依赖工艺数据。

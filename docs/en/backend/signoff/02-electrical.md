@@ -53,8 +53,8 @@ The metal grid has resistance, so current flow drops voltage. A cell sees less t
 
 | Type | Stimulus | Typical criterion |
 | --- | --- | --- |
-| static IR drop | average current | drop < 5% of $V_{DD}$ |
-| dynamic IR drop | transient waveform in the worst switching window | instantaneous drop < 10% of $V_{DD}$ |
+| static IR drop | average current | drop $< 5\%\,V_{DD}$ |
+| dynamic IR drop | transient waveform in the worst switching window | instantaneous drop $< 10\%\,V_{DD}$ |
 
 ## 6 Electromigration: EM
 

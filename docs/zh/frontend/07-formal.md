@@ -20,11 +20,15 @@ description: 用 miter 与 SAT 证明综合前后逻辑等价；本节讲 LEC �
 
 ## miter 构造与 SAT
 
-把两个电路的同名输入接在一起，同名输出各接一个 XOR，XOR 的输出或起来当作唯一输出——这个组合结构叫 miter（等价比较电路）。如果两个电路等价，miter 的输出在任何输入下都是 0；反之，找到一个让它是 1 的输入，就等于找到了反例。
+把两个电路的同名输入接在一起，同名输出各接一个 XOR，XOR 的输出或起来当作唯一输出——这个组合结构叫 miter（等价比较电路）。两个电路等价，当且仅当对任意输入 $\vec{x}$ 都有 $\text{miter}(\vec{x}) = 0$；反之，只要找到一组 $\vec{x}$ 使 $\text{miter}(\vec{x}) = 1$，那组输入就是反例。
 
-$$\text{unsat}\big(\text{miter}(C_{rtl}, C_{net})\big) \iff C_{rtl} \equiv C_{net}$$
+$$
+\text{unsat}\big(\text{miter}(C_{rtl}, C_{net})\big)
+\iff \forall \vec{x}:\ \text{miter}(\vec{x}) = 0
+\iff C_{rtl} \equiv C_{net}
+$$
 
-左边是 SAT 求解器的返回状态：把 miter 翻译成合取范式（CNF），交给 SAT 求解器问「这个公式可满足吗」。`unsat`（不可满足）就意味着不存在让输出为 1 的输入，两个电路等价。这一步是**完备**的——不像仿真只走一条路径，SAT 在原理上覆盖了全部 $2^n$ 个输入组合。
+左边是 SAT 求解器的返回状态：把 miter 翻译成合取范式（CNF），交给 SAT 求解器问「这个公式可满足吗」。`unsat`（不可满足）就意味着不存在满足 $\text{miter}(\vec{x}) = 1$ 的输入，两个电路等价。这一步是**完备**的——不像仿真只走一条路径，SAT 在原理上覆盖了全部 $2^n$ 个输入组合。
 
 对时序电路还要多一层：等价不仅要求当前输出一致，还要求下一状态一致，并且两侧从相同的初始状态出发。这就是为什么工具会先做逐级推平（`equiv_simple`），再把剩下的用归纳法处理（`equiv_induct`）。
 

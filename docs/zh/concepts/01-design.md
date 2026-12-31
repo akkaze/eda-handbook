@@ -106,7 +106,7 @@ $$
 
 ### arrival / required / slack
 
-**是什么**：信号实际到达时间（arrival）、允许的最晚到达时间（required）、两者之差（slack）。slack ≥ 0 表示这条路径合格。
+**是什么**：信号实际到达时间（arrival）、允许的最晚到达时间（required）、两者之差（slack）。$\text{slack} \ge 0$ 表示这条路径合格。
 
 **公式**：
 

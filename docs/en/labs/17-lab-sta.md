@@ -99,9 +99,9 @@ Path Type: max
 Against `fig-sta-path.svg`, the four quantities line up one to one:
 
 - `Startpoint` is FF1 on the left of the figure (here the input port `a`) and `Endpoint` is FF2 on the right; `Path Group` says which clock domain the path belongs to;
-- `data arrival time` = $T_{\text{clk2q}} + T_{\text{logic}}$, how long the data took to travel from start to end;
-- `data required time` = $T_{\text{period}} + T_{\text{skew}} - T_{\text{setup}}$, the latest the data is allowed to arrive;
-- `slack` = required − arrival; non-negative passes, and the parentheses say `MET` or `VIOLATED`.
+- $\text{data arrival time} = T_{\text{clk2q}} + T_{\text{logic}}$, how long the data took to travel from start to end;
+- $\text{data required time} = T_{\text{period}} + T_{\text{skew}} - T_{\text{setup}}$, the latest the data is allowed to arrive;
+- $\text{slack} = \text{required} - \text{arrival}$; non-negative passes, and the parentheses say `MET` or `VIOLATED`.
 
 <figure markdown>
   ![Setup and hold](../assets/figures/fig-setup-hold.svg)
@@ -132,7 +132,7 @@ Note that `tns` (total negative slack) equals `wns` (worst negative slack) when 
 | `data required time` | $T_{\text{period}} + T_{\text{skew}} - T_{\text{setup}}$ | Longer period (lower frequency), less skew, cells with smaller setup |
 | `library setup time` | The red window $T_{\text{setup}}$ | Cells with smaller setup time (usually larger area) |
 | `library hold time` | The blue window $T_{\text{hold}}$ | Delay cells or buffers, to push the data later |
-| `slack (VIOLATED)` | required − arrival < 0 | Check whether the constraint is real before touching the design |
+| `slack (VIOLATED)` | $\text{required} - \text{arrival} < 0$ | Check whether the constraint is real before touching the design |
 
 ## 6. Three ways to fix it
 

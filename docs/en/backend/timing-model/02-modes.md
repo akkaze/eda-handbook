@@ -83,7 +83,7 @@ One interface, three implementations, with accuracy rising step by step:
   ![Three implementations and their accuracy tiers](../../assets/figures/reticle/reticle-26-three-models.webp)
   <figcaption markdown="1">One interface, three implementations: how UnitModel, LibertyModel, and FpgaModel each get delay.
 
-  - UnitModel sets cell arc delay to 1 and net arc delay to 0 — hand-checkable but not the real device, used for unit tests or when no process library exists.
+  - UnitModel sets $\text{cell arc delay} = 1$ and $\text{net arc delay} = 0$ — hand-checkable but not the real device, used for unit tests or when no process library exists.
   - LibertyModel reads the `.lib` two-dimensional table (axes are input transition time and output load) and bilinearly interpolates delay and output slew, the ASIC path.
   - FpgaModel indexes by primitive (SB_LUT4, TRELLIS_FF, MUXF7/MUXF8, BRAM) and falls back to UnitModel for primitives outside the table, where the numbers in placeholders are placeholders, not characterisation data.
   - The lower you go, the closer to real silicon and the more it depends on process data.

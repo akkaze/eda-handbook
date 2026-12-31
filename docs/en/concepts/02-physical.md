@@ -11,7 +11,7 @@ Every entry in this group belongs to turning a netlist into geometry, roughly in
 
 ### Floorplan and utilization
 
-**What it is**: fixing the die (chip boundary) and the core (area available for cells), placing IO pins and large macros (SRAM, PLL), and building the first version of the power grid. Utilization is total cell area over core area.
+**What it is**: fixing the die (chip boundary) and the core (area available for cells), placing IO pins and large macros (SRAM, PLL), and building the first version of the power grid. Utilization is total cell area over core area, i.e. $\mathrm{utilization} = \sum A_{cell} / A_{core}$.
 
 **Formula**:
 

@@ -11,7 +11,7 @@ description: "物理实现这一组词条：floorplan 与利用率、HPWL、合�
 
 ### floorplan 与利用率
 
-**是什么**：把 die（芯片边界）与 core（可放单元的区域）定下来，摆好 IO pin 与大块 macro（SRAM、PLL），拉一版供电网络。利用率 = 单元总面积 / core 面积。
+**是什么**：把 die（芯片边界）与 core（可放单元的区域）定下来，摆好 IO pin 与大块 macro（SRAM、PLL），拉一版供电网络。利用率就是单元总面积除以 core 面积，即 $\mathrm{utilization} = \sum A_{cell} / A_{core}$。
 
 **公式**：
 

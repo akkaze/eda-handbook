@@ -69,7 +69,7 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 
 <figure markdown>
   ![四个根源串成一条链](../../assets/figures/fig-routing-stack.svg)
-  <figcaption markdown="1">三个因子相乘，不是相加：数万根 × 数百毫秒 × 多轮 = 数千秒。</figcaption>
+  <figcaption markdown="1">三个因子相乘而不是相加：$N_{\text{nets}} \times t_{\text{search}} \times k_{\text{rounds}} \approx \text{数千秒}$。</figcaption>
 </figure>
 
 | 根源 | 机制 | 为什么拖慢 | 能并行吗 |
@@ -109,7 +109,7 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 
 ## 一句话总结
 
-> 上万根线挤在一张容量为 1 的离散棋盘上；布线器只能一根一根来，先走的改变后走看到的路况；每根线在拥塞区都要四处试探；堵了还要一轮一轮涨价让线改道。网线数 × 单根搜索代价 × 迭代轮次，三者相乘，就是布线慢的根源。
+> 上万根线挤在一张容量为 1 的离散棋盘上；布线器只能一根一根来，先走的改变后走看到的路况；每根线在拥塞区都要四处试探；堵了还要一轮一轮涨价让线改道。三者相乘就是布线慢的根源：$T_{\text{route}} \approx N_{\text{nets}} \times t_{\text{search}} \times k_{\text{rounds}}$。
 
 这不是某个环节的实现效率问题，而是**在离散、有限、高冲突的资源空间里寻找全局无冲突路径分配**这一组合优化问题的结构决定的。
 

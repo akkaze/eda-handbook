@@ -90,10 +90,10 @@ $$T_{\min} = 2.0 + 5.2 - 2.06 + 0.35 = 5.49\ \text{ns}$$
 
 | 成分 | 名义值 (ns) | 施加的 derate | 乘后 (ns) |
 | --- | --- | --- | --- |
-| launch clock | 2.0 | ×1.1（late） | 2.2 |
-| data path | 5.2 | ×1.1（late） | 5.72 |
-| capture clock | 2.06 | ×0.9（early） | 1.854 |
-| setup 要求 | 0.35 | ×1.1（late） | 0.385 |
+| launch clock | 2.0 | $\times 1.1$（late） | 2.2 |
+| data path | 5.2 | $\times 1.1$（late） | 5.72 |
+| capture clock | 2.06 | $\times 0.9$（early） | 1.854 |
+| setup 要求 | 0.35 | $\times 1.1$（late） | 0.385 |
 | 合计 | 5.49 | — | 6.451 |
 
 也就是说，一对 10% 的 derate 把周期从 5.49 ns 推到了 6.451 ns，约 +17.5%。换成频率，就是「能跑 182 MHz」变成「只能跑 155 MHz」——这就是 OCV 在项目里的真实分量。

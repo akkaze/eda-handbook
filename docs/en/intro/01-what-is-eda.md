@@ -29,7 +29,7 @@ The tempting intuition is "a layout is just a pile of rectangles, why not draw i
 | Rule checking | Eyeballing | Patched up by tools afterwards | Thousands of DRC rules, each holding over all geometry |
 | Timing | Uncomputable | Uncomputable | Hundreds of thousands of paths, each meeting setup / hold |
 | Cost of one change | Redraw | Nudge hundreds of cells | Re-run one `make` |
-| Reproducibility | Impossible | Depends on who drew it | Same input + same tool version = same result |
+| Reproducibility | Impossible | Depends on who drew it | Same input and same tool version give the same result |
 
 The real watershed is not "many", it is "coupled". Moving one cell changes wirelength; wirelength changes delay; delay violates a path; fixing the path inserts buffers; buffers take area and can create congestion. A human optimizes one variable at a time; the flow has to manage tens of thousands simultaneously. Everything eventually converges to a single inequality:
 

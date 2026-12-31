@@ -98,5 +98,5 @@ $$
 
 ## 下一步
 
-想按阶段顺序读，回到 [1.2 全流程总览](../intro/02-flow-overview.md)；想立刻动手，去 [5.1 环境搭建](../labs/15-setup.md)。
+概念手册到这里结束。想把这些检查亲手跑一遍，去 [5.2 实验一：4 行 RTL 跑到 GDS](../labs/16-lab-rtl2gds.md)；想知道它们在真实项目里怎么排序、什么时候算电学全绿，回看 [3.5 签核与交付](../backend/signoff/01-two-stages.md)。工具与图的出处见 [致谢与许可](../acknowledgements.md)。
 

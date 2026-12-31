@@ -26,7 +26,7 @@ The trailing number in a cell name is drive strength — not area, not delay:
 | `sky130_fd_sc_hd__nand2_1` | 2-input NAND | weakest drive, narrowest layout |
 | `sky130_fd_sc_hd__nand2_2` | 2-input NAND | roughly twice the drive, larger input capacitance |
 | `sky130_fd_sc_hd__inv_1` | inverter | `inv_2` / `inv_4` are progressively stronger |
-| `sky130_fd_sc_hd__dfxtp_1` | D flip-flop | `df` = D-type, `tp` = true output (Q only), rising-edge clock |
+| `sky130_fd_sc_hd__dfxtp_1` | D flip-flop | `df` means D-type, `tp` means a true output (Q only) with rising-edge clock |
 
 In `sky130_fd_sc_hd` the `hd` means high density. The same PDK also ships `hdll` (high density, low leakage), `hs` (high speed), and `ls` (low speed) variants that share row height and track definitions, so they can be mixed. Other PDKs name things very differently; when in doubt read the library documentation, not the name.
 

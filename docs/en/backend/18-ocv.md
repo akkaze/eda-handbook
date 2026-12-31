@@ -95,10 +95,10 @@ With `-early 0.9 -late 1.1`:
 
 | Component | Nominal (ns) | Derate applied | After (ns) |
 | --- | --- | --- | --- |
-| launch clock | 2.0 | ×1.1 (late) | 2.2 |
-| data path | 5.2 | ×1.1 (late) | 5.72 |
-| capture clock | 2.06 | ×0.9 (early) | 1.854 |
-| setup requirement | 0.35 | ×1.1 (late) | 0.385 |
+| launch clock | 2.0 | $\times 1.1$ (late) | 2.2 |
+| data path | 5.2 | $\times 1.1$ (late) | 5.72 |
+| capture clock | 2.06 | $\times 0.9$ (early) | 1.854 |
+| setup requirement | 0.35 | $\times 1.1$ (late) | 0.385 |
 | total | 5.49 | — | 6.451 |
 
 In other words, one pair of 10% derates pushes the period from 5.49 ns to 6.451 ns, about +17.5%. In frequency terms, "runs at 182 MHz" becomes "only reaches 155 MHz" — that is the real weight of OCV in a project.

@@ -69,7 +69,7 @@ Put them on one chain and it becomes clear why every stage looks acceptable whil
 
 <figure markdown>
   ![The four causes in a chain](../../assets/figures/fig-routing-stack.svg)
-  <figcaption markdown="1">Multiply, not add: tens of thousands of nets × hundreds of milliseconds × several rounds.</figcaption>
+  <figcaption markdown="1">Multiply, not add: $N_{\text{nets}} \times t_{\text{search}} \times k_{\text{rounds}} \approx \text{thousands of seconds}$.</figcaption>
 </figure>
 
 | Cause | Mechanism | Why it is slow | Parallelisable? |
@@ -109,7 +109,7 @@ The figures in this chapter come from reticle's own back-end walkthrough. Device
 
 ## One sentence
 
-> Tens of thousands of nets crowd a discrete board of capacity 1; the router can only go one net at a time, and each choice changes the traffic the next net sees; every net must probe around in congestion; and when it jams, prices rise round after round. Nets × search cost × rounds — that product is why routing is slow.
+> Tens of thousands of nets crowd a discrete board of capacity 1; the router can only go one net at a time, and each choice changes the traffic the next net sees; every net must probe around in congestion; and when it jams, prices rise round after round. That product is why routing is slow: $T_{\text{route}} \approx N_{\text{nets}} \times t_{\text{search}} \times k_{\text{rounds}}$.
 
 None of this is an efficiency defect in one stage. It is the structure of finding a globally conflict-free path assignment in a discrete, capacity-limited, highly contended resource space.
 
