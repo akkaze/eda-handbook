@@ -262,23 +262,15 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 - PEX：输出 R 与 C 的网表，供时序与功耗分析使用。
 
 ## 一张图记住顺序
-```text
-布线完成
-  └─ Fill / Decap 插入（几何冻结）
-      └─ RCX / PEX ──▶ SPEF（按 RC corner）
-          └─ 签核 STA（MCMM）──▶ SI ──▶ 功耗 ──▶ IR Drop ──▶ EM
-                                    │
-                          任一项红 ──┴──▶ ECO（buffer/strap/decap/加宽）──▶ 回到 RCX
-                                    │
-                              电学全绿
-                                    ▼
-          GDSII 流出 ──▶ XOR ──▶ 天线 ──▶ DRC ──▶ LVS ──▶ ERC/PERC ──▶ LEC ──▶ DFM/Yield
-                                    │
-                              Tapeout Checklist（人工复核）
-                                    ▼
-                                 Tapeout
+<figure markdown>
+  ![签核的先后顺序](../assets/figures/fig-signoff-order.svg)
+  <figcaption markdown="1">四个阶段串起来才叫签核：几何冻结 → 寄生提取 → 电学检查 → 物理检查 → 人工复核，中间由 ECO 闭环兜住红项。</figcaption>
+</figure>
 
-```
+- 提取链：布线完成 → Fill / Decap（几何冻结）→ RCX / PEX 出 SPEF → 签核 STA（MCMM）→ SI → 功耗 → IR Drop → EM。
+- 任一项红就进 ECO（buffer / strap / decap / 加宽），改完回到提取，重新出 SPEF 再跑一遍。
+- 电学全绿才进物理侧：GDSII 流出 → XOR → 天线 → DRC → LVS → ERC / PERC → LEC → DFM / Yield。
+- 最后一关是人工复核（Tapeout Checklist），过了才送厂。
 
 顺序里有两处不能调换：Fill 必须在提取之前，LEC 必须在 DRC 与 LVS 之后（LEC 用的是网表，不是版图，但它要证明的是「最终这份网表」）。
 

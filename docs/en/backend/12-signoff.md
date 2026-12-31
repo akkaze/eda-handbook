@@ -262,23 +262,15 @@ The last manufacturability layer: is metal density uniform, will CMP leave dishi
 - PEX: emit the R and C netlist that timing and power analysis consume.
 
 ## The order, on one page
-```text
-routing done
-  └─ fill / decap insertion (geometry frozen)
-      └─ RCX / PEX ──▶ SPEF (one per RC corner)
-          └─ signoff STA (MCMM) ──▶ SI ──▶ power ──▶ IR drop ──▶ EM
-                                    │
-                    any red item ───┴──▶ ECO (buffer/strap/decap/widen) ──▶ back to RCX
-                                    │
-                            electrical all green
-                                    ▼
-          GDSII stream-out ──▶ XOR ──▶ antenna ──▶ DRC ──▶ LVS ──▶ ERC/PERC ──▶ LEC ──▶ DFM/yield
-                                    │
-                              tapeout checklist (manual review)
-                                    ▼
-                                 tapeout
+<figure markdown>
+  ![The order of signoff](../assets/figures/fig-signoff-order.svg)
+  <figcaption markdown="1">Four stages make a signoff: freeze the geometry, extract parasitics, check the electrical side, check the physical side, then review by hand — with the ECO loop catching red items in between.</figcaption>
+</figure>
 
-```
+- The extraction chain: routing done → fill / decap (geometry frozen) → RCX / PEX producing SPEF → signoff STA (MCMM) → SI → power → IR drop → EM.
+- Any red item goes to ECO (buffer / strap / decap / widen); once changed, extraction is re-run and SPEF is regenerated.
+- Only when the electrical side is all green does the physical side start: GDSII stream-out → XOR → antenna → DRC → LVS → ERC / PERC → LEC → DFM / yield.
+- The last gate is the manual Tapeout checklist; pass it and the design ships.
 
 Two places in that order must not be swapped: fill before extraction, and LEC after DRC and LVS (LEC works on netlists, not layout, but the netlist it must prove is the final one).
 
