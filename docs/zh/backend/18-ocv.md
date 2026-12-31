@@ -22,6 +22,16 @@ PVT 角（SS / FF / TT）解决的是 die 与 die、批次与批次之间的整�
 
 如果不引入 OCV，STA 就等于假设 launch 触发器与 capture 触发器「同步地快、同步地慢」。这是一场赌博：赌整颗芯片在片内完全均匀。OCV 做的事情是把这笔赌注换成一对乘数，让最坏组合（launch 一路最慢、capture 一路最快）显式地进入算术。
 
+<figure markdown>
+  ![四类片内偏差：CD 偏差、Vt 失配、IR 压降、模块温差](../assets/figures/sta/sta-05-why-ocv.webp)
+  <figcaption markdown="1">PVT 角只解决 die 与 die、批次与批次之间的整片偏移；角选对了，片内仍有一层偏差没被覆盖。</figcaption>
+</figure>
+
+- 光刻局部误差（CD 偏差）出现在相邻几个单元，让同型号单元的延迟不再相同。
+- 随机掺杂涨落（Vt 失配）出现在单管，阈值电压与驱动能力出现差异。
+- IR 压降梯度跨数百微米，离电源 pad 远的一端拿到更低的 $V_{DD}$、更慢；模块间温差则让热点区域的延迟偏离标称值。
+- 不引入 OCV，STA 就等于假设 launch 与 capture 同步地快、同步地慢。
+
 ## 施加方向：setup 与 hold 恰好相反
 
 同一个 derate，对 setup 和 hold 的悲观方向是反的：
@@ -34,6 +44,15 @@ capture clock × early derate（变快）        capture clock × late  derate�
 ```
 
 原因还是那条：setup 怕「数据来太晚」，hold 怕「数据变得太快」。所以工具读同一份 derate 配置，在两种检查里选择相反的极端。
+
+<figure markdown>
+  ![setup 与 hold 取 derate 的方向恰好相反](../assets/figures/sta/sta-06-derate-direction.webp)
+  <figcaption markdown="1">工具读同一份 derate 配置，在两种检查里选择相反的极端。</figcaption>
+</figure>
+
+- setup：launch clock 与 data path 取 late（变慢），capture clock 取 early（变快），让数据尽量晚、时钟尽量早。
+- hold：launch clock 与 data path 取 early（变快），capture clock 取 late（变慢），方向刚好相反。
+- 一句话：setup 怕数据来太晚，hold 怕数据变太快。
 
 ## 公式
 
@@ -51,6 +70,15 @@ set_timing_derate -early 0.9 -late 1.1 -cell_delay -net_delay
 ```
 
 `-early` 与 `-late` 分别对应「取快」与「取慢」两个视图；`-cell_delay` / `-net_delay` 说明单元延迟与线延迟都要乘。想分对象设置就不写这两个开关，改成分别对单元、对网络、甚至对某个时钟域下命令。
+
+<figure markdown>
+  ![derate 乘在四个成分上，以及 PrimeTime 的写法](../assets/figures/sta/sta-07-derate-formula.webp)
+  <figcaption markdown="1">derate 分别乘在 launch、data、capture、setup 四项上，一条命令同时定义取快与取慢两个视图。</figcaption>
+</figure>
+
+- 公式：$\text{Slack}=(T+\text{capture}-\text{launch})-\text{data}-\text{setup}$。
+- `set_timing_derate -early 0.9 -late 1.1 -cell_delay -net_delay`：`-early` 与 `-late` 分别对应取快、取慢两个视图。
+- `-cell_delay` / `-net_delay` 表示单元延迟与线延迟都要乘；想分对象设置，就分别对单元、网络或某个时钟域下命令。
 
 ## 数值例子
 
@@ -75,6 +103,15 @@ $$T_{\min} = 2.0 + 5.2 - 2.06 + 0.35 = 5.49\ \text{ns}$$
 
     本页保留 7.171 ns 与 31% 这两个数字，但请把它们理解为「按 ×1.2 计算」的结果；严格按 `-late 1.1` 计算是 6.451 ns（+17.5%）。真实项目一律以 `set_timing_derate` 的实际取值与签核报告为准，不要照抄任何示例里的 1.1、1.2 或 10%。
 
+<figure markdown>
+  ![一对 10% derate 让路径从 5.49 ns 变成 6.451 ns](../assets/figures/sta/sta-08-derate-example.webp)
+  <figcaption markdown="1">一对 10% 的 derate 会让一条 5.49 ns 的路径变成 6.451 ns，频率从 182 MHz 掉到 155 MHz。</figcaption>
+</figure>
+
+- 四个成分：launch clock 2.0 ns、data path 5.2 ns、capture clock 2.06 ns、setup 要求 0.35 ns，乘完 derate 合计约 6.451 ns。
+- 相对变化约 +17.5%，不是 +10%——四项里三项被放大、一项被缩小，悲观度会叠加。
+- 上面按 `-late 1.1` 计算；示例系数随工艺与签核报告变化，不要当常数。
+
 ## CPPR / CRPR：把重复悲观返还一部分
 
 launch 与 capture 的时钟通常共享一段树（从同一个根出来，走过同一串 buffer）。这段公共路径不可能同时「最快」和「最慢」，但用 derate 分别乘的时候，工具会在 late 视图里把它算慢一次、在 early 视图里又算快一次——多扣了一份本不该扣的时间。
@@ -87,6 +124,15 @@ $$\text{credit} = \text{arrival}(\text{common}, \text{late}) - \text{arrival}(\t
 
 !!! warning "报告没开 CPPR，slack 会假红"
     同一个设计，开与不开 CPPR 的 slack 常常差几十 ps，足以让一条本来干净的路径显示为违例。看签核报告时先确认这一点：`report_checks` 里有没有 `crpr` 相关的提示、工具是否默认开启。据此去「修」一条并不存在的违例，是新手最常见的白工。
+
+<figure markdown>
+  ![CPPR：公共路径被算两次，要把 credit 还回来](../assets/figures/sta/sta-09-cppr-credit.webp)
+  <figcaption markdown="1">launch 与 capture 共享的那段时钟树不可能同时最快又最慢，分别乘 derate 等于多扣了一份。</figcaption>
+</figure>
+
+- 时钟从源点到分叉点走的是同一段线，late 视图与 early 视图各算一次，就重复悲观了一次。
+- 修正：$\text{slack}_{\text{修正}}=\text{slack}_{\text{原始}}+\text{credit}$，credit 等于公共路径在两种 derate 下的到达时间差。
+- 路径共享越多、树越深，返还越多；报告没开 CPPR，slack 会假紧。
 
 ## 三代演进：OCV → AOCV → POCV
 

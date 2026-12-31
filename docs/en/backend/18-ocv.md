@@ -22,6 +22,16 @@ PVT corners (SS / FF / TT) handle the global shift between die and die, lot and 
 
 Without OCV, STA implicitly assumes the launch and capture flip-flops are fast together and slow together. That is a bet — a bet that the die is perfectly uniform. OCV converts that bet into a pair of multipliers so the worst combination (launch path slowest, capture path fastest) enters the arithmetic explicitly.
 
+<figure markdown>
+  ![Four sources of on-chip variation: CD error, Vt mismatch, IR drop, temperature](../assets/figures/sta/sta-05-why-ocv.webp)
+  <figcaption markdown="1">A PVT corner only covers die-to-die and lot-to-lot shift; pick the right corner and one layer of on-chip variation is still uncovered.</figcaption>
+</figure>
+
+- Local lithography error (CD variation) spans a few neighbouring cells, so identical cells no longer have identical delay.
+- Random dopant fluctuation (Vt mismatch) acts on a single device, changing threshold voltage and drive.
+- IR drop ramps across hundreds of microns, so the far end from the pad sees a lower $V_{DD}$ and runs slower; temperature differences shift hot-spot delay away from nominal.
+- Without OCV, STA silently assumes launch and capture speed up and slow down together.
+
 ## Direction of application: setup and hold are opposite
 
 The same derate is pessimistic in opposite directions for setup and hold:
@@ -40,6 +50,15 @@ capture clock × late  derate (slower)
 
 The reason is the same line as always: setup fears "data arrives too late", hold fears "data moves too fast". So the tool reads one derate configuration and picks opposite extremes depending on the check.
 
+<figure markdown>
+  ![Setup and hold take the derate in opposite directions](../assets/figures/sta/sta-06-derate-direction.webp)
+  <figcaption markdown="1">The tool reads one derate configuration and picks opposite extremes in the two checks.</figcaption>
+</figure>
+
+- Setup: launch clock and data path take late (slower), capture clock takes early (faster) — data as late as possible, clock as early as possible.
+- Hold: launch clock and data path take early (faster), capture clock takes late (slower) — exactly the other way round.
+- In one line: setup fears data arriving too late, hold fears data moving too fast.
+
 ## The formula
 
 $$t_{\text{derated}} = t_{\text{nominal}} \times (1 + \text{derate}_{\text{late}})
@@ -56,6 +75,15 @@ set_timing_derate -early 0.9 -late 1.1 -cell_delay -net_delay
 ```
 
 `-early` and `-late` select the "take the fast" and "take the slow" views respectively; `-cell_delay` and `-net_delay` say both cell delay and wire delay get the multiplication. Drop those two switches to derate cells and nets, a clock domain, or a single object separately.
+
+<figure markdown>
+  ![The derate formula and the PrimeTime spelling](../assets/figures/sta/sta-07-derate-formula.webp)
+  <figcaption markdown="1">The derate multiplies four terms — launch, data, capture, setup — and one command defines both the fast and the slow view.</figcaption>
+</figure>
+
+- The formula: $\text{Slack}=(T+\text{capture}-\text{launch})-\text{data}-\text{setup}$.
+- `set_timing_derate -early 0.9 -late 1.1 -cell_delay -net_delay`: `-early` is the fast view, `-late` the slow one.
+- `-cell_delay` / `-net_delay` say both cell and net delay get scaled; to scope it, issue the command against cells, nets or a clock domain.
 
 ## A numerical example
 
@@ -80,6 +108,15 @@ In other words, one pair of 10% derates pushes the period from 5.49 ns to 6.451 
 
     This page keeps 7.171 ns and 31% but asks you to read them as "computed with ×1.2"; strictly with `-late 1.1` the result is 6.451 ns (+17.5%). In a real project always use the values actually passed to `set_timing_derate` and shown in the signoff report, never the 1.1, 1.2, or 10% from any example.
 
+<figure markdown>
+  ![What a pair of 10% derates costs: 5.49 ns becomes 6.451 ns](../assets/figures/sta/sta-08-derate-example.webp)
+  <figcaption markdown="1">A pair of 10% derates turns a 5.49 ns path into 6.451 ns and drops 182 MHz to 155 MHz.</figcaption>
+</figure>
+
+- The four terms: launch clock 2.0 ns, data path 5.2 ns, capture clock 2.06 ns, setup requirement 0.35 ns — about 6.451 ns once derated.
+- That is about +17.5%, not +10%: three terms grow while one shrinks, so the pessimism compounds.
+- Computed with `-late 1.1`; the coefficients follow process and the signoff report, so do not treat them as constants.
+
 ## CPPR / CRPR: handing back part of the double pessimism
 
 The launch and capture clocks usually share part of the tree — same root, same chain of buffers. That common path cannot be the fastest and the slowest at the same time, yet when derates are applied separately the tool slows it in the late view and speeds it up in the early view, deducting time that should never have been deducted.
@@ -92,6 +129,15 @@ The corrected slack is the raw slack plus the credit. The credit equals the arri
 
 !!! warning "Without CPPR the report shows false red"
     On the same design, enabling CPPR or not often moves slack by tens of picoseconds — enough to dress a clean path up as a violation. Before reading a signoff report, confirm this: does `report_checks` mention crpr, is it on by default. Chasing a violation that does not exist is the most common beginner overtime.
+
+<figure markdown>
+  ![CPPR: the shared path was counted twice, so hand back a credit](../assets/figures/sta/sta-09-cppr-credit.webp)
+  <figcaption markdown="1">The clock tree shared by launch and capture cannot be both fastest and slowest, so derating both views charges it twice.</figcaption>
+</figure>
+
+- The clock runs along the same wire from the source to the branch point; applying late and early separately double-counts that segment.
+- The fix: $\text{slack}_{\text{corrected}}=\text{slack}_{\text{raw}}+\text{credit}$, where the credit is the arrival difference of the common path under the two derates.
+- The more the paths share and the deeper the tree, the bigger the credit; a report without CPPR shows false violations.
 
 ## Three generations: OCV → AOCV → POCV
 
