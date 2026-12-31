@@ -11,14 +11,39 @@ TYPST="${TYPST:-typst}"
 
 mkdir -p docs/zh/assets/figures docs/en/assets/figures
 
+# 增量编译：SVG 比它自己、公共模块与本地 import 都新就跳过。
+# 想强制重编某张：touch figures/<name>.typ；全量重编：FORCE=1 scripts/build.sh
+built=0
+skipped=0
 for f in figures/*.typ; do
   name="$(basename "$f" .typ)"
   # style.typ 与 schematic.typ 是公共模块（只有函数，没有页面内容），不单独出图
   [ "$name" = "style" ] && continue
   [ "$name" = "schematic" ] && continue
-  "$TYPST" compile --root . "$f" "docs/zh/assets/figures/${name}.svg"
-  cp "docs/zh/assets/figures/${name}.svg" "docs/en/assets/figures/${name}.svg"
+
+  out="docs/zh/assets/figures/${name}.svg"
+  stale=0
+  if [ "${FORCE:-0}" = "1" ] || [ ! -f "$out" ] || [ ! -f "docs/en/assets/figures/${name}.svg" ]; then
+    stale=1
+  else
+    deps=("$f" figures/style.typ figures/schematic.typ)
+    while IFS= read -r imp; do
+      [ -f "figures/$imp" ] && deps+=("figures/$imp")
+    done < <(sed -n 's/^#import "\([^"]*\)".*/\1/p' "$f")
+    for d in "${deps[@]}"; do
+      if [ "$d" -nt "$out" ]; then stale=1; break; fi
+    done
+  fi
+
+  if [ "$stale" = "1" ]; then
+    "$TYPST" compile --root . "$f" "$out"
+    cp "$out" "docs/en/assets/figures/${name}.svg"
+    built=$((built + 1))
+  else
+    skipped=$((skipped + 1))
+  fi
 done
+echo "插图：编译 ${built} 张，跳过 ${skipped} 张"
 
 if [ "${1:-}" = "--figures" ]; then
   echo "插图已生成：docs/zh/assets/figures, docs/en/assets/figures"
