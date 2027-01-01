@@ -13,8 +13,11 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 
 <figure markdown>
   ![Liberty 二维查表与双线性插值](../../assets/figures/sta/timing-model-01-liberty-lut.webp)
-  <figcaption markdown="1">表格的每一格对应一对 (输入转换时间, 输出负载)，查表就是 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$；落在格点之间时用双线性插值，先沿一个方向插两次、再沿另一个方向插一次。</figcaption>
+  <figcaption markdown="1">每一格对应一对（输入转换时间，输出负载）。</figcaption>
 </figure>
+
+- 查表即 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$：一行一个 slew、一列一个 load。
+- 落在格点之间时用双线性插值——沿一个方向插两次，再沿另一个方向插一次。
 
 - 底注两点：输入转换越慢、负载越大，延迟越大；用一条线性公式代替这张表，会系统性地低估慢路径。
 

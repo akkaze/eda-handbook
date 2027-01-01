@@ -121,8 +121,12 @@ A multi-pin net answers two questions at once — what shape to build (topology)
 
 <figure markdown>
   ![One net: the tree fixes topology, A\* fixes routes](../../assets/figures/routing/steiner-04-example.webp)
-  <figcaption markdown="1">A four-pin net walked through once: p1–p4 are first joined into a tree centred on the Steiner point S(3,2); A\* then runs edge by edge, detouring around obstacles (the p4 branch is pushed away by one at the bottom right); finally the paths are merged and deduplicated at S, counting capacity once.</figcaption>
+  <figcaption markdown="1">A four-pin net, walked once.</figcaption>
 </figure>
+
+- p1–p4 are first joined into a tree centred on the Steiner point S(3,2).
+- A\* then runs edge by edge, detouring around obstacles (the p4 branch is pushed away by one at the bottom right).
+- The paths are merged and deduplicated at S, so the shared capacity is counted once.
 
 - The footnote explains a detail: A\* keeps the Manhattan heuristic, matching the Steiner tree's metric, which keeps it admissible.
 

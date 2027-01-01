@@ -20,13 +20,20 @@ The bitstream module writes bits by coordinate and never interprets them; all me
 
 <figure markdown>
   ![ConfigEntry::Cell / Tied and PipDecl.bits reduced to ConfigBit, plus the RTBS layout](../../assets/figures/reticle/reticle-19-configbit-to-bit.webp)
-  <figcaption markdown="1">Three semantic sources (`ConfigEntry::Cell`, `ConfigEntry::Tied`, `PipDecl.bits`) reduce to `ConfigBit (row, col)` inside a row-major, low-bit-first tile image; on the right is the RTBS layout — 4-byte magic, 1-byte format version, the device string, the tile count, then per tile its coordinates, keyword, bitmap rows and columns, and `rows × cols / 8` bytes of data.</figcaption>
+  <figcaption markdown="1">Three semantic sources reduce to `ConfigBit`.</figcaption>
 </figure>
+
+- `ConfigEntry::Cell`, `ConfigEntry::Tied`, and `PipDecl.bits` all become `ConfigBit (row, col)` in a row-major, low-bit-first tile image.
+- RTBS layout: 4-byte magic, 1-byte format version, device string, tile count, then per tile its coordinates, keyword, bitmap rows and columns, and `rows × cols / 8` bytes of data.
 
 <figure markdown>
   ![Bitstream generation: collecting ConfigBits from the Placement and Pip sets, emitting .asc and RTBS](../../assets/figures/reticle/reticle-20-bitstream.webp)
-  <figcaption markdown="1">The inputs are the Placement (Cell → Site, such as `INIT`) and each Net's Pip set; collection looks everything up in Arch — `BelDecl.ConfigEntry` supplies the bits a primitive on that BEL needs, `PipDecl.bits` the bits a Pip needs — and lays them out as a `bit_rows × bit_cols` image.</figcaption>
+  <figcaption markdown="1">Collection looks everything up in Arch.</figcaption>
 </figure>
+
+- Inputs: the Placement (Cell → Site, such as `INIT`) and each net's pip set.
+- `BelDecl.ConfigEntry` supplies the bits a primitive on that BEL needs; `PipDecl.bits` the bits a pip needs.
+- The result is laid out as a `bit_rows × bit_cols` image.
 
 Two output forms follow: IceStorm-style `.asc` text, and a binary container with a `magic: RTBS` header (little-endian, row-major, low-bit-first). The generator never needs to understand LUT or Pip semantics; it only writes `ConfigEntry` and `Pip.bits` — which is what `icepack` in step 3 does too, except that it faces a known device format.
 
@@ -98,8 +105,11 @@ The next two figures show why more density is not always better, and how much on
 
 <figure markdown>
   ![The same netlist, two packings](../../assets/figures/fpga-pack/fpga-pack-04-two-packings.webp)
-  <figcaption markdown="1">Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$.</figcaption>
+  <figcaption markdown="1">Four outputs, two ways to pack.</figcaption>
 </figure>
+
+- Packing A: all four into SLICE0, so four outputs squeeze onto F0–F3 — the exit channel sees demand $=4$ against capacity $=2$, $over=2$, and the wires scatter and detour.
+- Packing B: split across two SLICEs, two exits each — demand $=2$, capacity $=2$, $over=0$.
 
 - Same four LUTs, same nets, and packing B is far easier to route.
 

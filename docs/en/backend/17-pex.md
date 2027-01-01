@@ -85,8 +85,11 @@ The first two answer discretely: pass, or a violation list. The third answers co
 
 <figure markdown>
   ![Geometry passes DRC and then LVS as two gates before PEX; each check emits its own output downwards — a violation list, a difference report, a SPEF — and violations return to a layout fix while the SPEF goes to signoff](../assets/figures/fig-geometry-checks.svg)
-  <figcaption markdown="1">One geometry, three checks in order: DRC and LVS answer with discrete violations — illegal shapes, mismatched connectivity — which go back to the layout and must be re-run afterwards; PEX answers with a continuous SPEF that goes straight to signoff.</figcaption>
+  <figcaption markdown="1">One geometry, three checks in order.</figcaption>
 </figure>
+
+- DRC (design rule check) and LVS (layout vs schematic) answer with discrete violations — illegal shapes, mismatched connectivity — which go back to the layout and must be re-run afterwards.
+- PEX (parasitic extraction) answers with a continuous SPEF that goes straight to signoff.
 
 - The first two are gates, not parallel branches to be skipped: only once they are clean does the SPEF say anything worth discussing.
 

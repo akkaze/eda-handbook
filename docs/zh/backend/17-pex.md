@@ -13,8 +13,12 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 
 <figure markdown>
   ![综合 → 布局 → CTS → 布线 → PEX → 签核 → 功耗 → SI → EM-IR，以及几何变化后的回环](../assets/figures/fig-pex-flow.svg)
-  <figcaption markdown="1">从布线出来先进 PEX，再把 SPEF 交给签核 STA、功耗、SI 与 EM-IR；任一项飘红就打回 ECO（修 DRC、加 fill、挪 macro），几何一变，上一轮的提取结果立即作废，必须从重跑提取重新开始。</figcaption>
+  <figcaption markdown="1">提取之后，四项电学检查共用一份 SPEF。</figcaption>
 </figure>
+
+- 从布线出来先进 PEX（parasitic extraction，寄生提取），产出的 SPEF 同时供给签核 STA、功耗、SI（signal integrity，信号完整性）与 EM-IR（电迁移与电压降）。
+- 任一项飘红就打回 ECO（engineering change order，工程变更单）：修 DRC、加 fill、挪 macro。
+- 只要几何变了，上一轮的提取结果立即作废，必须从重跑提取重新开始。
 
 - PEX 在环上是唯一同时「依赖几何、又被下游全部依赖」的节点。
 

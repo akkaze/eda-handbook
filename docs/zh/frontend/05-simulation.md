@@ -158,8 +158,11 @@ $$\frac{\#\,\text{sequences actually run}}{2^{\,n+m}} \approx 0$$
 
 <figure markdown>
   ![仿真的两种对象](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption markdown="1">同一张图既是综合的输入输出，也是两类仿真对象：左边是 RTL 仿真（iverilog / Verilator 直接读 .v），右边门级仿真必须额外提供标准单元的行为模型（sky130_fd_sc_hd 的 .v 文件），否则仿真器根本不认识 nand2_1。</figcaption>
+  <figcaption markdown="1">同一张网表，两种仿真对象。</figcaption>
 </figure>
+
+- 左边是 RTL 仿真：iverilog / Verilator 直接读 `.v`。
+- 右边门级仿真必须额外提供标准单元的行为模型（`sky130_fd_sc_hd` 的 `.v` 文件），否则仿真器根本不认识 `nand2_1`。
 
 门级仿真的用途是确认「综合没改坏」以及「时序信息加进来之后对不对」，但它比 RTL 仿真慢一到两个数量级，跑不了长激励。工业界的做法是：RTL 仿真跑功能，形式等价检查证明综合前后一致，静态时序分析管时序——三者分工，不互相替代。
 

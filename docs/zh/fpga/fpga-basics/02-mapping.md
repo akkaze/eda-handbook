@@ -99,8 +99,11 @@ $$
 
 <figure markdown>
   ![差异的根源：问题结构与约束维度不同](../../assets/figures/fpga-basics/fpga-speed-04-why-different.webp)
-  <figcaption markdown="1">差距的根源不在工具写得好不好，而在问题本身：FPGA 是在固定的离散资源（LUT、FF、Pip）上做组合优化，ASIC 是在连续几何上做物理优化——前者的搜索空间离散、可并行，后者要处理真实的连续约束。</figcaption>
+  <figcaption markdown="1">差距来自问题本身，不是工具写得好不好。</figcaption>
 </figure>
+
+- FPGA 是在固定的离散资源（LUT、FF、Pip）上做组合优化：搜索空间离散，可以并行。
+- ASIC 是在连续几何上做物理优化：要处理面积、间距、时序这些真实的连续约束。
 
 ## 下一步
 

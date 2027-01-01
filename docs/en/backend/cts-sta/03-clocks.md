@@ -91,8 +91,12 @@ What CTS really does is build a tree out of buffers, so start by looking at the 
 
 <figure markdown>
   ![What the sign of slack means](../../assets/figures/sta/slack-03-positive-negative.webp)
-  <figcaption markdown="1">The same slack number reads differently depending on sign and size: a large positive value is comfortable margin, a value close to zero means the path is already at the limit, and a negative value is a violation that the reporting tool will list first.</figcaption>
+  <figcaption markdown="1">One slack number, three readings.</figcaption>
 </figure>
+
+- Large positive: comfortable margin.
+- Close to zero: the path is already at the limit.
+- Negative: a violation, and the report lists it first.
 
 - Before deciding to fix anything, decide which band it falls in.
 

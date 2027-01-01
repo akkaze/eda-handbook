@@ -157,8 +157,11 @@ To get the latter you must change method and prove that two circuits agree for a
 
 <figure markdown>
   ![The two objects of simulation](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption markdown="1">The same figure is both the input and output of synthesis and the two simulation targets: the left side is RTL simulation (iverilog / Verilator read the .v directly), the right side needs behavioural models of the standard cells (the .v files shipped with sky130_fd_sc_hd), otherwise the simulator has no idea what nand2_1 is.</figcaption>
+  <figcaption markdown="1">One netlist, two simulation targets.</figcaption>
 </figure>
+
+- Left: RTL simulation — iverilog / Verilator read the `.v` directly.
+- Right: gate-level simulation needs behavioural models of the standard cells (the `.v` files shipped with `sky130_fd_sc_hd`), or the simulator has no idea what `nand2_1` is.
 
 <figure markdown>
   ![Timing simulation: putting cell delays back into the netlist](../assets/figures/netlist/netlist-03-timing-sim.webp)

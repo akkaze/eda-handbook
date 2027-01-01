@@ -45,8 +45,11 @@ FPGA 的时钟不走普通布线，这是它和 ASIC 时钟树最不一样的地
 
 <figure markdown>
   ![`.arch` 文本声明解析成 `src/fpga/device.rs` 中的 Rust 内存模型](../../assets/figures/reticle/reticle-04-arch-to-memory.webp)
-  <figcaption markdown="1">`.arch` 一份文件描述一个器件（如 `tile logic keyword logic_tile bits 118 40`），解析后进入 Rust 内存模型：`Arch` 顶层容器、`TileType` 蓝图、`BelRole` 角色、`PipDecl` 连接。</figcaption>
+  <figcaption markdown="1">一份 `.arch` 描述一个器件。</figcaption>
 </figure>
+
+- 一行就是一个 tile 的声明与位图尺寸，例如 `tile logic keyword logic_tile bits 118 40`。
+- 解析后进入 Rust 内存模型：`Arch` 顶层容器、`TileType` 蓝图、`BelRole` 角色、`PipDecl` 连接。
 
 文本声明负责「可编辑」，内存模型负责「可消费」，两者一一对应；工具链各阶段真正消费的是后者。
 

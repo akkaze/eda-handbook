@@ -28,8 +28,12 @@ description: "位流把「配置语义」翻译成「比特坐标」：.asc 与 
 
 <figure markdown>
   ![比特流生成：从 Placement 与 Pip 集合收集 ConfigBit，输出 .asc 与 RTBS](../../assets/figures/reticle/reticle-20-bitstream.webp)
-  <figcaption markdown="1">输入是 Placement（Cell → Site，如 `INIT`）和每条 Net 的 Pip 集合；收集阶段按 Arch 查表——`BelDecl.ConfigEntry` 给出该 BEL 上原语对应的位，`PipDecl.bits` 给出使用该 Pip 需置位的位，按 `bit_rows × bit_cols` 摆进位图。</figcaption>
+  <figcaption markdown="1">收集阶段：按 Arch 查表，摆进位图。</figcaption>
 </figure>
+
+- 输入是 Placement（Cell → Site，如 `INIT`）与每条 net 的 pip 集合。
+- `BelDecl.ConfigEntry` 给出该 BEL 上原语对应的位，`PipDecl.bits` 给出使用该 pip 需置位的位。
+- 结果按 `bit_rows × bit_cols` 摆进该 tile 的位图。
 
 输出两种形式：IceStorm 风格的 `.asc` 文本，以及带 `magic: RTBS` 头的二进制容器（小端序、行主序、低位优先）。生成器不需要理解 LUT 或 Pip 的语义，只按 `ConfigEntry` 与 `Pip.bits` 写入——上面第 3 步的 `icepack` 做的正是同一件事，只是它面对的是已知的器件格式。
 

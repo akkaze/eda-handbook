@@ -52,8 +52,11 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 
 <figure markdown>
   ![一个 CLB tile 的内部：LUT4、DFF、PIP 与轨道](../../assets/figures/fig-tile-schematic.svg)
-  <figcaption markdown="1">track_A 进 tile 后先经过一个 PIP（蓝色小方块，可编程开关），再接 LUT4 的输入；LUT4 的输出经内部 wire <code>n</code> 进 DFF，DFF 的 q 再经第二个 PIP 回到 track_Y。</figcaption>
+  <figcaption markdown="1">一次信号穿过 tile 的完整路径。</figcaption>
 </figure>
+
+- track_A 进 tile 后先经过一个 PIP（蓝色小方块，可编程开关），再接 LUT4 的输入。
+- LUT4 的输出经内部 wire <code>n</code> 进 DFF，DFF 的 q 再经第二个 PIP 回到 track_Y。
 
 - track_B/C/D 直接进 LUT 的另外三个输入，clk 走专用网络。
 - LUT 和 DFF 合起来是一个 BEL；两个 PIP 决定这个 tile 的布线可能性，它们的状态就是你的比特流里那几位。

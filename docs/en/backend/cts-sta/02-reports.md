@@ -100,8 +100,13 @@ The "insert buffers" row in that table is the one that comes up most often, yet 
 
 <figure markdown>
   ![What buffers can and cannot fix](../../assets/figures/clock/clock-fix-02-what-buffers-fix.webp)
-  <figcaption markdown="1">The left column is the four things a buffer does fix: excessive fanout (the driver now feeds one input), an isolated load, a long wire with too slow an edge (progressive scaling steepens it), and excessive clock skew (a symmetric network brings branch arrivals together).</figcaption>
+  <figcaption markdown="1">Four things a buffer does fix.</figcaption>
 </figure>
+
+- Excessive fanout: the driver now feeds one input instead of many.
+- An isolated load: the buffer restores the drive.
+- A long wire with too slow an edge: progressive scaling steepens it.
+- Excessive clock skew: a symmetric network brings branch arrivals together.
 
 - The right column is what it cannot fix: too many levels of logic, asynchronous clock crossings, hold violations (the data moves too fast, which needs added delay, not added drive), and the area and power budget — every buffer costs both.
 

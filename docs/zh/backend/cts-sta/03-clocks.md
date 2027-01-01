@@ -20,8 +20,11 @@ description: "时钟门控省下的动态功耗与它的代价、时钟树的缓
 
 <figure markdown>
   ![省电来自哪里](../../assets/figures/clock/clock-gating-02-power.webp)
-  <figcaption markdown="1">动态功耗 $P=\alpha C V^2 f$ 里的 $\alpha$ 是翻转活动率：无门控时时钟树与触发器每次翻转，$\alpha\approx 1$；门控后被关断的分支 $\alpha\to 0$。</figcaption>
+  <figcaption markdown="1">$\alpha$ 是翻转活动率，门控直接把它压到 0。</figcaption>
 </figure>
+
+- 无门控时，时钟树与触发器每个时钟沿都翻转，$\alpha\approx 1$。
+- 门控之后，被关断的分支不再翻转，$\alpha\to 0$，这一项功耗随之消失。
 
 - 下方三段说明作用范围——时钟树网络与触发器时钟端可以被直接消除，数据通路不受影响；末行强调省电量取决于被关断部分的电容与关断时间比例，不按门控单元个数计算。
 

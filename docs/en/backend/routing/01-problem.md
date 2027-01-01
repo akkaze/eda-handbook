@@ -100,8 +100,12 @@ A net is the protagonist of the whole routing problem, so its accounting is wort
 
 <figure markdown>
   ![The routing region: layers, tracks, and vias](../../assets/figures/routing/route-layers-01-track-via.webp)
-  <figcaption markdown="1">Routing happens in a stack of metal layers: the preferred direction alternates between adjacent layers (horizontal, vertical), every wire must sit on a track in its own layer, and changing layers requires a via; the area occupied by standard cells leaves routing channels above.</figcaption>
+  <figcaption markdown="1">Routing happens in a stack of metal layers.</figcaption>
 </figure>
+
+- The preferred direction alternates between adjacent layers (horizontal, vertical).
+- Every wire must sit on a track in its own layer, and changing layers requires a via.
+- Standard cells occupy the bottom area, leaving only the routing channels above them.
 
 - Upper layers have wider wires and lower resistance, which suits long-distance and global nets, but a via is itself a source of resistance and yield risk.
 

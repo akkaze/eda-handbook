@@ -57,8 +57,11 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 <figure markdown>
   ![自动插入与架构原语](../../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
-  <figcaption markdown="1">工具做的是从架构已有的原语库里挑一个（BUFG、BUFHCE、BUFCE、IOB、BUFR 都是固有资源），按它的驱动范围放到物理上合适的位置，而不是在任意逻辑路径上随意添加通用缓冲器。</figcaption>
+  <figcaption markdown="1">工具只从已有原语库里挑，不新造缓冲器。</figcaption>
 </figure>
+
+- BUFG、BUFHCE、BUFCE、IOB、BUFR 都是器件固有资源，数量固定。
+- 工具做的事是按驱动范围选一个、放到物理上合适的位置，而不是在任意逻辑路径上加通用缓冲器。
 
 所以读日志时不必去找「谁插了这个 buffer」：`--freq` 不达标之后冒出来的那些缓冲器是工具自己加的。想干预通常改约束或换器件，手工例化原语只留给特殊目的。
 
@@ -104,8 +107,11 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 <figure markdown>
   ![相关时钟与无关时钟](../../assets/figures/fpga-clock/fpga-clock-14-related-clocks.webp)
-  <figcaption markdown="1">同一个 MMCM 的两个输出（例如 83.33 MHz 与 166.67 MHz）频率不同但相位固定，属于相关时钟，跨域路径要按 setup/hold 正常检查；不同 MMCM 的输出之间没有固定相位关系，属于无关时钟，工具不能也不该按统一时钟去算，只能交给 CDC 单独检查。</figcaption>
+  <figcaption markdown="1">同一 MMCM 的输出相关，跨 MMCM 的输出无关。</figcaption>
 </figure>
+
+- 同一个 MMCM 的两个输出（如 83.33 MHz 与 166.67 MHz）频率不同但相位固定，属于相关时钟，跨域路径按 setup / hold 正常检查。
+- 不同 MMCM 的输出之间没有固定相位关系，属于无关时钟：工具不能按统一时钟算，只能交给 CDC（clock domain crossing，跨时钟域）单独检查。
 
 ## 下一步
 

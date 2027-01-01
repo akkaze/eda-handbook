@@ -66,8 +66,11 @@ CTS 的目标可以写成一串带约束的最优化：把 skew 压进目标（�
 
 <figure markdown>
   ![逻辑时钟树如何落到 OpenDB](../../assets/figures/clock/clock-tree-06-tritoncts-db.webp)
-  <figcaption markdown="1">逻辑世界只操作 `ClockInst` / `ClockSubNet`，`writeDataToDb` 才把它们变成为 `dbInst` / `dbNet` / `dbITerm` / `dbWire`。</figcaption>
+  <figcaption markdown="1">逻辑对象在物化时变成物理对象。</figcaption>
 </figure>
+
+- 构建期只操作 `ClockInst` 与 `ClockSubNet`，都还是临时对象。
+- `writeDataToDb` 一次性把它们变成为 `dbInst` / `dbNet` / `dbITerm` / `dbWire`。
 
 - **逻辑世界（构建期）**：`Clock` 是顶层容器，`ClockInst` 带 `isClockBuffer()` / `getOutputCap()` 与理想坐标 `x, y`，`ClockSubNet` 记 `driver → sinks`——全是临时对象。
 - **`TechChar` 电气查找表**：`key = (length, load, slew)`、`value = WireSegment(delay, slew, power)`，靠 on-the-fly 扫描生成，供 H 树构建常数时间查询。

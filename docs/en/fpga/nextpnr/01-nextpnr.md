@@ -30,8 +30,12 @@ Organise the toolchain differently and the arch step moves earlier: right after 
 
 <figure markdown>
   ![The reticle FPGA back-end flow: synthesis, export, and the in-house back end](../../assets/figures/reticle/reticle-01-backend-flow.webp)
-  <figcaption markdown="1">`synthesize_for` flattens the IR, generalises, maps to primitives, maps LUTs, then cleans up and renames, emitting a device-primitive netlist; after that the flow splits into the out path (`export_nextpnr()` / `export_vendor()` handing over to nextpnr or Vivado) and the through path (`place_and_route()` guided by Arch).</figcaption>
+  <figcaption markdown="1">After synthesis the flow splits into out and through.</figcaption>
 </figure>
+
+- `synthesize_for` flattens the IR, maps to primitives and LUTs, then cleans up and renames, emitting a device-primitive netlist.
+- out path: `export_nextpnr()` / `export_vendor()` hand the netlist to nextpnr or Vivado.
+- through path: `place_and_route()` guided by Arch, inside the same tool.
 
 Both paths share the same primitive netlist; only the finisher differs. The through path still needs `place::place()`, `route::route()`, and `bitstream::generate()`. This chapter walks the out path — nextpnr takes the netlist.
 
@@ -41,8 +45,12 @@ Both paths share the same primitive netlist; only the finisher differs. The thro
 
 <figure markdown>
   ![Arch, TileType, BelRole, BramModeLayout, and WireDecl/PipDecl in `device.rs`](../../assets/figures/reticle/reticle-05-device-rs-types.webp)
-  <figcaption markdown="1">`Arch` holds `parts`, `grid: (width, height)`, and `tile_types: Vec<TileType>`; a `TileType`'s `bit_rows / bit_cols` fix the size of that tile's bit image; `BelRole` is an enum that gives each BEL a semantic role (Lut, Mmcm, Bscan, Icap, and so on).</figcaption>
+  <figcaption markdown="1">`Arch` holds the device, `TileType` the blueprint.</figcaption>
 </figure>
+
+- `Arch` carries `parts`, `grid: (width, height)`, and `tile_types: Vec<TileType>`.
+- A `TileType`'s `bit_rows / bit_cols` fix the size of that tile's bit image.
+- `BelRole` is an enum giving each BEL a semantic role (Lut, Mmcm, Bscan, Icap, …).
 
 <figure markdown>
   ![A table mapping `.arch` keywords to memory types](../../assets/figures/reticle/reticle-06-arch-decl-to-type.webp)
@@ -65,8 +73,13 @@ So a new device is just a new file: one declaration file is enough, and the Rust
 
 <figure markdown>
   ![The device database consumed by placer, router, bitstream generator, and timing analyser](../../assets/figures/reticle/reticle-17-four-consumers.webp)
-  <figcaption markdown="1">One body of device knowledge, each stage taking what it needs: the placer uses `BelRole` to decide whether a BEL can host a logic type (where to put it), the router builds its resource graph from `PipDecl` (how to connect), the bitstream generator collects `ConfigBit` (which bits to write), and the timing analyser picks a delay model per `BelRole` (how fast each arc is).</figcaption>
+  <figcaption markdown="1">One body of device knowledge, four consumers.</figcaption>
 </figure>
+
+- Placer: `BelRole` decides whether a BEL can host a logic type — where to put it.
+- Router: `PipDecl` builds the resource graph — how to connect.
+- Bitstream generator: `ConfigBit` says which bits to write.
+- Timing analyser: a delay model per `BelRole` — how fast each arc is.
 
 `Arch` is the single source of device knowledge and all four stages only read it — which is what lets this back end keep device support and algorithms apart.
 

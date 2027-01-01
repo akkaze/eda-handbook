@@ -20,8 +20,13 @@ We said above that an FPGA's clock network is manufactured in advance. This sect
 
 <figure markdown>
   ![FPGA buffer primitives: BUFG / BUFR / BUFCE / IOB](../../assets/figures/fpga-clock/fpga-clock-01-primitives.webp)
-  <figcaption markdown="1">The four primitives differ in reach and in how they are enabled: BUFG is a global clock buffer driving the whole device with symmetric paths and the smallest skew, but there are only a few of them; BUFR covers just its own bank or the neighbouring region and saves BUFG resources; BUFCE adds an enable to the buffer so the clock can be switched dynamically and downstream flip-flops stop toggling; IOB sits at the pin boundary, connecting internal logic to a device pin.</figcaption>
+  <figcaption markdown="1">Four primitives, four reaches.</figcaption>
 </figure>
+
+- BUFG: global clock buffer, symmetric paths and the smallest skew, but only a few exist.
+- BUFR: covers its own bank or the neighbouring region, saving BUFG resources.
+- BUFCE: adds an enable, so the clock can be switched dynamically and downstream flip-flops stop toggling.
+- IOB: sits at the pin boundary, connecting internal logic to a device pin.
 
 With a BUFCE-style primitive available, gating on an FPGA should not be built out of lookup tables: an AND gate made from a LUT introduces unpredictable delay and glitches, and turns one clock into a crowd of local clock networks.
 
@@ -37,8 +42,12 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
 
 <figure markdown>
   ![Automatic buffer insertion in nextpnr](../../assets/figures/fpga-clock/fpga-clock-03-auto-buffer-loop.webp)
-  <figcaption markdown="1">The timing-driven place-and-route loop: placement → routing → the timing analyser evaluating setup and hold; if the target is met routing is done, otherwise automatic buffer insertion takes over — identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again.</figcaption>
+  <figcaption markdown="1">The timing-driven place-and-route loop.</figcaption>
 </figure>
+
+- placement → routing → the timing analyser evaluating setup and hold.
+- If the target is met, routing is done; otherwise automatic buffer insertion takes over.
+- Identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again.
 
 - The `--tmg-ripup` note at the bottom right enables rip-up and re-route for another optimization pass.
 
@@ -55,8 +64,11 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
 
 <figure markdown>
   ![Automatic insertion versus architecture primitives](../../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
-  <figcaption markdown="1">What the tool does is pick one primitive from the library the architecture already provides (BUFG, BUFHCE, BUFCE, IOB, BUFR are all fixed resources) and place it where its drive range fits physically — not sprinkle generic buffers onto arbitrary logic paths.</figcaption>
+  <figcaption markdown="1">The tool picks from the existing library.</figcaption>
 </figure>
+
+- BUFG, BUFHCE, BUFCE, IOB, and BUFR are fixed resources with fixed counts.
+- The tool picks one and places it where its drive range fits — it does not sprinkle generic buffers onto arbitrary logic paths.
 
 So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
 

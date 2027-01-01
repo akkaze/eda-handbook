@@ -55,8 +55,12 @@ Spacing is not an aesthetic question but a capacitance one: the closer two wires
 
 <figure markdown>
   ![How the penalty drives the iterations](../../assets/figures/routing/routing-halo-03-iteration.webp)
-  <figcaption markdown="1">The process can be quantified: round 0 has wires squeezed to $s=1.0\,s_{\min}$ with the halo penalty at its highest; round $k$ has them pushed out to $s=1.8\,s_{\min}$ with the penalty falling but still adjusting; at convergence $s\ge 2.5\,s_{\min}$, no spacing violations remain, and $\sum\text{halo}(e)$ decreases monotonically along the iterations.</figcaption>
+  <figcaption markdown="1">Squeeze, push out, converge.</figcaption>
 </figure>
+
+- Round 0: wires squeezed to $s=1.0\,s_{\min}$, halo penalty at its highest.
+- Round $k$: pushed out to $s=1.8\,s_{\min}$, penalty falling but still adjusting.
+- Convergence: $s\ge 2.5\,s_{\min}$, no spacing violations, and $\sum\text{halo}(e)$ decreasing monotonically.
 
 - The stopping rule at the bottom: zero spacing violations, or a total cost change below a threshold for $K$ consecutive rounds.
 
@@ -89,8 +93,12 @@ Congestion is not a synonym for "routing failed"; it is a bill that arrives in l
 
 <figure markdown>
   ![Layer four: DRC and yield risk](../../assets/figures/routing/congestion-04-drc-yield.webp)
-  <figcaption markdown="1">When there is not enough room, wires are squeezed together: neighbours get too close, raising crosstalk and short risk (spacing violations); too many stacked vias bring antenna effects that need diodes or layer jumps; and repeated layer jumps add vias and resistance.</figcaption>
+  <figcaption markdown="1">Not enough room, three kinds of damage.</figcaption>
 </figure>
+
+- Neighbours too close: crosstalk and short risk, i.e. spacing violations.
+- Too many stacked vias: antenna effects that need diodes or layer jumps.
+- Repeated layer jumps: extra vias and extra resistance.
 
 - The bottom spells out the chain: congestion → detours and squeezing → DRC violations → repair iterations → more area and cost.
 

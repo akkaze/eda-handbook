@@ -101,8 +101,11 @@ One rule of thumb worth keeping: **validate on an FPGA before you tape out.** Ne
 
 <figure markdown>
   ![The root of the difference: problem structure and constraint dimensions](../../assets/figures/fpga-basics/fpga-speed-04-why-different.webp)
-  <figcaption markdown="1">The gap is not about which tool is better written but about the problem: an FPGA is a combinatorial optimisation over fixed discrete resources (LUTs, FFs, pips), an ASIC a physical optimisation over continuous geometry — the first has a discrete, parallelisable search space, the second carries real continuous constraints.</figcaption>
+  <figcaption markdown="1">The gap is the problem, not the tool quality.</figcaption>
 </figure>
+
+- FPGA: combinatorial optimisation over fixed discrete resources (LUTs, FFs, pips) — a discrete, parallelisable search space.
+- ASIC: physical optimisation over continuous geometry — real continuous constraints on area, spacing, and timing.
 
 ## Next
 

@@ -13,8 +13,11 @@ A cell arc returns six numbers: rising and falling, each with max_delay, min_del
 
 <figure markdown>
   ![The Liberty table and bilinear interpolation](../../assets/figures/sta/timing-model-01-liberty-lut.webp)
-  <figcaption markdown="1">Each cell of the table corresponds to a pair (input transition time, output load), so a lookup is $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$; between grid points the value is bilinearly interpolated — twice along one axis, then once along the other.</figcaption>
+  <figcaption markdown="1">Each cell is a pair (input slew, output load).</figcaption>
 </figure>
+
+- The lookup is $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$: one row per slew, one column per load.
+- Between grid points the value is bilinearly interpolated — twice along one axis, then once along the other.
 
 - Two footnotes: the slower the input transition and the larger the load, the longer the delay
 - and replacing this table with a single linear formula systematically underestimates slow paths.
@@ -36,8 +39,12 @@ A cell arc returns six numbers: rising and falling, each with max_delay, min_del
 
 <figure markdown>
   ![DelayModel reading real Vivado timing data](../../assets/figures/sta/timing-model-02-measured-values.webp)
-  <figcaption markdown="1">Measured values from one DelayModel::Vivado run (device xc7a100tftg256-3): most LUT arcs sit near 0.097 ns with about a quarter in the 0.21–0.25 ns range; flip-flop clk→Q is 0.313–0.393 ns with a 0.027 ns setup; MUXF7/MUXF8 have their own arcs; block RAM clk→out is about 1.846 ns.</figcaption>
+  <figcaption markdown="1">Numbers from one DelayModel::Vivado run (xc7a100tftg256-3).</figcaption>
 </figure>
+
+- Most LUT arcs sit near 0.097 ns, with about a quarter in the 0.21–0.25 ns range.
+- Flip-flop clk→Q is 0.313–0.393 ns, plus a 0.027 ns setup.
+- MUXF7 / MUXF8 have their own arcs; block RAM clk→out is about 1.846 ns.
 
 - The magnitudes say it plainly: gate delay is hundreds of picoseconds, while block RAM and cross-layer interconnect are nanosecond class.
 

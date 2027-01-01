@@ -83,8 +83,12 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 
 <figure markdown>
   ![核心流程：从网表到时序收敛](../../assets/figures/reticle/reticle-27-core-flow.webp)
-  <figcaption markdown="1">网表先进 pack（把细粒度单元装进 BEL），再 place（模拟退火式布局，代价含线长与时序），然后 route（协商式布线主循环，资源冲突时反复拆线重布），最后进 timing_closure 做时序收敛；收敛不达标就带着时序反馈回到布局与布线，形成闭环。</figcaption>
+  <figcaption markdown="1">pack → place → route → 时序收敛，不达标就回环。</figcaption>
 </figure>
+
+- pack 把细粒度单元装进 BEL；place 是模拟退火式布局，代价含线长与时序。
+- route 是协商式布线主循环，资源冲突时反复拆线重布。
+- 最后进 `timing_closure` 做时序收敛；不达标就带着时序反馈回到布局与布线。
 
 - 四个阶段共享同一份架构数据（.arch 里的 grid 与 TileType），所以每一步都能算出真实的延迟与占用。
 

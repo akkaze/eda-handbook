@@ -30,8 +30,12 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 <figure markdown>
   ![reticle FPGA 后端流程图：综合、导出与自研后端两条路径](../../assets/figures/reticle/reticle-01-backend-flow.webp)
-  <figcaption markdown="1">`synthesize_for` 把 IR 展平、综合、映射到 LUT 后清理重命名，输出器件原语网表；此后分成 out 路径（`export_nextpnr()` / `export_vendor()` 交给 nextpnr、Vivado）和 through 路径（Arch 指导的 `place_and_route()`）。</figcaption>
+  <figcaption markdown="1">综合之后分成 out 与 through 两条路。</figcaption>
 </figure>
+
+- `synthesize_for` 把 IR 展平、综合、映射到 LUT，再清理重命名，输出器件原语网表。
+- out 路径：`export_nextpnr()` / `export_vendor()` 把网表交给 nextpnr 或 Vivado。
+- through 路径：Arch 指导的 `place_and_route()`，在同一个工具里跑完布局布线。
 
 两条路径共用同一份器件原语网表，区别只在谁来收尾：through 路径还要 `place::place()`、`route::route()`、`bitstream::generate()` 三步。本章走的是 out 路径——nextpnr 接手网表。
 
@@ -62,15 +66,23 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 <figure markdown>
   ![三种架构描述对应的 tile type 数量](../../assets/figures/reticle/reticle-12-tiletype-count.webp)
-  <figcaption markdown="1">`tile_types.len()` 只由文件里的声明条目数决定：合成测试架构只有 1 个；7 系列 tilegrid 有 CLB、IO、BRAM、DSP、CMT 等；UltraScale+ 再加上 CAR 与时钟。</figcaption>
+  <figcaption markdown="1">`tile_types.len()` 只由声明条目数决定。</figcaption>
 </figure>
+
+- 合成测试架构只有 1 个；7 系列 tilegrid 有 CLB、IO、BRAM、DSP、CMT 等。
+- UltraScale+ 在 7 系列基础上再加 CAR 与时钟 tile。
 
 所以换器件只是换文件，Rust 类型不必为某个器件做特殊修改。这份知识被四个阶段共用：
 
 <figure markdown>
   ![设备数据库被布局器、布线器、比特流生成器、时序分析器四处消费](../../assets/figures/reticle/reticle-17-four-consumers.webp)
-  <figcaption markdown="1">同一份器件知识，各取所需：布局器用 `BelRole` 判断 BEL 能否容纳该类逻辑（决定放在哪），布线器用 `PipDecl` 建资源图（决定怎么连），比特流生成器收集 `ConfigBit`（决定写哪些位），时序分析器按 `BelRole` 选延迟模型（决定每条弧多快）。</figcaption>
+  <figcaption markdown="1">同一份器件知识，四个消费者各取所需。</figcaption>
 </figure>
+
+- 布局器用 `BelRole` 判断 BEL 能否容纳该类逻辑——决定放在哪。
+- 布线器用 `PipDecl` 建资源图——决定怎么连。
+- 比特流生成器收集 `ConfigBit`——决定写哪些位。
+- 时序分析器按 `BelRole` 选延迟模型——决定每条弧多快。
 
 器件知识的唯一来源是 `Arch`，四个阶段只读不改——这也是这套后端能把「器件支持」和「算法」解耦的原因。
 

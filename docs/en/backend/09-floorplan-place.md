@@ -136,8 +136,12 @@ Analytic placement gives the global view and annealing the local one; in an impl
 
 <figure markdown>
   ![How the layout evolves as the temperature falls](../assets/figures/place/anneal-03-temperature.webp)
-  <figcaption markdown="1">The same cells at four temperatures: while hot, almost every move is accepted and the layout roams widely through the solution space; as the temperature falls, worse moves are accepted less often and the layout gathers into clusters; when cold, only improvements are accepted and it settles into a local optimum.</figcaption>
+  <figcaption markdown="1">Four temperatures, one annealer.</figcaption>
 </figure>
+
+- Hot: almost every move is accepted and the layout roams widely through the solution space.
+- Cooling: worse moves are accepted less often and the layout gathers into clusters.
+- Cold: only improvements are accepted and it settles into a local optimum.
 
 - The figure explains one thing: annealing's result depends on the cooling schedule and the random seed, so the same netlist can produce different placements.
 

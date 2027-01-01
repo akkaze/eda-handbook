@@ -81,8 +81,12 @@ Join the whole pipeline into one closed loop and placement and routing are not o
 
 <figure markdown>
   ![The core flow: from netlist to timing closure](../../assets/figures/reticle/reticle-27-core-flow.webp)
-  <figcaption markdown="1">The netlist goes into pack (fine-grained cells pushed into BELs), then place (annealing-style placement whose cost includes wirelength and timing), then route (the negotiated routing loop that rips up and re-routes while resources conflict), and finally into timing_closure; if closure is not met, timing feedback sends it back to placement and routing, closing the loop.</figcaption>
+  <figcaption markdown="1">pack → place → route → timing closure, looping back.</figcaption>
 </figure>
+
+- pack pushes fine-grained cells into BELs; place runs annealing-style placement whose cost includes wirelength and timing.
+- route is the negotiated loop that rips up and re-routes while resources conflict.
+- `timing_closure` computes slack; if closure is not met, timing feedback sends the design back to placement and routing.
 
 - All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.
 
@@ -90,8 +94,12 @@ Drawn as a pipeline, the same loop shows what each stage produces:
 
 <figure markdown>
   ![Sub-figure A: the overall pipeline](../../assets/figures/reticle/reticle-29-pipeline.webp)
-  <figcaption markdown="1">The post-synthesis netlist (IR plus constraints) runs through three stages: (1) analytic placement → simulated annealing → threshold-accepting refinement, producing a coordinate $(x,y)$ for every cell; (2) the negotiated congestion loop (A\* search plus rip-up and re-route), producing each net's resource path — the actual routing; (3) timing extraction and STA, computing every path's slack and identifying the critical paths.</figcaption>
+  <figcaption markdown="1">Three stages: place, route, sign off timing.</figcaption>
 </figure>
+
+- Placement: analytic → simulated annealing → threshold-accepting refinement, giving every cell a coordinate $(x,y)$.
+- Routing: the negotiated congestion loop (A\* plus rip-up and re-route), giving each net its resource path.
+- Timing: extraction and STA, computing every path's slack and marking the critical ones.
 
 - If slack is negative, timing feedback sends the design back to placement and routing for another pass, and only then are the bitstream and reports emitted.
 
