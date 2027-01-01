@@ -13,8 +13,10 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 
 <figure markdown>
   ![综合 → 布局 → CTS → 布线 → PEX → 签核 → 功耗 → SI → EM-IR，以及几何变化后的回环](../assets/figures/fig-pex-flow.svg)
-  <figcaption markdown="1">从布线出来先进 PEX，再把 SPEF 交给签核 STA、功耗、SI 与 EM-IR；任一项飘红就打回 ECO（修 DRC、加 fill、挪 macro），几何一变，上一轮的提取结果立即作废，必须从重跑提取重新开始。PEX 在环上是唯一同时「依赖几何、又被下游全部依赖」的节点。</figcaption>
+  <figcaption markdown="1">从布线出来先进 PEX，再把 SPEF 交给签核 STA、功耗、SI 与 EM-IR；任一项飘红就打回 ECO（修 DRC、加 fill、挪 macro），几何一变，上一轮的提取结果立即作废，必须从重跑提取重新开始。</figcaption>
 </figure>
+
+- PEX 在环上是唯一同时「依赖几何、又被下游全部依赖」的节点。
 
 它排在布线之后不是流程习惯，而是物理必然：在布线之前，线的层、宽、间距、邻线关系都还没定，没有东西可翻译。反过来，任何让几何发生变化的事件之后，上一轮算出来的 SPEF 就过期了，必须重跑——这也是签核流程里 ECO 常常一跑一整晚的原因。
 
@@ -60,8 +62,12 @@ $$t_d \approx \sum_i R_i \cdot \sum_{j\ge i} C_j$$
 
 <figure markdown>
   ![金属层堆叠（左）与同层两根线的截面（右）：W、T、S、H 四个尺寸](../assets/figures/fig-metal-stack.svg)
-  <figcaption markdown="1">左：金属层堆叠——M1 往上越厚，层间是 ILD，最底下是 Si 衬底，换层就是用不同的 $\rho$ 与单位电容；右：同一层的两根线，电阻只由线宽 $W$ 与厚度 $T$ 决定，对地电容由到上下层的距离 $H$ 决定，耦合电容由线间距 $S$ 决定。提取要做的事，就是把版图上量到的这几个数代进上面的式子。</figcaption>
+  <figcaption markdown="1">左</figcaption>
 </figure>
+
+- 金属层堆叠——M1 往上越厚，层间是 ILD，最底下是 Si 衬底，换层就是用不同的 $\rho$ 与单位电容；右：同一层的两根线，电阻只由线宽 $W$ 与厚度 $T$ 决定，对地电容由到上下层的距离 $H$ 决定，耦合电容由线间距 $S$ 决定。
+
+- 提取要做的事，就是把版图上量到的这几个数代进上面的式子。
 
 !!! note "耦合电容为什么要单列"
     $C_{\text{coupling}}$ 不是对地的，它连接两根线：邻线翻转时，这根线上的电荷被推来推去，延迟会变长或变短。这就是串扰（SI）的来源，也是为什么 SI 必须用「带耦合电容的 SPEF」，而不是只有对地电容的简化模型。
@@ -78,8 +84,10 @@ DRC、LVS、PEX 读的是同一份几何——同一个 GDSII、同一套层定�
 
 <figure markdown>
   ![版图几何先过 DRC、再过 LVS 两道门，才进 PEX；三者各自向下吐出违例清单、差异报告与 SPEF，违例回到改版图重跑，SPEF 进签核](../assets/figures/fig-geometry-checks.svg)
-  <figcaption markdown="1">同一份几何依次过三道检查：DRC 与 LVS 的输出是离散的违例——形状不合法、连接对不上，都要回到版图修改、改完重跑；PEX 的输出是连续的 SPEF，直接进签核。前两道是门，不是可以跳过的并行分支：只有它们干净，后面那份 SPEF 才有讨论的价值。</figcaption>
+  <figcaption markdown="1">同一份几何依次过三道检查：DRC 与 LVS 的输出是离散的违例——形状不合法、连接对不上，都要回到版图修改、改完重跑；PEX 的输出是连续的 SPEF，直接进签核。</figcaption>
 </figure>
+
+- 前两道是门，不是可以跳过的并行分支：只有它们干净，后面那份 SPEF 才有讨论的价值。
 
 ### DRC 查的是几何合法性
 

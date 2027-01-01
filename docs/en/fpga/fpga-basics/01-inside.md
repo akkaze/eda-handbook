@@ -52,8 +52,11 @@ Drawn as a circuit, those four nouns look like this:
 
 <figure markdown>
   ![Inside a CLB tile: LUT4, DFF, PIPs and tracks](../../assets/figures/fig-tile-schematic.svg)
-  <figcaption markdown="1">`track_A` enters the tile through a PIP (the small blue square — a programmable switch) and reaches a LUT4 input; the LUT output crosses the internal wire `n` into the DFF, whose `q` returns to `track_Y` through a second PIP. `track_B/C/D` feed the LUT's other three inputs directly, and `clk` arrives on its dedicated network. LUT plus DFF is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.</figcaption>
+  <figcaption markdown="1">`track_A` enters the tile through a PIP (the small blue square — a programmable switch) and reaches a LUT4 input; the LUT output crosses the internal wire `n` into the DFF, whose `q` returns to `track_Y` through a second PIP.</figcaption>
 </figure>
+
+- `track_B/C/D` feed the LUT's other three inputs directly, and `clk` arrives on its dedicated network.
+- LUT plus DFF is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.
 
 Those layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides Pip connections, and bitstream generation merely translates the result into configuration bits.
 

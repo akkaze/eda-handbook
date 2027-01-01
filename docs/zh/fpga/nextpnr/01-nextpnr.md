@@ -41,18 +41,24 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 <figure markdown>
   ![`device.rs` 中的 Arch、TileType、BelRole、BramModeLayout、WireDecl/PipDecl](../../assets/figures/reticle/reticle-05-device-rs-types.webp)
-  <figcaption markdown="1">`Arch` 持 `parts`、`grid: (width, height)`、`tile_types: Vec<TileType>`；`TileType` 的 `bit_rows / bit_cols` 决定该 tile 位图大小；`BelRole` 用枚举为 BEL 赋语义角色（Lut、Mmcm、Bscan、Icap 等）。</figcaption>
+  <figcaption markdown="1">`Arch` 持 `parts`、`grid</figcaption>
 </figure>
+
+- (width, height)`、`tile_types: Vec<TileType>`；`TileType` 的 `bit_rows / bit_cols` 决定该 tile 位图大小；`BelRole` 用枚举为 BEL 赋语义角色（Lut、Mmcm、Bscan、Icap 等）。
 
 <figure markdown>
   ![`.arch` 关键字与内存类型的对应表](../../assets/figures/reticle/reticle-06-arch-decl-to-type.webp)
-  <figcaption markdown="1">每个 `.arch` 关键字都落到一个内存类型：`device / arch` → `Arch`，`tile` → `TileType`，`wire` → `WireDecl`，`bel` → `BelDecl`（含 kind 与 role），`pip` → `PipDecl`，`config` / `tied` → `ConfigEntry`。</figcaption>
+  <figcaption markdown="1">每个 `.arch` 关键字都落到一个内存类型</figcaption>
 </figure>
+
+- `device / arch` → `Arch`，`tile` → `TileType`，`wire` → `WireDecl`，`bel` → `BelDecl`（含 kind 与 role），`pip` → `PipDecl`，`config` / `tied` → `ConfigEntry`。
 
 <figure markdown>
   ![Arch 与 TileType 的字段结构](../../assets/figures/reticle/reticle-07-arch-tiletype-blueprint.webp)
-  <figcaption markdown="1">`.arch` 刻意扁平：成员之间用显式的 tile type 名称互相引用。`TileType` 下是三类成员 `wires` / `bels` / `pips`，wire 的 `span` 还能跨 tile 延伸，如 `span 4 0` 向列方向延伸 4 个 tile。</figcaption>
+  <figcaption markdown="1">`.arch` 刻意扁平：成员之间用显式的 tile type 名称互相引用。</figcaption>
 </figure>
+
+- `TileType` 下是三类成员 `wires` / `bels` / `pips`，wire 的 `span` 还能跨 tile 延伸，如 `span 4 0` 向列方向延伸 4 个 tile。
 
 <figure markdown>
   ![三种架构描述对应的 tile type 数量](../../assets/figures/reticle/reticle-12-tiletype-count.webp)

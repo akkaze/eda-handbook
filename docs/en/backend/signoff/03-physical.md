@@ -71,8 +71,11 @@ The last manufacturability layer: is metal density uniform, will CMP leave dishi
 
 <figure markdown>
   ![The signoff check matrix](../../assets/figures/signoff/signoff-03-check-matrix.webp)
-  <figcaption markdown="1">Every check's input, typical criterion, and cost of failure pressed into one quick-reference table. Any red row goes back to ECO, then re-extraction and a fresh STA run; only an all-green matrix may export the final GDSII. The bottom line states why the FPGA flow has no such chain.</figcaption>
+  <figcaption markdown="1">Every check's input, typical criterion, and cost of failure pressed into one quick-reference table.</figcaption>
 </figure>
+
+- Any red row goes back to ECO, then re-extraction and a fresh STA run; only an all-green matrix may export the final GDSII.
+- The bottom line states why the FPGA flow has no such chain.
 
 <figure markdown>
   ![LVS: extracting a layout netlist and comparing it with the schematic](../../assets/figures/signoff/signoff-04-lvs.webp)

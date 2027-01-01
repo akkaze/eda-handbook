@@ -52,8 +52,11 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 
 <figure markdown>
   ![一个 CLB tile 的内部：LUT4、DFF、PIP 与轨道](../../assets/figures/fig-tile-schematic.svg)
-  <figcaption markdown="1">track_A 进 tile 后先经过一个 PIP（蓝色小方块，可编程开关），再接 LUT4 的输入；LUT4 的输出经内部 wire <code>n</code> 进 DFF，DFF 的 q 再经第二个 PIP 回到 track_Y。track_B/C/D 直接进 LUT 的另外三个输入，clk 走专用网络。LUT 和 DFF 合起来是一个 BEL；两个 PIP 决定这个 tile 的布线可能性，它们的状态就是你的比特流里那几位。</figcaption>
+  <figcaption markdown="1">track_A 进 tile 后先经过一个 PIP（蓝色小方块，可编程开关），再接 LUT4 的输入；LUT4 的输出经内部 wire <code>n</code> 进 DFF，DFF 的 q 再经第二个 PIP 回到 track_Y。</figcaption>
 </figure>
+
+- track_B/C/D 直接进 LUT 的另外三个输入，clk 走专用网络。
+- LUT 和 DFF 合起来是一个 BEL；两个 PIP 决定这个 tile 的布线可能性，它们的状态就是你的比特流里那几位。
 
 这四层的分工正好对应后面每一步在改什么：综合决定 BEL 里填什么逻辑，布局决定 BEL 放进哪个 tile 的哪个位置，布线决定 Pip 的通断，生成比特流只是把结果翻译成配置位。
 
@@ -61,8 +64,10 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 
 <figure markdown>
   ![多个 tile 实例共享同一个 TileType 声明](../../assets/figures/reticle/reticle-14-tiletype-reuse.webp)
-  <figcaption markdown="1">tile type 的数量由架构文件决定，不由网格大小决定：14×18 的网格只需要 3 个声明，而不是 252 个拷贝。每个 tile 实例由 tile type 加坐标确定，例如 `X3Y5/lc0_lut`。</figcaption>
+  <figcaption markdown="1">tile type 的数量由架构文件决定，不由网格大小决定：14×18 的网格只需要 3 个声明，而不是 252 个拷贝。</figcaption>
 </figure>
+
+- 每个 tile 实例由 tile type 加坐标确定，例如 `X3Y5/lc0_lut`。
 
 `TileType` 的字段就是蓝图本身：`name`、`keyword`、`bit_rows / bit_cols`、`wires`、`bels`、`pips`。
 
@@ -81,8 +86,11 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 
 <figure markdown>
   ![Arch → TileType → wires / bels / pips → ConfigBit 的引用关系图](../../assets/figures/reticle/reticle-16-reference-chain.webp)
-  <figcaption markdown="1">一条引用链贯穿语义与比特位：`bels` 的 `pins` 指向 `WireRef`，`config` 是 `Vec<ConfigEntry>`（`Cell(primitive, bits)` 或 `Tied(pin, value, bits)`）；`pips` 的 `bits: Vec<ConfigBit>` 与它们汇到同一个原子。</figcaption>
+  <figcaption markdown="1">一条引用链贯穿语义与比特位</figcaption>
 </figure>
+
+- `bels` 的 `pins` 指向 `WireRef`，`config` 是 `Vec<ConfigEntry>`（`Cell(primitive, bits)` 或 `Tied(pin, value, bits)`）
+- `pips` 的 `bits: Vec<ConfigBit>` 与它们汇到同一个原子。
 
 `ConfigBit` 是贯穿 BEL 配置与 Pip 配置的统一原子，位流生成不过是往这些坐标上写位。
 

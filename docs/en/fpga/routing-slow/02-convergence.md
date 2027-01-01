@@ -28,15 +28,13 @@ Inside the loop are four moves: PathFinder-style negotiated congestion on top, A
 
 <figure markdown>
   ![reticle routing: negotiated congestion and rip-up](../../assets/figures/reticle/reticle-31-routing-loop.webp)
-  <figcaption markdown="1">A four-step routing loop, with PathFinder-style negotiation on top and A\* searching concrete paths.
-
-  - The loop has four steps: build the Steiner tree → A\* path search → congestion cost update → rip-up and re-route, iterating until there are no conflicts.
-  - The left note explains negotiation: early iterations allow nets to overuse shared resources, and the cost of congested resources rises with each iteration, forcing later searches onto looser paths.
-  - The right note explains rip-up: when a net cannot be routed, or a critical net needs resources that are taken, unimportant nets are torn up so the critical one goes first, and the torn-up nets rejoin the queue with a retry cap that guarantees termination.
-  - Footnotes: the Steiner tree builds an approximately optimal shortest connection tree for multi-pin nets, and A\* with Gridless mode supports gridless routing, generating torn-up routes from an occupancy map and spacing rules.
-
-  </figcaption>
+  <figcaption markdown="1">A four-step routing loop, with PathFinder-style negotiation on top and A\* searching concrete paths.</figcaption>
 </figure>
+
+- The loop has four steps: build the Steiner tree → A\* path search → congestion cost update → rip-up and re-route, iterating until there are no conflicts.
+- The left note explains negotiation: early iterations allow nets to overuse shared resources, and the cost of congested resources rises with each iteration, forcing later searches onto looser paths.
+- The right note explains rip-up: when a net cannot be routed, or a critical net needs resources that are taken, unimportant nets are torn up so the critical one goes first, and the torn-up nets rejoin the queue with a retry cap that guarantees termination.
+- Footnotes: the Steiner tree builds an approximately optimal shortest connection tree for multi-pin nets, and A\* with Gridless mode supports gridless routing, generating torn-up routes from an occupancy map and spacing rules.
 
 <figure markdown>
   ![Overflow falls, then crawls, and can rebound](../../assets/figures/fig-routing-convergence.svg)
@@ -83,15 +81,19 @@ Join the whole pipeline into one closed loop and placement and routing are not o
 
 <figure markdown>
   ![The core flow: from netlist to timing closure](../../assets/figures/reticle/reticle-27-core-flow.webp)
-  <figcaption markdown="1">The netlist goes into pack (fine-grained cells pushed into BELs), then place (annealing-style placement whose cost includes wirelength and timing), then route (the negotiated routing loop that rips up and re-routes while resources conflict), and finally into timing_closure; if closure is not met, timing feedback sends it back to placement and routing, closing the loop. All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.</figcaption>
+  <figcaption markdown="1">The netlist goes into pack (fine-grained cells pushed into BELs), then place (annealing-style placement whose cost includes wirelength and timing), then route (the negotiated routing loop that rips up and re-routes while resources conflict), and finally into timing_closure; if closure is not met, timing feedback sends it back to placement and routing, closing the loop.</figcaption>
 </figure>
+
+- All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.
 
 Drawn as a pipeline, the same loop shows what each stage produces:
 
 <figure markdown>
   ![Sub-figure A: the overall pipeline](../../assets/figures/reticle/reticle-29-pipeline.webp)
-  <figcaption markdown="1">The post-synthesis netlist (IR plus constraints) runs through three stages: (1) analytic placement → simulated annealing → threshold-accepting refinement, producing a coordinate $(x,y)$ for every cell; (2) the negotiated congestion loop (A\* search plus rip-up and re-route), producing each net's resource path — the actual routing; (3) timing extraction and STA, computing every path's slack and identifying the critical paths. If slack is negative, timing feedback sends the design back to placement and routing for another pass, and only then are the bitstream and reports emitted.</figcaption>
+  <figcaption markdown="1">The post-synthesis netlist (IR plus constraints) runs through three stages: (1) analytic placement → simulated annealing → threshold-accepting refinement, producing a coordinate $(x,y)$ for every cell; (2) the negotiated congestion loop (A\* search plus rip-up and re-route), producing each net's resource path — the actual routing; (3) timing extraction and STA, computing every path's slack and identifying the critical paths.</figcaption>
 </figure>
+
+- If slack is negative, timing feedback sends the design back to placement and routing for another pass, and only then are the bitstream and reports emitted.
 
 ## Compared with ASIC routing
 

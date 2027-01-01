@@ -62,8 +62,10 @@ A straight line only exists in the ideal case. In a real project every step can 
 
 <figure markdown>
   ![The ASIC flow with its three re-work loops](../assets/figures/fig-flow-asic.svg)
-  <figcaption markdown="1">The spine is a left-to-right row of boxes (nine of them, simulation counted separately); the three red dashed edges are re-work loops — ①② drawn below, ③ above, numbered to match the table. Follow where each dashed edge leaves and lands to see which stage learned something new.</figcaption>
+  <figcaption markdown="1">The spine is a left-to-right row of boxes (nine of them, simulation counted separately); the three red dashed edges are re-work loops — ①② drawn below, ③ above, numbered to match the table.</figcaption>
 </figure>
+
+- Follow where each dashed edge leaves and lands to see which stage learned something new.
 
 | Re-work loop | Trigger | Usual fix |
 |---|---|---|
@@ -119,7 +121,8 @@ The whole thing runs in one go because OpenROAD puts these stages in a single pr
   <figcaption markdown="1">The tools are not separate processes; they are components sharing one OpenDB instance under the `OpenRoad` object.</figcaption>
 </figure>
 
-- Upstream tools only write OpenDB and downstream tools only read it; tools never talk to each other. The `.def` files `make` leaves in `results/` are for external tools and archiving, not the only channel between stages.
+- Upstream tools only write OpenDB and downstream tools only read it
+- tools never talk to each other. The `.def` files `make` leaves in `results/` are for external tools and archiving, not the only channel between stages.
 - `dbDatabase` is the one shared object; each tool class has exactly one instance and keeps its state inside it, with no global statics.
 - There are only four kinds of external input: LEF/DEF, Liberty, SDC, and Verilog. Tcl and Python drive the database through SWIG bindings.
 - OpenDB stores objects in paged tables of 128 entries; a handle is a 32-bit `dbId` (7 bits of page number, 25 bits of index within the page) that survives a save and reload.

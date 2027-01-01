@@ -13,8 +13,10 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 
 <figure markdown>
   ![Liberty 二维查表与双线性插值](../../assets/figures/sta/timing-model-01-liberty-lut.webp)
-  <figcaption markdown="1">表格的每一格对应一对 (输入转换时间, 输出负载)，查表就是 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$；落在格点之间时用双线性插值，先沿一个方向插两次、再沿另一个方向插一次。底注两点：输入转换越慢、负载越大，延迟越大；用一条线性公式代替这张表，会系统性地低估慢路径。</figcaption>
+  <figcaption markdown="1">表格的每一格对应一对 (输入转换时间, 输出负载)，查表就是 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$；落在格点之间时用双线性插值，先沿一个方向插两次、再沿另一个方向插一次。</figcaption>
 </figure>
+
+- 底注两点：输入转换越慢、负载越大，延迟越大；用一条线性公式代替这张表，会系统性地低估慢路径。
 
 「查表出延迟」的前提是时序图里根本没有几何：物理引脚留在 OpenDB，时序分析只认库与寄生。
 
@@ -33,8 +35,15 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 
 <figure markdown>
   ![DelayModel 读取 Vivado 时序数据的实测结果](../../assets/figures/sta/timing-model-02-measured-values.webp)
-  <figcaption markdown="1">某次 DelayModel::Vivado 的实测值（器件 xc7a100tftg256-3）：LUT 的多数弧在 0.097 ns 附近，约四分之一落在 0.21–0.25 ns；触发器 clk→Q 在 0.313–0.393 ns、setup 0.027 ns；MUXF7/MUXF8 走独立的弧；块 RAM 的 clk→out 约 1.846 ns。数量级说明：门延迟是几百皮秒，块 RAM 与跨层互连是纳秒级。</figcaption>
+  <figcaption markdown="1">某次 DelayModel</figcaption>
 </figure>
+
+- :Vivado 的实测值（器件 xc7a100tftg256-3）：LUT 的多数弧在 0.097 ns 附近，约四分之一落在 0.21–0.25 ns
+- 触发器 clk→Q 在 0.313–0.393 ns、setup 0.027 ns
+- MUXF7/MUXF8 走独立的弧
+- 块 RAM 的 clk→out 约 1.846 ns。
+
+- 数量级说明：门延迟是几百皮秒，块 RAM 与跨层互连是纳秒级。
 
 ## 一条路径在电路上长什么样
 
@@ -42,8 +51,11 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 
 <figure markdown>
   ![一条时序路径：DFF → 两级逻辑 → DFF](../../assets/figures/fig-timing-path.svg)
-  <figcaption markdown="1">起点 DFF 的 q 穿过两级 AND，进终点 DFF 的 d。三段延迟依次是 $t_{\text{clk}\rightarrow q}$、$t_1$、$t_2$，再叠上终点寄存器的 setup 时间，就是这条路径的周期下界。x1、x2 是别的扇入，不影响这条路径的延迟，但每多一级门就多一段 $t$——这正是 AOCV 按逻辑深度打折的物理来源。</figcaption>
+  <figcaption markdown="1">起点 DFF 的 q 穿过两级 AND，进终点 DFF 的 d。</figcaption>
 </figure>
+
+- 三段延迟依次是 $t_{\text{clk}\rightarrow q}$、$t_1$、$t_2$，再叠上终点寄存器的 setup 时间，就是这条路径的周期下界。
+- x1、x2 是别的扇入，不影响这条路径的延迟，但每多一级门就多一段 $t$——这正是 AOCV 按逻辑深度打折的物理来源。
 
 <figure markdown>
   ![时序在网表上逐事件传播：t0 输入跳变、t1 n1 翻转、t2 n2 翻转](../../assets/figures/sta/sta-02-event-propagation.webp)
@@ -60,13 +72,21 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 
 <figure markdown>
   ![从时序图到频率的五步推导](../../assets/figures/sta/timing-model-03-derivation.webp)
-  <figcaption markdown="1">五步走完：先建图并为 cell arc、net arc 赋权；再取一条路径做前向累加得到 arrival（图中 0.313 + 0.13 + 0.50 + … 一路加到 1.52 ns）；然后用时钟周期与 setup 约束算出 required；相减得 slack；最后 $T_{\min}=T_{\text{clk}}-\text{slack}$ 与 $f_{\max}=1/T_{\min}$ 把余量翻译成频率（约 1.92 GHz）。</figcaption>
+  <figcaption markdown="1">五步走完</figcaption>
 </figure>
+
+- 先建图并为 cell arc、net arc 赋权
+- 再取一条路径做前向累加得到 arrival（图中 0.313 + 0.13 + 0.50 + … 一路加到 1.52 ns）
+- 然后用时钟周期与 setup 约束算出 required
+- 相减得 slack
+- 最后 $T_{\min}=T_{\text{clk}}-\text{slack}$ 与 $f_{\max}=1/T_{\min}$ 把余量翻译成频率（约 1.92 GHz）。
 
 <figure markdown>
   ![slack 与频率的几何关系](../../assets/figures/sta/timing-model-04-slack-geometry.webp)
-  <figcaption markdown="1">把同一个周期画在时间轴上：数据必须在下一个时钟沿之前稳定，setup 那一小段把它再往前推，剩下没被用掉的那截就是 slack。周期缩短到 slack 被吃掉为止，就得到 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 与 $f_{\max}=1/T_{\min}$——频率不是「算」出来的新量，而是 slack 的另一种写法。</figcaption>
+  <figcaption markdown="1">把同一个周期画在时间轴上：数据必须在下一个时钟沿之前稳定，setup 那一小段把它再往前推，剩下没被用掉的那截就是 slack。</figcaption>
 </figure>
+
+- 周期缩短到 slack 被吃掉为止，就得到 $T_{\min}=T_{\text{clk}}-\text{slack}_{\text{setup}}$ 与 $f_{\max}=1/T_{\min}$——频率不是「算」出来的新量，而是 slack 的另一种写法。
 
 ## 下一步
 

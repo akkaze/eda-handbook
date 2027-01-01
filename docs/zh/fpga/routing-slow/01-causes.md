@@ -24,8 +24,10 @@ $$
 
 <figure markdown>
   ![布局合法化与模拟退火，布线的协商拥塞与 Pip 路径](../../assets/figures/reticle/reticle-02-place-and-route.webp)
-  <figcaption markdown="1">左边 `place::place()` 先合法化到最近的 kind 匹配 Site，再用模拟退火（交换 / 移动 / 宏移动）最小化 HPWL；右边 `route::route()` 的每条 Net 路径都是一串 Pip，拥塞靠「初期允许超容、每轮抬高被超容资源的代价」迭代消除。</figcaption>
+  <figcaption markdown="1">左边 `place</figcaption>
 </figure>
+
+- :place()` 先合法化到最近的 kind 匹配 Site，再用模拟退火（交换 / 移动 / 宏移动）最小化 HPWL；右边 `route::route()` 的每条 Net 路径都是一串 Pip，拥塞靠「初期允许超容、每轮抬高被超容资源的代价」迭代消除。
 
 布局的输出是 Placement（Cell → Site），布线的输出是每条 Net 使用的 Pip 集合。约束也在图上：LUT 只能落在 `kind = lut` 的 Site 上。
 
@@ -33,15 +35,13 @@ $$
 
 <figure markdown>
   ![reticle 布局：从全局规划到局部退火](../../assets/figures/reticle/reticle-30-placement-stages.webp)
-  <figcaption markdown="1">四行对应布局的四件事，底部是这四步的执行顺序。
-
-  - 全局布局用解析法求解连续优化，快速给出单元的大致区域，提供确定性的下降能力。
-  - 模拟退火随机移动单元、计算代价变化，以一定概率接受变差的解来跳出局部最优，代价函数为半周长线长 HPWL，随温度下降从全局探索收敛到局部最优。
-  - 阈值接受与概率接受不同，只确定性地接受差值在阈值范围内的移动，由 `--place-refine wander` 启用，在最终布局前做一轮微调。
-  - 时序驱动把时钟路径、时钟偏斜与多周期路径约束纳入布局估算，让关键路径优先优化。
-
-  </figcaption>
+  <figcaption markdown="1">四行对应布局的四件事，底部是这四步的执行顺序。</figcaption>
 </figure>
+
+- 全局布局用解析法求解连续优化，快速给出单元的大致区域，提供确定性的下降能力。
+- 模拟退火随机移动单元、计算代价变化，以一定概率接受变差的解来跳出局部最优，代价函数为半周长线长 HPWL，随温度下降从全局探索收敛到局部最优。
+- 阈值接受与概率接受不同，只确定性地接受差值在阈值范围内的移动，由 `--place-refine wander` 启用，在最终布局前做一轮微调。
+- 时序驱动把时钟路径、时钟偏斜与多周期路径约束纳入布局估算，让关键路径优先优化。
 
 布线那一侧是一个循环，下面四个根源里有三个都在解释它为什么慢。
 

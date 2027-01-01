@@ -51,7 +51,9 @@ In nextpnr that graph lives in two places: flat POD tables on the architecture s
   <figcaption markdown="1">A logical port lands on a tile wire through `wires[]`, pips form the directed interconnect, and conflict decisions belong to the architecture code.</figcaption>
 </figure>
 
-- Architecture side (chipdb): `BelInfoPOD` holds `name` / `type` / `bel_bucket` / `ports[]` / `wires[]` / `site` / `category`; `PipInfoPOD` holds `src_index` / `dst_index` / `site` / `bel` / `pseudo_cell_wires`; `TileWireInfoPOD` holds `pips_uphill` / `pips_downhill` / `bel_pins`.
+- Architecture side (chipdb): `BelInfoPOD` holds `name` / `type` / `bel_bucket` / `ports[]` / `wires[]` / `site` / `category`
+- `PipInfoPOD` holds `src_index` / `dst_index` / `site` / `bel` / `pseudo_cell_wires`
+- `TileWireInfoPOD` holds `pips_uphill` / `pips_downhill` / `bel_pins`.
 - Logic to physics: BEL port `p` reaches tile wire `i` through `wires[p]`; a pip is a directed connection (`src=i, dst=j`) and `bel_pins` is the reverse index.
 - Search side (router1): A\* wavefront expansion, where every candidate pip must pass `checkPipAvail(pip)`; `switches_locked[switch_index]` handles several nets contending for the same configuration bit.
 - Conflict rules are defined entirely by architecture code (`FLAG_ROUTETHRU`, `bel_carry` constraints); when a pip is unavailable the router calls `getConflictingPipNet(pip) → ripup_net`, so the core never hard-codes physical conflict logic.
@@ -65,41 +67,41 @@ Packing decides how hard the later routing will be, so it is worth two more figu
 
 <figure markdown>
   ![Packing density: a local property of the packing stage](../../assets/figures/fpga-pack/fpga-pack-01-density.webp)
-  <figcaption markdown="1">Where packing sits, what it emits, how density is defined, and the pin bottleneck.
-
-  - Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates.
-  - Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$.
-  - The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.
-  </figcaption>
+  <figcaption markdown="1">Where packing sits, what it emits, how density is defined, and the pin bottleneck.</figcaption>
 </figure>
+
+- Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL
+- placement then decides coordinates.
+- Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$.
+- The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.
 
 <figure markdown>
   ![The pin bottleneck: why packing density affects routing](../../assets/figures/fpga-pack/fpga-pack-02-pin-bottleneck.webp)
-  <figcaption markdown="1">One ECP5 SLICE (numbers illustrative) showing how pin density becomes a hot spot.
-
-  - At low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose.
-  - At $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE.
-  - Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.
-  </figcaption>
+  <figcaption markdown="1">One ECP5 SLICE (numbers illustrative) showing how pin density becomes a hot spot.</figcaption>
 </figure>
+
+- At low density $\rho=0.25$ a single LUT exits through F0 while the other pins idle, leaving routing loose.
+- At $\rho=1.0$ all four output pins are taken and four nets must leave the same SLICE.
+- Then $\text{pin\_density}(R)=\text{nets leaving }R\div\text{pin\_capacity}(R)$ rises, many nets pour out of one small region, demand over capacity spikes, and it becomes a congestion hot spot.
 
 The next two figures show why more density is not always better, and how much one netlist can differ between two packings.
 
 <figure markdown>
   ![The two faces of packing density: too sparse and too dense both hurt](../../assets/figures/fpga-pack/fpga-pack-03-density-tradeoff.webp)
-  <figcaption markdown="1">Three density bands, plus the packing objective that binds area, wirelength, and congestion.
-
-  - Too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up.
-  - Moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly.
-  - Too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing.
-  - The packing objective at the bottom constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.
-  </figcaption>
+  <figcaption markdown="1">Three density bands, plus the packing objective that binds area, wirelength, and congestion.</figcaption>
 </figure>
+
+- Too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up.
+- Moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly.
+- Too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing.
+- The packing objective at the bottom constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.
 
 <figure markdown>
   ![The same netlist, two packings](../../assets/figures/fpga-pack/fpga-pack-04-two-packings.webp)
-  <figcaption markdown="1">Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$. Same four LUTs, same nets, and packing B is far easier to route.</figcaption>
+  <figcaption markdown="1">Four LUTs whose outputs must all leave the SLICE: packing A puts all four into SLICE0, squeezing four outputs onto F0–F3, so the exit channel has demand=4 against capacity=2, $over=2$, and the four wires are forced to scatter and detour; packing B splits them across two SLICEs, each needing two exits, so demand=2, capacity=2, $over=0$.</figcaption>
 </figure>
+
+- Same four LUTs, same nets, and packing B is far easier to route.
 
 ## Next
 

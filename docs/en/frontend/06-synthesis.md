@@ -45,29 +45,28 @@ There is another layer outside the three steps: synthesis is not a standalone pr
 
 <figure markdown>
   ![The reticle code architecture](../assets/figures/reticle/reticle-28-code-architecture.webp)
-  <figcaption markdown="1">The reticle code architecture in four layers, from language inputs down to the back end.
-
-  - The input layer takes Verilog-2005 / SystemVerilog and VHDL-2008; the front-end layer does lexing, parsing, semantics, and elaboration, lowering both languages into one unified IR.
-  - The IR layer is the structural hub — design model, verifier, readable IDs, and text format, with simulation, synthesis, and formal verification all starting from it.
-  - Below that it splits into a simulation path (event-driven 4-state, VCD/FST output, a Rust co-simulation API) and a synthesis/implementation path (flip-flop, memory, and FSM inference, AIG logic optimisation, LUT/cell mapping, post-synthesis equivalence checking, with back-end targets for FPGA place-and-route and ASIC Liberty/LEF/DEF/STA, plus X-Ray/Apicula bitstreams).
-  - Formal verification is listed separately with bounded model checking, k-induction, and equivalence checking; the footer lists the cross-cutting support: IP integration, tooling (LSP, build cache, HTML schematic viewer), the C ABI, and WebAssembly.
-
-  </figcaption>
+  <figcaption markdown="1">The reticle code architecture in four layers, from language inputs down to the back end.</figcaption>
 </figure>
+
+- The input layer takes Verilog-2005 / SystemVerilog and VHDL-2008
+- the front-end layer does lexing, parsing, semantics, and elaboration, lowering both languages into one unified IR.
+- The IR layer is the structural hub — design model, verifier, readable IDs, and text format, with simulation, synthesis, and formal verification all starting from it.
+- Below that it splits into a simulation path (event-driven 4-state, VCD/FST output, a Rust co-simulation API) and a synthesis/implementation path (flip-flop, memory, and FSM inference, AIG logic optimisation, LUT/cell mapping, post-synthesis equivalence checking, with back-end targets for FPGA place-and-route and ASIC Liberty/LEF/DEF/STA, plus X-Ray/Apicula bitstreams).
+- Formal verification is listed separately with bounded model checking, k-induction, and equivalence checking; the footer lists the cross-cutting support: IP integration, tooling (LSP, build cache, HTML schematic viewer), the C ABI, and WebAssembly.
 
 Four faces sit side by side on that same IR, and synthesis is only one of them:
 
 <figure markdown>
   ![Four tool faces: synthesis, formal, timing, and IP integration](../assets/figures/reticle/reticle-22-frontend-toolchain.webp)
-  <figcaption markdown="1">Four cards for the four tool faces built on that IR: synth, formal, timing, and IP integration.
-
-  - synth in three steps: behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates; an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG; technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping.
-  - formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD.
-  - timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers).
-  - IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.
-
-  </figcaption>
+  <figcaption markdown="1">Four cards for the four tool faces built on that IR: synth, formal, timing, and IP integration.</figcaption>
 </figure>
+
+- synth in three steps: behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates
+- an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG
+- technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping.
+- formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD.
+- timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers).
+- IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.
 
 That also explains why this handbook puts formal verification right next to synthesis: both consume the same thing — one rewrites it, the other proves the rewrite equivalent.
 ## The Yosys flow by hand
@@ -106,7 +105,8 @@ Drawn as a picture, the pipeline looks like this: every pass reads and writes th
   <figcaption markdown="1">Every pass reads and writes the same RTLIL; macro commands only schedule sub-passes.</figcaption>
 </figure>
 
-- The front end runs `AST → RTLIL` exactly once; RTLIL's five object kinds are `Module` / `Cell` / `Wire` / `SigSpec` / `Process`, and every later pass reads and writes those, so stages join seamlessly.
+- The front end runs `AST → RTLIL` exactly once
+- RTLIL's five object kinds are `Module` / `Cell` / `Wire` / `SigSpec` / `Process`, and every later pass reads and writes those, so stages join seamlessly.
 - The main trunk: `hierarchy → proc → opt → memory → fsm → alumacc / sharing → techmap → abc / abc9 → opt_clean → write_verilog` (or `write_json` / EDIF).
 - Four macros each own a group: `opt` (`opt_expr` / `opt_merge` / `opt_clean`), `memory` (`memory_collect` plus `memory_map`, or direct BRAM inference), `fsm` (`fsm_extract` / `fsm_optimize` / `fsm_recode`), and mapping (`techmap` plus `abc` / `abc9`).
 - `abc` versus `abc9`: the former covers AIGs using cell delay models, the latter adds timing awareness for DFFs, combinational boxes, and multi-clock designs.

@@ -15,8 +15,10 @@ After placement, `clk` is still only a logical connection between the port and e
 
 <figure markdown>
   ![A clock tree](../../assets/figures/fig-clock-tree.svg)
-  <figcaption markdown="1">The root is the clock port, three levels of buffers fan out, and the leaves are the flip-flop CK pins. Keep the two definitions apart: skew is the difference between leaf arrivals, latency (insertion delay) is the absolute root-to-leaf delay.</figcaption>
+  <figcaption markdown="1">The root is the clock port, three levels of buffers fan out, and the leaves are the flip-flop CK pins.</figcaption>
 </figure>
+
+- Keep the two definitions apart: skew is the difference between leaf arrivals, latency (insertion delay) is the absolute root-to-leaf delay.
 
 $$\mathrm{skew}=\max_{i}\,t_{\text{leaf},i}-\min_{i}\,t_{\text{leaf},i},\qquad
 \mathrm{latency}=\overline{t_{\text{leaf}}}-t_{\text{root}}$$
@@ -53,7 +55,8 @@ A real tool (TritonCTS) splits the job into five steps: build the table, cluster
   <figcaption markdown="1">From sink clustering to a recursive generalized H-tree, with a lookup table replacing exact STA inside the recursion.</figcaption>
 </figure>
 
-- **① Characterization**: sweep (slew, load) pairs and call OpenSTA to measure each segment, writing a table keyed by `(length, load, slew)`; `CtsOptions` controls `sink_clustering_size`, `max_diameter`, `slew_steps`, and `cap_steps`.
+- **① Characterization**: sweep (slew, load) pairs and call OpenSTA to measure each segment, writing a table keyed by `(length, load, slew)`
+- `CtsOptions` controls `sink_clustering_size`, `max_diameter`, `slew_steps`, and `cap_steps`.
 - **② Sink clustering**: greedily match nearby sinks, insert a leaf buffer at the cluster center, and connect them with `ClockSubNet`.
 - **③ Recursive generalized H-tree**: bisect regions recursively, looking up `TechChar` for each segment's delay / slew instead of running exact STA, then `legalizeOneBuffer()` makes the coordinates legal.
 - **④ Materialize**: `writeDataToDb()` writes to the database in one go — `ClockInst → dbInst`, `ClockSubNet → dbNet`, then connect `dbITerm`.
@@ -92,7 +95,9 @@ Inside the tool that graph is stored as a vertex table, an edge table, and a lis
   <figcaption markdown="1">The top half is the graph; the bottom half is how several paths coexist on one vertex.</figcaption>
 </figure>
 
-- **Vertices and edges**: `Graph` holds `vertices` and `edges`; each pin is a vertex and a bidirectional pin splits into an input and an output vertex; gate edges are cell arcs, wire edges are net arcs, and each edge carries a `TimingArcSet` → `TimingArc` (`from_rf` / `to_rf` / `sense`) — positive for buffers, negative for inverters, only the selected input for a mux.
+- **Vertices and edges**: `Graph` holds `vertices` and `edges`
+- each pin is a vertex and a bidirectional pin splits into an input and an output vertex
+- gate edges are cell arcs, wire edges are net arcs, and each edge carries a `TimingArcSet` → `TimingArc` (`from_rf` / `to_rf` / `sense`) — positive for buffers, negative for inverters, only the selected input for a mux.
 - **Path tags**: several arrival times can coexist on one vertex and a `Tag` keeps them apart. A tag is the four-tuple `scene + clock + rf + min/max`, unique across the design, so each tag owns one `Path` per vertex.
 - **`Path` stays deliberately tiny**: `arrival_`, `required_`, and a predecessor pointer `prev_path_`; a whole path is recovered by walking back, never by copying the chain.
 - **`ClkInfo` and `TagGroup`**: the former carries clock edge and propagation data (including the CRPR clock path), the latter aggregates tags and is built in bulk by `TagGroupBldr` through `tagMatchPath` / `setMatchPath` / `insertPath`.

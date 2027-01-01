@@ -15,8 +15,14 @@ description: "签核是电学与物理两段准入检查：为什么流程内「
 
 <figure markdown>
   ![两段式签核流程](../../assets/figures/signoff/signoff-01-two-stage-flow.webp)
-  <figcaption markdown="1">上半段是电学侧：RCX → 签核 STA（MCMM）→ SI → 功耗 → IR Drop → EM，任一项红就回到 ECO，改完重新提取并重跑 STA。下半段是物理侧：GDSII 流出 → XOR → 天线 → DRC → LVS → ERC/PERC → LEC → DFM/Yield，最后过一遍人工的 Tapeout Checklist。两段串行，电学全绿才进物理。</figcaption>
+  <figcaption markdown="1">两段串行：电学全绿才进物理。</figcaption>
 </figure>
+
+- 电学侧六项：RCX（寄生提取，把版图算成每根网的电阻与电容）→ 签核 STA（MCMM，多工艺角多模式的时序分析）→ SI（signal integrity，信号完整性，主要看串扰）→ 功耗 → IR Drop（供电网络上的电压降）→ EM（electromigration，电迁移，大电流长期把金属原子推走）。
+- 电学侧任一项红，唯一体面的出路是 ECO（engineering change order，工程变更单）：改网表或改布线的一版小改动，改完必须重新提取、重跑 STA。
+- 物理侧八项：GDSII 流出（送厂的版图二进制交换格式）→ XOR（新旧版图的布尔比对，确认只改了该改的地方）→ 天线（antenna，制造中等离子体电荷积累击穿栅氧的检查）→ DRC（design rule check，几何规则检查）→ LVS（layout vs schematic，版图与网表是否一致）→ ERC/PERC（electrical rule check，电气规则检查及其可编程版本）→ LEC（logical equivalence check，逻辑等价检查）→ DFM/Yield（design for manufacturing，可制造性与良率）。
+- 最后是人工复核：Tapeout Checklist 逐项签字，没有人签字的 GDSII 不会送厂。
+- 两段串行而不是并行：物理侧检查的是最终那份 GDSII，所以电学侧必须先全绿。
 
 | 阶段 | 何时跑 | 输入 | 回答的问题 | 红项的处理 |
 | --- | --- | --- | --- | --- |
@@ -29,8 +35,10 @@ description: "签核是电学与物理两段准入检查：为什么流程内「
 
 <figure markdown>
   ![签核的检查骨架](../../assets/figures/fig-signoff.svg)
-  <figcaption markdown="1">这张图只画了最小集：DRC、LVS、STA、RCX 反标、IR drop 与天线，各自回答一个「能不能流片」的问题，右边只有两条出路——回去做 ECO，或打成 tapeout 包。真实签核在这六项之外还有 XOR、ERC/PERC、LEC、DFM 等，见 [3.5.3 物理签核](03-physical.md) 的十五项对照。</figcaption>
+  <figcaption markdown="1">最小集：六项检查、两条出路。</figcaption>
 </figure>
+
+- 真实签核在这六项之外还有 XOR、ERC/PERC、LEC、DFM 等，见 [3.5.3 物理签核](03-physical.md) 的十五项对照。
 
 这个差别不是「精度高一点」，而是乘出来的：签核要跑多少份报告，等于 corner 数乘检查数乘模式数。
 

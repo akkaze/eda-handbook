@@ -15,8 +15,10 @@ description: "真实时钟为什么有延迟与偏差、CTS 在压哪些数字�
 
 <figure markdown>
   ![时钟树结构](../../assets/figures/fig-clock-tree.svg)
-  <figcaption markdown="1">树根是时钟端口，三级 buffer 展开成分支，叶子是每个触发器的 CK 引脚。右侧两个定义要分清：skew 是叶子之间到达时间的差，latency（insertion delay）是根到叶的绝对延迟。</figcaption>
+  <figcaption markdown="1">树根是时钟端口，三级 buffer 展开成分支，叶子是每个触发器的 CK 引脚。</figcaption>
 </figure>
+
+- 右侧两个定义要分清：skew 是叶子之间到达时间的差，latency（insertion delay）是根到叶的绝对延迟。
 
 $$\mathrm{skew}=\max_{i}\,t_{\text{leaf},i}-\min_{i}\,t_{\text{leaf},i},\qquad
 \mathrm{latency}=\overline{t_{\text{leaf}}}-t_{\text{root}}$$
@@ -53,7 +55,8 @@ CTS 的目标可以写成一串带约束的最优化：把 skew 压进目标（�
   <figcaption markdown="1">从 sink 聚类到递归广义 H 树，用查找表替代递归中的精确 STA。</figcaption>
 </figure>
 
-- **① 特征化**：扫描（slew, load）组合、调用 OpenSTA 测每条线段，写进查找表 `key = (length, load, slew)`；`CtsOptions` 控制 `sink_clustering_size`、`max_diameter`、`slew_steps` 与 `cap_steps`。
+- **① 特征化**：扫描（slew, load）组合、调用 OpenSTA 测每条线段，写进查找表 `key = (length, load, slew)`
+- `CtsOptions` 控制 `sink_clustering_size`、`max_diameter`、`slew_steps` 与 `cap_steps`。
 - **② sink 聚类**：贪心匹配邻近 sink，在簇中心插 leaf buffer，用 `ClockSubNet` 连起来。
 - **③ 递归广义 H 树**：递归二分区域，每段查 `TechChar` 估 delay / slew（不再跑精确 STA），`legalizeOneBuffer()` 把坐标合法化。
 - **④ 物化**：`writeDataToDb()` 一次性写库——`ClockInst → dbInst`、`ClockSubNet → dbNet`，再连接 `dbITerm`。
@@ -77,8 +80,10 @@ CTS 的目标可以写成一串带约束的最优化：把 skew 压进目标（�
 
 <figure markdown>
   ![一条时序路径](../../assets/figures/fig-sta-path.svg)
-  <figcaption markdown="1">launch 时钟把数据从 FF1 打出去，经过组合逻辑，在下一个时钟沿被 FF2 采样。路径上四项延迟都要算进去：Tclk2q、Tlogic、两端时钟的到达差 Tskew，以及 FF2 的 setup 要求。</figcaption>
+  <figcaption markdown="1">launch 时钟把数据从 FF1 打出去，经过组合逻辑，在下一个时钟沿被 FF2 采样。</figcaption>
 </figure>
+
+- 路径上四项延迟都要算进去：Tclk2q、Tlogic、两端时钟的到达差 Tskew，以及 FF2 的 setup 要求。
 
 $$\mathrm{slack}=\mathrm{required}-\mathrm{arrival},\qquad
 \mathrm{required}=T_{\text{period}}+T_{\text{skew}}-T_{\text{setup}}$$
@@ -92,7 +97,9 @@ slack 为负就是违例。整条路径上 slack 最小的那条叫关键路径�
   <figcaption markdown="1">上半是图的结构，下半是一个顶点上如何并存多条路径。</figcaption>
 </figure>
 
-- **顶点与边**：`Graph` 持 `vertices` 与 `edges`；每个引脚一个顶点，双向引脚拆成输入与输出两个；门的边是 cell arc、连线的边是 net arc，边上挂 `TimingArcSet` → `TimingArc`（`from_rf` / `to_rf` / `sense`），buffer 正边、inverter 负边、mux 只认被选中的那条。
+- **顶点与边**：`Graph` 持 `vertices` 与 `edges`
+- 每个引脚一个顶点，双向引脚拆成输入与输出两个
+- 门的边是 cell arc、连线的边是 net arc，边上挂 `TimingArcSet` → `TimingArc`（`from_rf` / `to_rf` / `sense`），buffer 正边、inverter 负边、mux 只认被选中的那条。
 - **路径标签**：同一顶点上可以并存多条到达时间，用 `Tag` 区分；`Tag` 是 `scene + clock + rf + min/max` 四元组，同一四元组全局唯一，所以每个 Tag 在每个顶点上各有一份 `Path`。
 - **`Path` 刻意保持极小**：只存 `arrival_`、`required_` 与前驱指针 `prev_path_`；一条完整路径靠指针回溯，不复制整串数据。
 - **`ClkInfo` 与 `TagGroup`**：前者带时钟沿与传播信息（含 CRPR 的时钟路径），后者是 Tag 的聚合，由 `TagGroupBldr` 用 `tagMatchPath` / `setMatchPath` / `insertPath` 批量建。

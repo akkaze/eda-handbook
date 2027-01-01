@@ -71,8 +71,10 @@ $W$ 是线宽、$T$ 是金属厚度，$J_{\max}$ 随温度与电流占空比下�
 
 <figure markdown>
   ![插缓冲器隔离负载](../../assets/figures/signoff/signoff-02-buffer-eco.webp)
-  <figcaption markdown="1">ECO 里最常用的动作是插 buffer：前级只需驱动一个输入，把大负载挡在 buffer 后面，边沿变陡、到达时间提前。代价是面积、功耗，以及一个新的缓冲器本身也要被算进时钟与数据路径的延迟里。</figcaption>
+  <figcaption markdown="1">ECO 里最常用的动作是插 buffer：前级只需驱动一个输入，把大负载挡在 buffer 后面，边沿变陡、到达时间提前。</figcaption>
 </figure>
+
+- 代价是面积、功耗，以及一个新的缓冲器本身也要被算进时钟与数据路径的延迟里。
 
 !!! warning "ECO 之后必须重跑提取"
     ECO 改了金属，几何就变了，之前那份 SPEF 已经过期。直接改完就报「修好了」，等于用旧地图找新路——必须重新提取、重跑 STA，全绿之后才能导出。

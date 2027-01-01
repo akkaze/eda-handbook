@@ -51,8 +51,10 @@ Both paths share the same primitive netlist; only the finisher differs. The thro
 
 <figure markdown>
   ![The field structure of Arch and TileType](../../assets/figures/reticle/reticle-07-arch-tiletype-blueprint.webp)
-  <figcaption markdown="1">`.arch` is deliberately flat and members refer to each other by explicit tile type name. A `TileType` holds three kinds of member — `wires`, `bels`, `pips` — and a wire's `span` can cross tiles, as in `span 4 0` extending four tiles in the column direction.</figcaption>
+  <figcaption markdown="1">`.arch` is deliberately flat and members refer to each other by explicit tile type name.</figcaption>
 </figure>
+
+- A `TileType` holds three kinds of member — `wires`, `bels`, `pips` — and a wire's `span` can cross tiles, as in `span 4 0` extending four tiles in the column direction.
 
 <figure markdown>
   ![Tile type counts for three architecture descriptions](../../assets/figures/reticle/reticle-12-tiletype-count.webp)

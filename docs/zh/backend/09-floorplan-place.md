@@ -116,30 +116,30 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
 
 <figure markdown>
   ![布局三阶段：解析、退火、阈值接受](../assets/figures/place/anneal-01-three-stages.webp)
-  <figcaption markdown="1">三阶段布局的流水线，右侧给出三阶段共用的布局代价。
-
-  - B1 全局解析布局用连续优化求 $\min\sum_e w_e\cdot\text{HPWL}(e)$，快速得到单元的大致区域。
-  - B2 模拟退火用概率 $P=\exp(-\Delta C/T)$ 接受劣解，随温度 $T_{k+1}=\alpha\cdot T_k$ 下降逐步收敛。
-  - B3 阈值接受细化（Wander）确定性地接受 $\Delta C\le\theta$ 的移动，做最后一轮微调，避免退火早熟。
-  - 右侧的布局代价为 $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$，其中时序权重 $w_c$ 由关键路径 slack 决定。
-  </figcaption>
+  <figcaption markdown="1">三阶段布局的流水线，右侧给出三阶段共用的布局代价。</figcaption>
 </figure>
+
+- B1 全局解析布局用连续优化求 $\min\sum_e w_e\cdot\text{HPWL}(e)$，快速得到单元的大致区域。
+- B2 模拟退火用概率 $P=\exp(-\Delta C/T)$ 接受劣解，随温度 $T_{k+1}=\alpha\cdot T_k$ 下降逐步收敛。
+- B3 阈值接受细化（Wander）确定性地接受 $\Delta C\le\theta$ 的移动，做最后一轮微调，避免退火早熟。
+- 右侧的布局代价为 $C=\lambda_{\text{area}}\cdot C_{\text{area}}+\lambda_{\text{wl}}\cdot C_{\text{wirelength}}+\lambda_{\text{timing}}\cdot C_{\text{timing}}+\lambda_{\text{cong}}\cdot C_{\text{cong}}$，其中时序权重 $w_c$ 由关键路径 slack 决定。
 
 <figure markdown>
   ![模拟退火内循环](../assets/figures/place/anneal-02-inner-loop.webp)
-  <figcaption markdown="1">模拟退火内循环的单步流程，右侧列出三个关键参数。
-
-  - 内循环的每一步：随机选一个单元、随机移到新位置，算 $\Delta C=C(S')-C(S)$。
-  - $\Delta C\le0$ 直接接受，否则以概率 $P=\exp(-\Delta C/T)$ 接受——这就是退火能跳出局部最优的原因。
-  - 跑满内循环步数后降温 $T\leftarrow\alpha\cdot T$（$\alpha\approx0.95$），到 $T<T_{\min}$ 或长时间无改进就终止。
-  - 右侧三个关键参数：$T_0$ 使初始接受率约 0.8、$T_{\min}$ 是终止温度、$N_{\text{inner}}$ 是每个温度下的内循环步数。
-  </figcaption>
+  <figcaption markdown="1">模拟退火内循环的单步流程，右侧列出三个关键参数。</figcaption>
 </figure>
+
+- 内循环的每一步：随机选一个单元、随机移到新位置，算 $\Delta C=C(S')-C(S)$。
+- $\Delta C\le0$ 直接接受，否则以概率 $P=\exp(-\Delta C/T)$ 接受——这就是退火能跳出局部最优的原因。
+- 跑满内循环步数后降温 $T\leftarrow\alpha\cdot T$（$\alpha\approx0.95$），到 $T<T_{\min}$ 或长时间无改进就终止。
+- 右侧三个关键参数：$T_0$ 使初始接受率约 0.8、$T_{\min}$ 是终止温度、$N_{\text{inner}}$ 是每个温度下的内循环步数。
 
 <figure markdown>
   ![温度下降时的布局演变](../assets/figures/place/anneal-03-temperature.webp)
-  <figcaption markdown="1">同一组单元在四个温度下的布局：高温时移动几乎全被接受，布局在解空间里大范围游走；随温度下降，劣解被接受的概率变小，布局从分散逐渐聚成簇；低温时只接受改进，最终收敛成一个局部最优解。这张图解释了一件事：退火的结果依赖于降温曲线与随机种子，同一份网表跑两次可能得到不同布局。</figcaption>
+  <figcaption markdown="1">同一组单元在四个温度下的布局：高温时移动几乎全被接受，布局在解空间里大范围游走；随温度下降，劣解被接受的概率变小，布局从分散逐渐聚成簇；低温时只接受改进，最终收敛成一个局部最优解。</figcaption>
 </figure>
+
+- 这张图解释了一件事：退火的结果依赖于降温曲线与随机种子，同一份网表跑两次可能得到不同布局。
 
 ## OpenROAD 里走一遍
 
@@ -201,24 +201,31 @@ report_design_area
 
 <figure markdown>
   ![例子：布局如何影响布线](../assets/figures/place/place-impact-01-example.webp)
-  <figcaption markdown="1">同一份网表在三种布局下对布线的影响，底部给出半线长的度量。
-
-  - 布局 A 紧凑，$HPWL=2$，几乎零扩展，可以直接布通。
-  - 布局 B 分散，$HPWL=4$，是 A 的两倍。
-  - 布局 C 高密度打包，连线从一小块区域集中涌出（demand=12、capacity=4、拥塞比=3），要靠多轮协商把线推出，推不出就触发拆线重布。
-  - 最下面的半线长的度量是 $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$，它越大，启发值 $h$ 越大，开放集里要扩展的节点越多。
-  </figcaption>
+  <figcaption markdown="1">同一份网表在三种布局下对布线的影响，底部给出半线长的度量。</figcaption>
 </figure>
+
+- 布局 A 紧凑，$HPWL=2$，几乎零扩展，可以直接布通。
+- 布局 B 分散，$HPWL=4$，是 A 的两倍。
+- 布局 C 高密度打包，连线从一小块区域集中涌出（demand=12、capacity=4、拥塞比=3），要靠多轮协商把线推出，推不出就触发拆线重布。
+- 最下面的半线长的度量是 $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$，它越大，启发值 $h$ 越大，开放集里要扩展的节点越多。
 
 <figure markdown>
   ![布局是布线的初始条件](../assets/figures/place/place-impact-02-initial-conditions.webp)
-  <figcaption markdown="1">四条因果链：单元坐标决定线长（HPWL，坐标越分散搜索空间越大）；打包密度决定拥塞热点（引脚密集区域的 demand 远超 capacity）；时钟布局决定 skew（时钟源位置偏了，偏斜吃掉时序预算，关键线被迫抢资源）；时序权重决定布线优先级（时序驱动布局把关键单元拉近，关键线更容易布通）。底注一句总结：布局布得好，协商轮次少、拆线重布少、时序易收敛。</figcaption>
+  <figcaption markdown="1">四条因果链</figcaption>
 </figure>
+
+- 单元坐标决定线长（HPWL，坐标越分散搜索空间越大）；打包密度决定拥塞热点（引脚密集区域的 demand 远超 capacity）；时钟布局决定 skew（时钟源位置偏了，偏斜吃掉时序预算，关键线被迫抢资源）；时序权重决定布线优先级（时序驱动布局把关键单元拉近，关键线更容易布通）。
+
+- 底注一句总结：布局布得好，协商轮次少、拆线重布少、时序易收敛。
 
 <figure markdown>
   ![布局、协商拥塞与拆线重布如何联动](../assets/figures/place/place-impact-03-feedback-loop.webp)
-  <figcaption markdown="1">把三者放进一张图：布局给出初始条件（坐标、打包密度、时钟位置、时序权重），布线主循环在其上跑「协商拥塞（抬价改道）」与「拆线重布（直接腾资源）」两套机制，每轮统计 $over(n)$ 与 slack；跑完还可以把拥塞与时序反馈回去重新布局或调整网线权重，形成闭环。三者共享同一套资源统计。</figcaption>
+  <figcaption markdown="1">把三者放进一张图</figcaption>
 </figure>
+
+- 布局给出初始条件（坐标、打包密度、时钟位置、时序权重），布线主循环在其上跑「协商拥塞（抬价改道）」与「拆线重布（直接腾资源）」两套机制，每轮统计 $over(n)$ 与 slack；跑完还可以把拥塞与时序反馈回去重新布局或调整网线权重，形成闭环。
+
+- 三者共享同一套资源统计。
 
 <figure markdown>
   ![后端流程为什么是一张网](../assets/figures/flow/flow-02-backend-net.webp)

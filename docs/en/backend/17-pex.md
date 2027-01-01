@@ -13,8 +13,12 @@ Parasitic extraction (PEX, also written RCX) fills exactly that one slot: it tra
 
 <figure markdown>
   ![synthesis → placement → CTS → routing → PEX → signoff → power → SI → EM-IR, plus the loop after a geometry change](../assets/figures/fig-pex-flow.svg)
-  <figcaption markdown="1">PEX sits immediately after routing and hands its SPEF to signoff STA, power, SI and EM-IR. Anything that comes back red returns to ECO (DRC fixes, fill, macro moves); as soon as the geometry changes, last round's extraction is void and the loop restarts at PEX. On this ring PEX is the only node that both depends on geometry and is depended on by everything downstream.</figcaption>
+  <figcaption markdown="1">PEX sits immediately after routing and hands its SPEF to signoff STA, power, SI and EM-IR.</figcaption>
 </figure>
+
+- Anything that comes back red returns to ECO (DRC fixes, fill, macro moves)
+- as soon as the geometry changes, last round's extraction is void and the loop restarts at PEX.
+- On this ring PEX is the only node that both depends on geometry and is depended on by everything downstream.
 
 Sitting after routing is not a convention but a physical necessity: before routing, layer, width, spacing, and neighbour relationships are all undecided, so there is nothing to translate. Conversely, after any event that changes the geometry, the SPEF computed last round is stale and must be redone — which is why an ECO night in a signoff flow tends to run till morning.
 
@@ -60,8 +64,11 @@ In those three expressions, the layer, the width $W$, the length $L$, the spacin
 
 <figure markdown>
   ![The metal stack (left) and a cross-section of two wires on one layer (right), with the four dimensions W, T, S and H](../assets/figures/fig-metal-stack.svg)
-  <figcaption markdown="1">Left: the metal stack — layers get thicker towards the top, ILD sits between them, the Si substrate at the bottom; changing layers means a different $\rho$ and a different capacitance per unit area. Right: two wires on the same layer — resistance depends only on width $W$ and thickness $T$, capacitance to ground on the distance $H$ to the layers above and below, and coupling capacitance on the spacing $S$. Extraction is exactly this: plug the numbers measured off the layout into the expressions above.</figcaption>
+  <figcaption markdown="1">Left: the metal stack — layers get thicker towards the top, ILD sits between them, the Si substrate at the bottom; changing layers means a different $\rho$ and a different capacitance per unit area.</figcaption>
 </figure>
+
+- Right: two wires on the same layer — resistance depends only on width $W$ and thickness $T$, capacitance to ground on the distance $H$ to the layers above and below, and coupling capacitance on the spacing $S$.
+- Extraction is exactly this: plug the numbers measured off the layout into the expressions above.
 
 !!! note "Why coupling capacitance is listed separately"
     $C_{\text{coupling}}$ does not go to ground, it connects two wires: when the neighbour switches, charge is pushed back and forth on this wire and its delay stretches or shrinks. That is where crosstalk (SI) comes from, and why SI needs a SPEF **with** coupling capacitance rather than a ground-only simplification.
@@ -78,8 +85,10 @@ The first two answer discretely: pass, or a violation list. The third answers co
 
 <figure markdown>
   ![Geometry passes DRC and then LVS as two gates before PEX; each check emits its own output downwards — a violation list, a difference report, a SPEF — and violations return to a layout fix while the SPEF goes to signoff](../assets/figures/fig-geometry-checks.svg)
-  <figcaption markdown="1">One geometry, three checks in order: DRC and LVS answer with discrete violations — illegal shapes, mismatched connectivity — which go back to the layout and must be re-run afterwards; PEX answers with a continuous SPEF that goes straight to signoff. The first two are gates, not parallel branches to be skipped: only once they are clean does the SPEF say anything worth discussing.</figcaption>
+  <figcaption markdown="1">One geometry, three checks in order: DRC and LVS answer with discrete violations — illegal shapes, mismatched connectivity — which go back to the layout and must be re-run afterwards; PEX answers with a continuous SPEF that goes straight to signoff.</figcaption>
 </figure>
+
+- The first two are gates, not parallel branches to be skipped: only once they are clean does the SPEF say anything worth discussing.
 
 ### DRC checks geometric legality
 

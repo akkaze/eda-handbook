@@ -28,15 +28,13 @@ description: "A\\* 的单网搜索代价、收敛为什么是慢循环、一次�
 
 <figure markdown>
   ![reticle 布线：协商拥塞与拆线重布](../../assets/figures/reticle/reticle-31-routing-loop.webp)
-  <figcaption markdown="1">以 PathFinder 式的协商拥塞为顶层策略、A\* 搜索具体路径的四步布线循环。
-
-  - 循环四步：构建 Steiner 树 → A\* 路径搜索 → 拥塞代价更新 → 拆线重布，迭代直至无冲突。
-  - 左侧说明协商拥塞：迭代初期允许网线过度使用共享资源，拥塞资源的代价随迭代上升，迫使后续搜索选择更宽松的路径。
-  - 右侧说明拆线重布：当网线布不通、或关键网线需要被占用的资源时，拆掉不重要的网线让关键线先布，被拆网线重新排队重试并有上限保证终止。
-  - 底注：Steiner 树为多引脚网线构建近似最优的最短连接树，A\* 与 Gridless 支持无网格布线，按占用地图与线间距规则生成拆线走线。
-
-  </figcaption>
+  <figcaption markdown="1">以 PathFinder 式的协商拥塞为顶层策略、A\* 搜索具体路径的四步布线循环。</figcaption>
 </figure>
+
+- 循环四步：构建 Steiner 树 → A\* 路径搜索 → 拥塞代价更新 → 拆线重布，迭代直至无冲突。
+- 左侧说明协商拥塞：迭代初期允许网线过度使用共享资源，拥塞资源的代价随迭代上升，迫使后续搜索选择更宽松的路径。
+- 右侧说明拆线重布：当网线布不通、或关键网线需要被占用的资源时，拆掉不重要的网线让关键线先布，被拆网线重新排队重试并有上限保证终止。
+- 底注：Steiner 树为多引脚网线构建近似最优的最短连接树，A\* 与 Gridless 支持无网格布线，按占用地图与线间距规则生成拆线走线。
 
 <figure markdown>
   ![超容量随迭代下降，末段可能回升](../../assets/figures/fig-routing-convergence.svg)
@@ -69,8 +67,10 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 
 <figure markdown>
   ![四个根源串成一条链](../../assets/figures/fig-routing-stack.svg)
-  <figcaption markdown="1">三个因子相乘而不是相加：$N_{\text{nets}} \times t_{\text{search}} \times k_{\text{rounds}} \approx \text{数千秒}$。</figcaption>
+  <figcaption markdown="1">三个因子相乘而不是相加</figcaption>
 </figure>
+
+- $N_{\text{nets}} \times t_{\text{search}} \times k_{\text{rounds}} \approx \text{数千秒}$。
 
 | 根源 | 机制 | 为什么拖慢 | 能并行吗 |
 | --- | --- | --- | --- |
@@ -83,15 +83,21 @@ reticle 的 Xilinx 7 系列布线器有一个可对照的数据：**第一遍布
 
 <figure markdown>
   ![核心流程：从网表到时序收敛](../../assets/figures/reticle/reticle-27-core-flow.webp)
-  <figcaption markdown="1">网表先进 pack（把细粒度单元装进 BEL），再 place（模拟退火式布局，代价含线长与时序），然后 route（协商式布线主循环，资源冲突时反复拆线重布），最后进 timing_closure 做时序收敛；收敛不达标就带着时序反馈回到布局与布线，形成闭环。四个阶段共享同一份架构数据（.arch 里的 grid 与 TileType），所以每一步都能算出真实的延迟与占用。</figcaption>
+  <figcaption markdown="1">网表先进 pack（把细粒度单元装进 BEL），再 place（模拟退火式布局，代价含线长与时序），然后 route（协商式布线主循环，资源冲突时反复拆线重布），最后进 timing_closure 做时序收敛；收敛不达标就带着时序反馈回到布局与布线，形成闭环。</figcaption>
 </figure>
+
+- 四个阶段共享同一份架构数据（.arch 里的 grid 与 TileType），所以每一步都能算出真实的延迟与占用。
 
 再画成一张流水线，能看清每一步的输出是什么：
 
 <figure markdown>
   ![子图 A：总流水线](../../assets/figures/reticle/reticle-29-pipeline.webp)
-  <figcaption markdown="1">综合后网表（IR + 约束）分三段：① 解析布局 → 模拟退火 → 阈值接受细化，输出每个单元的坐标 $(x,y)$；② 协商拥塞迭代（A\* 搜索 + 拆线重布），输出每根网线的资源路径，也就是实际走线；③ 时序提取与 STA，算出每条路径的 slack、识别关键路径。若 slack 小于 0，就带着时序反馈回到布局与布线再跑，最后才输出比特流与报告。</figcaption>
+  <figcaption markdown="1">综合后网表（IR + 约束）分三段</figcaption>
 </figure>
+
+- ① 解析布局 → 模拟退火 → 阈值接受细化，输出每个单元的坐标 $(x,y)$；② 协商拥塞迭代（A\* 搜索 + 拆线重布），输出每根网线的资源路径，也就是实际走线；③ 时序提取与 STA，算出每条路径的 slack、识别关键路径。
+
+- 若 slack 小于 0，就带着时序反馈回到布局与布线再跑，最后才输出比特流与报告。
 
 ## 和 ASIC 布线对比
 

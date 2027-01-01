@@ -24,8 +24,11 @@ All four causes land in the same piece of code. reticle's back end splits it int
 
 <figure markdown>
   ![Placement legalisation plus annealing, and negotiated-congestion routing over Pips](../../assets/figures/reticle/reticle-02-place-and-route.webp)
-  <figcaption markdown="1">On the left `place::place()` legalises each cell to the nearest kind-matching Site, then runs simulated annealing (swap / move / macro move) to minimise HPWL; on the right every Net in `route::route()` becomes a chain of Pips, with congestion removed by allowing overuse early and raising the cost of overused resources each round.</figcaption>
+  <figcaption markdown="1">On the left `place</figcaption>
 </figure>
+
+- :place()` legalises each cell to the nearest kind-matching Site, then runs simulated annealing (swap / move / macro move) to minimise HPWL
+- on the right every Net in `route::route()` becomes a chain of Pips, with congestion removed by allowing overuse early and raising the cost of overused resources each round.
 
 Placement emits a Placement (Cell → Site); routing emits the set of Pips each Net uses. The constraint is visible in the picture too: a LUT can only sit in a Site with `kind = lut`.
 
@@ -33,15 +36,13 @@ On the placement side the work unfolds into four steps, from global planning dow
 
 <figure markdown>
   ![reticle placement: from global planning to local annealing](../../assets/figures/reticle/reticle-30-placement-stages.webp)
-  <figcaption markdown="1">Four rows for the four placement jobs, with their execution order at the bottom.
-
-  - Global placement solves the continuous optimisation analytically to get rough regions quickly and offers deterministic descent.
-  - Simulated annealing moves cells at random, evaluates the cost change, and accepts worse solutions with some probability to escape local optima, with half-perimeter wirelength HPWL as the cost, converging from global exploration to a local optimum as the temperature falls.
-  - Threshold accepting differs from probabilistic acceptance in that it only takes moves within a threshold deterministically, enabled by `--place-refine wander`, as a final touch-up before the last placement round.
-  - Timing-driven placement folds clock paths, clock skew, and multicycle constraints into the placement estimate so critical paths are optimised first.
-
-  </figcaption>
+  <figcaption markdown="1">Four rows for the four placement jobs, with their execution order at the bottom.</figcaption>
 </figure>
+
+- Global placement solves the continuous optimisation analytically to get rough regions quickly and offers deterministic descent.
+- Simulated annealing moves cells at random, evaluates the cost change, and accepts worse solutions with some probability to escape local optima, with half-perimeter wirelength HPWL as the cost, converging from global exploration to a local optimum as the temperature falls.
+- Threshold accepting differs from probabilistic acceptance in that it only takes moves within a threshold deterministically, enabled by `--place-refine wander`, as a final touch-up before the last placement round.
+- Timing-driven placement folds clock paths, clock skew, and multicycle constraints into the placement estimate so critical paths are optimised first.
 
 Routing is a loop, and three of the four causes below explain why that loop is slow.
 

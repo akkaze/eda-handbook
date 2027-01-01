@@ -93,13 +93,17 @@ The "insert buffers" row in that table is the one that comes up most often, yet 
 
 <figure markdown>
   ![Drive strength: making the edge steeper](../../assets/figures/clock/clock-fix-01-drive-strength.webp)
-  <figcaption markdown="1">With the load capacitance fixed, a larger drive current charges and discharges faster: a weak driver shows a long transition time $t_r$, a strong driver a short one. The lower half uses three inverter stages to show progressive scaling — small front stage, large back stage, output current growing stage by stage, which steepens the edge and pulls down both the input transition time and the delay of the next stage.</figcaption>
+  <figcaption markdown="1">With the load capacitance fixed, a larger drive current charges and discharges faster: a weak driver shows a long transition time $t_r$, a strong driver a short one.</figcaption>
 </figure>
+
+- The lower half uses three inverter stages to show progressive scaling — small front stage, large back stage, output current growing stage by stage, which steepens the edge and pulls down both the input transition time and the delay of the next stage.
 
 <figure markdown>
   ![What buffers can and cannot fix](../../assets/figures/clock/clock-fix-02-what-buffers-fix.webp)
-  <figcaption markdown="1">The left column is the four things a buffer does fix: excessive fanout (the driver now feeds one input), an isolated load, a long wire with too slow an edge (progressive scaling steepens it), and excessive clock skew (a symmetric network brings branch arrivals together). The right column is what it cannot fix: too many levels of logic, asynchronous clock crossings, hold violations (the data moves too fast, which needs added delay, not added drive), and the area and power budget — every buffer costs both.</figcaption>
+  <figcaption markdown="1">The left column is the four things a buffer does fix: excessive fanout (the driver now feeds one input), an isolated load, a long wire with too slow an edge (progressive scaling steepens it), and excessive clock skew (a symmetric network brings branch arrivals together).</figcaption>
 </figure>
+
+- The right column is what it cannot fix: too many levels of logic, asynchronous clock crossings, hold violations (the data moves too fast, which needs added delay, not added drive), and the area and power budget — every buffer costs both.
 
 The judgement line at the bottom is worth remembering: first decide whether the violation comes from load and skew, or from logic structure and clock domains. Buffers help with the former; only restructuring helps with the latter.
 

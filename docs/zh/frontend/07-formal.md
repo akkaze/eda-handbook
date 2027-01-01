@@ -15,8 +15,10 @@ description: 用 miter 与 SAT 证明综合前后逻辑等价；本节讲 LEC �
 
 <figure markdown>
   ![gold 与 gate](../assets/figures/fig-rtl-to-netlist.svg)
-  <figcaption markdown="1">左边是 gold（综合前的 RTL），右边是 gate（综合后的网表）。LEC 要证明的就是这两张图在任意输入序列下输出一致——注意左边是行为描述，右边已经是具体的 nand2 / inv / dff，结构完全不同。</figcaption>
+  <figcaption markdown="1">左边是 gold（综合前的 RTL），右边是 gate（综合后的网表）。</figcaption>
 </figure>
+
+- LEC 要证明的就是这两张图在任意输入序列下输出一致——注意左边是行为描述，右边已经是具体的 nand2 / inv / dff，结构完全不同。
 
 ## miter 构造与 SAT
 

@@ -27,20 +27,31 @@ With a BUFCE-style primitive available, gating on an FPGA should not be built ou
 
 <figure markdown>
   ![How gating is implemented on an FPGA](../../assets/figures/fpga-clock/fpga-clock-02-gating-on-fpga.webp)
-  <figcaption markdown="1">On the left, the discouraged approach — gating the clock with a LUT-based AND gate; on the right, the recommended one — driving CE into a BUFGCE, which then feeds the downstream flip-flops. The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE onto the global clock network, and static timing analysis checks the CE port as part of the clock path. The checklist: the enable must meet setup and hold, one clock domain should share one gating point where possible, and an ordinary signal must not drive several gating cells to form a clock tree.</figcaption>
+  <figcaption markdown="1">On the left, the discouraged approach — gating the clock with a LUT-based AND gate; on the right, the recommended one — driving CE into a BUFGCE, which then feeds the downstream flip-flops.</figcaption>
 </figure>
+
+- The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE onto the global clock network, and static timing analysis checks the CE port as part of the clock path.
+- The checklist: the enable must meet setup and hold, one clock domain should share one gating point where possible, and an ordinary signal must not drive several gating cells to form a clock tree.
 
 Buffers are not only a clock matter. During routing, nextpnr inserts them by itself:
 
 <figure markdown>
   ![Automatic buffer insertion in nextpnr](../../assets/figures/fpga-clock/fpga-clock-03-auto-buffer-loop.webp)
-  <figcaption markdown="1">The timing-driven place-and-route loop: placement → routing → the timing analyser evaluating setup and hold; if the target is met routing is done, otherwise automatic buffer insertion takes over — identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again. The `--tmg-ripup` note at the bottom right enables rip-up and re-route for another optimization pass.</figcaption>
+  <figcaption markdown="1">The timing-driven place-and-route loop: placement → routing → the timing analyser evaluating setup and hold; if the target is met routing is done, otherwise automatic buffer insertion takes over — identify the critical path, insert buffers on long wires or high-fanout nodes, re-evaluate timing, and go round again.</figcaption>
 </figure>
+
+- The `--tmg-ripup` note at the bottom right enables rip-up and re-route for another optimization pass.
 
 <figure markdown>
   !["Automatic" happens in three places](../../assets/figures/fpga-clock/fpga-clock-04-automation-stages.webp)
-  <figcaption markdown="1">Three automatic behaviours: at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`); during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically; during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged. None of the three asks the user to instantiate a buffer.</figcaption>
+  <figcaption markdown="1">Three automatic behaviours</figcaption>
 </figure>
+
+- at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`)
+- during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically
+- during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged.
+
+- None of the three asks the user to instantiate a buffer.
 
 <figure markdown>
   ![Automatic insertion versus architecture primitives](../../assets/figures/fpga-clock/fpga-clock-05-select-not-create.webp)
@@ -55,18 +66,25 @@ A clock is not an ordinary net, and the tool runs a separate pipeline for it.
 
 <figure markdown>
   ![The clock tree pipeline](../../assets/figures/fpga-clock/fpga-clock-10-clock-pipeline.webp)
-  <figcaption markdown="1">Five steps in a row: fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA computes real clock delay in propagated mode instead of assuming the clock arrives instantly.</figcaption>
+  <figcaption markdown="1">Five steps in a row</figcaption>
 </figure>
+
+- fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA computes real clock delay in propagated mode instead of assuming the clock arrives instantly.
 
 <figure markdown>
   ![Fanout analysis: counting clock pins](../../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
-  <figcaption markdown="1">Fanout is not "how many wires are attached" but "how many clock pins are attached": the clock pin of an 8-bit register contributes 8, so $\text{fanout}=1+8+1=10$. The table gives the verdict — `clk_a` with fanout 10 gets a buffer, `clk_b` with fanout 3 does not, and `clk_mmcm` with fanout 1 still does, because its target is an MMCM input (forced).</figcaption>
+  <figcaption markdown="1">Fanout is not "how many wires are attached" but "how many clock pins are attached": the clock pin of an 8-bit register contributes 8, so $\text{fanout}=1+8+1=10$.</figcaption>
 </figure>
+
+- The table gives the verdict — `clk_a` with fanout 10 gets a buffer, `clk_b` with fanout 3 does not, and `clk_mmcm` with fanout 1 still does, because its target is an MMCM input (forced).
 
 <figure markdown>
   ![Checking global buffer resources](../../assets/figures/fpga-clock/fpga-clock-12-bufg-resource-check.webp)
-  <figcaption markdown="1">After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning. Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.</figcaption>
+  <figcaption markdown="1">After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning.</figcaption>
 </figure>
+
+- Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away
+- the only exits are fewer clock domains or a larger device.
 
 ## MMCMs and clock domains
 
@@ -74,13 +92,19 @@ The clock may also come out of an MMCM/PLL, which adds a few more segments to th
 
 <figure markdown>
   ![The full MMCM/PLL clock path](../../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)
-  <figcaption markdown="1">Input side: `clk_in` goes through a BUFG before CLKIN. Output side: CLKOUT0 and CLKOUT1 each pass through their own BUFG before reaching the global network. Feedback side: the CLKFBOUT to CLKFBIN segment gets no BUFG and stays direct — that path exists to align phase, and a buffer in it would only misestimate the phase. The table below maps all three paths to what is (not) inserted.</figcaption>
+  <figcaption markdown="1">Input side: `clk_in` goes through a BUFG before CLKIN.</figcaption>
 </figure>
+
+- Output side: CLKOUT0 and CLKOUT1 each pass through their own BUFG before reaching the global network.
+- Feedback side: the CLKFBOUT to CLKFBIN segment gets no BUFG and stays direct — that path exists to align phase, and a buffer in it would only misestimate the phase.
+- The table below maps all three paths to what is (not) inserted.
 
 <figure markdown>
   ![Related and unrelated clocks](../../assets/figures/fpga-clock/fpga-clock-14-related-clocks.webp)
-  <figcaption markdown="1">Two outputs of the same MMCM (83.33 MHz and 166.67 MHz in the figure) differ in frequency but have a fixed phase relationship: they are related clocks, so paths between them are checked as ordinary setup/hold. Outputs of different MMCMs have no fixed phase relationship — unrelated clocks — and the tool neither can nor should time them as one clock, so they are handed to CDC analysis instead.</figcaption>
+  <figcaption markdown="1">Two outputs of the same MMCM (83.33 MHz and 166.67 MHz in the figure) differ in frequency but have a fixed phase relationship: they are related clocks, so paths between them are checked as ordinary setup/hold.</figcaption>
 </figure>
+
+- Outputs of different MMCMs have no fixed phase relationship — unrelated clocks — and the tool neither can nor should time them as one clock, so they are handed to CDC analysis instead.
 
 ## Next
 

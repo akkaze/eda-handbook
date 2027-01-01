@@ -20,8 +20,10 @@ description: "布线为什么是组合优化难题：全局与详细两层分工
 
 <figure markdown>
   ![布线的四个阶段](../../assets/figures/fig-routing.svg)
-  <figcaption markdown="1">从引脚出发，先在 gcell 粗网格上分配通道（global routing），再在 track 上确定精确几何与 via（detailed routing），最后跑 DRC 与天线检查。红色回环是 rip-up & reroute：违例的网被拆掉重布，直到收敛。</figcaption>
+  <figcaption markdown="1">从引脚出发，先在 gcell 粗网格上分配通道（global routing），再在 track 上确定精确几何与 via（detailed routing），最后跑 DRC 与天线检查。</figcaption>
 </figure>
+
+- 红色回环是 rip-up & reroute：违例的网被拆掉重布，直到收敛。
 
 - **全局布线（global routing）**：把 core 切成 gcell，只决定每条网穿过哪些 gcell、进出哪个边。此时还不知道精确坐标，但能算出每格的用量与容量，从而做拥塞控制。它决定了详细布线有没有解。
 - **详细布线（detailed routing）**：在每层的 track 网格上落具体坐标，处理间距、通孔、层间对齐与所有 DRC 规则。它才是真正「画线」的一步。
@@ -34,23 +36,33 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 <figure markdown>
   ![布线的五个步骤](../../assets/figures/routing/route-steps-01-five-steps.webp)
-  <figcaption markdown="1">五步：布线前准备（读 DEF、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。下面一行是这张图的要点：相邻两步之间都会来回迭代，实际不是单向流水线。</figcaption>
+  <figcaption markdown="1">五步</figcaption>
 </figure>
+
+- 布线前准备（读 DEF、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。
+
+- 下面一行是这张图的要点：相邻两步之间都会来回迭代，实际不是单向流水线。
 
 <figure markdown>
   ![全局布线：先在网格上规划路径](../../assets/figures/routing/route-steps-02-global.webp)
-  <figcaption markdown="1">全局布线把芯片切成 G-cell 网格，只决定每根网线大致经过哪些格子、每格的容量占多少，不画实际金属线。它关心的是容量与拥塞：每根网线标出「已用容量 / 总容量」，超过容量的格子就是之后详细布线会失败的预警。</figcaption>
+  <figcaption markdown="1">全局布线把芯片切成 G-cell 网格，只决定每根网线大致经过哪些格子、每格的容量占多少，不画实际金属线。</figcaption>
 </figure>
+
+- 它关心的是容量与拥塞：每根网线标出「已用容量 / 总容量」，超过容量的格子就是之后详细布线会失败的预警。
 
 <figure markdown>
   ![详细布线：把路径变成真实金属线](../../assets/figures/routing/route-steps-03-detailed.webp)
-  <figcaption markdown="1">详细布线把全局路线落成真实的几何：在具体轨道上分配线段、在换层处插入通孔、把线接到标准单元的引脚上。这一步必须遵守每一层的设计规则，所以全局布线里「看起来有路」的走法，到这一层可能完全走不通。</figcaption>
+  <figcaption markdown="1">详细布线把全局路线落成真实的几何：在具体轨道上分配线段、在换层处插入通孔、把线接到标准单元的引脚上。</figcaption>
 </figure>
+
+- 这一步必须遵守每一层的设计规则，所以全局布线里「看起来有路」的走法，到这一层可能完全走不通。
 
 <figure markdown>
   ![布线后检查：间距违规与修复](../../assets/figures/routing/route-steps-04-post-check.webp)
-  <figcaption markdown="1">布完要逐项检查：间距违例（两条线靠得太近）、短路（不同网络连到一起）、开路（本该连的没连上）。修复手段是局部改道或换层，每改一次都要重新检查受影响的区域——这也是布线很少一次收敛的原因。</figcaption>
+  <figcaption markdown="1">布完要逐项检查：间距违例（两条线靠得太近）、短路（不同网络连到一起）、开路（本该连的没连上）。</figcaption>
 </figure>
+
+- 修复手段是局部改道或换层，每改一次都要重新检查受影响的区域——这也是布线很少一次收敛的原因。
 
 ## 术语
 
@@ -71,18 +83,25 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 <figure markdown>
   ![什么是网线](../../assets/figures/routing/net-01-definition.webp)
-  <figcaption markdown="1">一根网线 = 一个驱动端与它所有负载端共用的电气连接。左图例子里 A 驱动 B、C，算一根（net1，fanout=2）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。底部写明口径：网线数按连接关系统计，与引脚数不同，同一信号的多个负载仍算同一根网线。</figcaption>
+  <figcaption markdown="1">一根网线 = 一个驱动端与它所有负载端共用的电气连接。</figcaption>
 </figure>
+
+- 左图例子里 A 驱动 B、C，算一根（net1，fanout=2）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。
+- 底部写明口径：网线数按连接关系统计，与引脚数不同，同一信号的多个负载仍算同一根网线。
 
 <figure markdown>
   ![有多少网线：按 fanout 统计](../../assets/figures/routing/net-02-count.webp)
-  <figcaption markdown="1">网线数用 $\text{N\_net}=\text{引脚总数}-\text{驱动端重复计数}$ 算，例子里 4 个引脚、3 个连接关系，所以是 3 根网线。右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树与协商拥塞去分配资源。</figcaption>
+  <figcaption markdown="1">网线数用 $\text{N\_net}=\text{引脚总数}-\text{驱动端重复计数}$ 算，例子里 4 个引脚、3 个连接关系，所以是 3 根网线。</figcaption>
 </figure>
+
+- 右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树与协商拥塞去分配资源。
 
 <figure markdown>
   ![布线区域：层、轨道与通孔](../../assets/figures/routing/route-layers-01-track-via.webp)
-  <figcaption markdown="1">布线发生在堆叠的金属层里：相邻层的首选方向交替（横向、纵向），每条线只能走在自己层上的轨道里，跨层必须打通孔；标准单元占用的区域在上方留出布线通道。高层线宽大、电阻低，适合长距离与全局网络，但通孔本身也是电阻与良率风险。</figcaption>
+  <figcaption markdown="1">布线发生在堆叠的金属层里：相邻层的首选方向交替（横向、纵向），每条线只能走在自己层上的轨道里，跨层必须打通孔；标准单元占用的区域在上方留出布线通道。</figcaption>
 </figure>
+
+- 高层线宽大、电阻低，适合长距离与全局网络，但通孔本身也是电阻与良率风险。
 
 ## 一条规则有多细
 

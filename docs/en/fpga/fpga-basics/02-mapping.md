@@ -84,8 +84,10 @@ One rule of thumb worth keeping: **validate on an FPGA before you tape out.** Ne
 
 <figure markdown>
   ![First ask which kind of fast you mean](../../assets/figures/fpga-basics/fpga-speed-01-what-kind.webp)
-  <figcaption markdown="1">The word "fast" split into two measures: tool runtime (how long one place-and-route takes) and overall turnaround (from a frozen design to a usable result). FPGA and ASIC answer differently under each, and mixing them produces contradictory conclusions.</figcaption>
+  <figcaption markdown="1">The word "fast" split into two measures: tool runtime (how long one place-and-route takes) and overall turnaround (from a frozen design to a usable result).</figcaption>
 </figure>
+
+- FPGA and ASIC answer differently under each, and mixing them produces contradictory conclusions.
 
 <figure markdown>
   ![Pure tool runtime](../../assets/figures/fpga-basics/fpga-speed-02-tool-runtime.webp)

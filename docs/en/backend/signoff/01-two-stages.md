@@ -15,8 +15,14 @@ Anything red has exactly one decent exit: an ECO (engineering change order) — 
 
 <figure markdown>
   ![The two-stage signoff flow](../../assets/figures/signoff/signoff-01-two-stage-flow.webp)
-  <figcaption markdown="1">The upper half is the electrical side: RCX → signoff STA (MCMM) → SI → power → IR drop → EM, and any red item drops back into ECO, then re-extraction and a fresh STA run. The lower half is the physical side: GDSII stream-out → XOR → antenna → DRC → LVS → ERC/PERC → LEC → DFM/yield, ending in the manual tapeout checklist. The two stages are serial: electrical must be fully green before physical starts.</figcaption>
+  <figcaption markdown="1">Two stages, serial: electrical must be green before physical starts.</figcaption>
 </figure>
+
+- The six electrical checks: RCX (parasitic extraction — turn the layout into R and C per net) → signoff STA (MCMM, multi-corner multi-mode timing) → SI (signal integrity, mostly crosstalk) → power → IR drop (voltage droop on the supply network) → EM (electromigration, where sustained current pushes metal atoms away).
+- Any red electrical item leaves one respectable exit: an ECO (engineering change order) — a small change to the netlist or routing that forces re-extraction and a fresh STA run.
+- The eight physical checks: GDSII stream-out (the binary layout format sent to the fab) → XOR (a Boolean diff between the old and new layout, proving only the intended shapes changed) → antenna (plasma charge accumulated in manufacturing punching through gate oxide) → DRC (design rule check) → LVS (layout vs schematic) → ERC/PERC (electrical rule check and its programmable version) → LEC (logical equivalence check) → DFM/yield (design for manufacturing).
+- Then the manual gate: a tapeout checklist signed item by item; nobody signs, nothing ships.
+- The stages are serial, not parallel: the physical side checks the final GDSII, so electrical has to be green first.
 
 | Stage | When it runs | Inputs | The question it answers | What a red item costs |
 | --- | --- | --- | --- | --- |
@@ -29,8 +35,10 @@ In-flow checks are estimates made along the way: a router has to be fast, so it 
 
 <figure markdown>
   ![The skeleton of signoff](../../assets/figures/fig-signoff.svg)
-  <figcaption markdown="1">This figure draws only the minimal set: DRC, LVS, STA, RCX back-annotation, IR drop, and antenna, each answering one "can this ship" question, with exactly two exits — an ECO loop, or a tapeout package. A real signoff adds XOR, ERC/PERC, LEC, and DFM on top; see the fifteen numbered items in [3.5.3 The physical side](03-physical.md).</figcaption>
+  <figcaption markdown="1">The minimal set: six checks, two exits.</figcaption>
 </figure>
+
+- A real signoff adds XOR, ERC/PERC, LEC, and DFM on top; see the fifteen numbered items in [3.5.3 The physical side](03-physical.md).
 
 The difference is not "a bit more accuracy" but multiplicative: how many reports one signoff runs is corners times checks times modes.
 
@@ -61,7 +69,8 @@ Getting this order wrong (extract first, fill later) is the most common systemat
   <figcaption markdown="1">Filling is not "covering the blank area" — it satisfies two process constraints at once: metal density and supply stability.</figcaption>
 </figure>
 
-- Metal fill connects to nothing; it only pushes each layer's metal density into the CMP window. Too little density means uneven polishing, drifting metal thickness and drifting resistance.
+- Metal fill connects to nothing
+- it only pushes each layer's metal density into the CMP window. Too little density means uneven polishing, drifting metal thickness and drifting resistance.
 - Fill cells and decaps sit on empty cell sites: a decap holds local charge and damps supply ripple and dynamic IR drop.
 - Insertion happens after detailed routing and before GDSII export; reverse the order (extract first, fill later) and every report describes a different layout.
 - Fill changes parasitics and density, so re-run RCX → STA → DRC afterwards.

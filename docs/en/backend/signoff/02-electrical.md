@@ -71,8 +71,10 @@ A red item is never "note it and move on"; you go back into the design: insert b
 
 <figure markdown>
   ![Inserting a buffer to isolate load](../../assets/figures/signoff/signoff-02-buffer-eco.webp)
-  <figcaption markdown="1">The most common ECO move is inserting a buffer: the driver now sees a single input, the heavy load hides behind the buffer, the edge steepens, and the arrival time comes earlier. The price is area, power, and the fact that the new buffer itself enters the delay of the clock and data paths.</figcaption>
+  <figcaption markdown="1">The most common ECO move is inserting a buffer: the driver now sees a single input, the heavy load hides behind the buffer, the edge steepens, and the arrival time comes earlier.</figcaption>
 </figure>
+
+- The price is area, power, and the fact that the new buffer itself enters the delay of the clock and data paths.
 
 !!! warning "Re-extract after every ECO"
     An ECO changes metal, so the geometry changes and the previous SPEF is stale. Reporting "fixed" right after the edit is navigating with an old map — re-extract, re-run STA, and only then export.
@@ -82,7 +84,8 @@ A red item is never "note it and move on"; you go back into the design: insert b
   <figcaption markdown="1">IR drop bites back at timing: lower voltage → slower cells → setup violations → fixing timing adds switching and power.</figcaption>
 </figure>
 
-- Static drop follows average current and reflects the grid's own resistance; dynamic drop follows peak current at clock edges and simultaneous switching.
+- Static drop follows average current and reflects the grid's own resistance
+- dynamic drop follows peak current at clock edges and simultaneous switching.
 - Watch three things: power-grid resistance and via count, package and board supply drop, and the interplay of temperature and leakage.
 - So IR drop and timing are mutually causal and must close together, never one after the other.
 
