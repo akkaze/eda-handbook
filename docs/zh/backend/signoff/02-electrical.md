@@ -15,10 +15,11 @@ description: "RCX 出 SPEF、MCMM 签核 STA、信号完整性、功耗、静态
 ## 1 寄生提取 RCX / PEX
 
 从版图几何算出每根网的 R 与 C，写成标准格式 SPEF。工具是 StarRC、Quantus、Calibre xACT、OpenRCX 一类，按 RC corner 出多份——Cworst、Cbest、RCworst、RCbest、Typical——供 STA 逐角反标。提取是整条电学签核链条的第一环：它错了，后面每一项都错。原理与精度分层见 [3.6 寄生提取（PEX）](../17-pex.md)。
-```text
-版图 (GDS/DEF) ──RCX/PEX──▶ SPEF ──read_spef──▶ STA ──▶ slack
 
-```
+<figure markdown>
+  ![寄生提取：从版图几何到 SPEF](../../assets/figures/signoff/signoff-13-rcx-chain.webp)
+  <figcaption markdown="1">整条电学签核链条：版图 → 寄生参数 R、C → SPEF → STA → slack，右下角是五份 RC corner 与常用工具。</figcaption>
+</figure>
 
 **为什么签核 STA 与 PnR 内部的 STA 结果不同**，有三个原因，缺一不可：
 

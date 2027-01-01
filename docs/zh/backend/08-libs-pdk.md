@@ -86,6 +86,18 @@ LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功
 
 布局布线只读 LEF 就够了，原因是它要做的判断都能从抽象视图得到：单元占多大、引脚在哪、哪里不能穿线。GDS 里的版图细节只有在 DRC、LVS、寄生提取这几个环节才需要。抽象视图把仿真级的版图压缩成几十行文本，工具才能在一分钟内摆完几十万个单元。
 
+读进来之后，这些几何在工具里长什么样？以 OpenROAD 的 OpenDB 为例：库侧定义形状，设计侧只存坐标与朝向，几何经 master 间接获得。
+
+<figure markdown>
+  ![OpenDB：几何对象库与表存储](../assets/figures/libs/libs-06-opendb-objects.webp)
+  <figcaption markdown="1">库侧 `dbLib` 定义形状，设计侧 `dbBlock` 只存坐标与朝向，几何经 `dbMaster` 间接获得。</figcaption>
+</figure>
+
+- 库侧（`dbLib`）：`dbMaster`（单元类型）→ `dbMTerm`（库引脚）→ `dbMPin`（引脚物理几何）→ `dbBox`（`x1 y1 x2 y2`）或 `dbPolygon`（`getPoints()`）。宏单元的物理存在 = 边界 + `obstruction` + 引脚几何。
+- 设计侧（`dbBlock`）：`dbInst` 只存 `location` / `orient` / master 指针，`dbITerm` 是实例引脚连接，`dbNet` 是网络，`dbSBox` 是特殊布线形状（带 `width` 与 `Direction`），`dbWire` 是编码后的布线数据（字节流，读取要配 `Decoder`）。
+- 间接的好处：同一个 master 被实例化上千次，几何只存一份；`dbITerm.getMTerm()` 就能取回类型。
+- 存储是分页表 `dbTable<>`：每页 128 个对象，表存结构体本体而不是指针；句柄是 32 位 `dbId`（高 7 位页号、低 25 位页内索引），保存再加载后不变，所以跨生命周期引用一律用 `dbId`。
+
 ## 后端要用到的七种文件
 
 <figure markdown>

@@ -44,6 +44,18 @@ place 是全局优化问题：单元之间的连接越短，互连延迟越小�
 
 route 更接近图搜索：把互连资源建成一张带容量的图，为每条 net 搜路径。iCE40 提供两套布线器，`--router router2` 用另一套算法，在拥塞高的设计上有时结果更好，但更慢。
 
+这张图在 nextpnr 里落在两张表上：架构侧是扁平的 POD 表，搜索侧是逐 pip 的可用性判定。
+
+<figure markdown>
+  ![Bel / Pip / Wire 的物理编码与 router1 的冲突处理](../../assets/figures/nextpnr/nextpnr-03-bel-pip-wire.webp)
+  <figcaption markdown="1">逻辑端口经 `wires[]` 落到 tile 内 wire，pip 构成有向互连，冲突判定交给架构代码。</figcaption>
+</figure>
+
+- 架构侧（chipdb）：`BelInfoPOD` 记 `name` / `type` / `bel_bucket` / `ports[]` / `wires[]` / `site` / `category`；`PipInfoPOD` 记 `src_index` / `dst_index` / `site` / `bel` / `pseudo_cell_wires`；`TileWireInfoPOD` 记 `pips_uphill` / `pips_downhill` / `bel_pins`。
+- 逻辑到物理：BEL 端口 `p` 经 `wires[p]` 落到 tile 内 wire `i`，pip 是有向互连（`src=i, dst=j`），`bel_pins` 是反索引。
+- 搜索侧（router1）：A\* 波前扩展，每个候选 pip 都要过 `checkPipAvail(pip)`；`switches_locked[switch_index]` 处理多条 net 争用同一比特流的冲突。
+- 冲突规则完全由架构代码定义（`FLAG_ROUTETHRU`、`bel_carry` 约束）；不可用时走 `getConflictingPipNet(pip) → ripup_net` 拆线重试，核心不硬编码物理冲突判定。
+
 <figure markdown>
   ![FPGA 流程](../../assets/figures/fig-flow-fpga.svg)
   <figcaption markdown="1">跑完一次就可以把日志对回这张图：你看到的每一段 Info 就是图里的一个方框。</figcaption>

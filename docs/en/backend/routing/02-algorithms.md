@@ -22,6 +22,22 @@ where $b$ is the base cost (length, layer preference), $h$ is history (accumulat
 
 "Allow violations first, remove them gradually" is the shared philosophy: rather than guarding every rule up front and ending with no solution, let a solution exist and then push it toward legality through cost.
 
+### The cost function: folding DRC into the search
+
+Every algorithm above eventually scores candidate edges. TritonRoute gives each grid edge a three-plus-one cost, so design rules take effect during the search instead of being checked afterwards.
+
+<figure markdown>
+  ![TritonRoute: the GCell grid and a three-part cost](../../assets/figures/routing/tritonroute-03-cost.webp)
+  <figcaption markdown="1">Metal tracks are discretized into 3D grid nodes, and edge cost is $=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$.</figcaption>
+</figure>
+
+- **Grid**: a GCell spans 15×15 M1 track pitches; a wire crossing a gcell boundary costs 2 boundary pins, and one track demand costs 1 boundary pin.
+- **Nodes**: `FlexGridGraph` is a 3D grid with nodes `(xIdx, yIdx, zIdx)` — x / y are track indices and z is the metal layer; planar edges are E/W/N/S, via edges are U/D.
+- **Cost**: $\text{edgeCost}=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$. `DRCCost` bloats existing metal shapes by min-spacing and intersects them with the track grid, `ShapeCost` prevents overlap with already-routed metal, and `MarkerCost` steers the search away from historical violation markers.
+- **Pin access**: a physical pin must first land on the grid — `dbMPin` supplies the geometry, `frAccessPoint` supplies "coordinate + metal layer + allowed directions W/E/N/S/U/D", and `FlexGCWorker` then verifies a 2× width planar extension and via `enclosure`; the access-point combination is chosen by dynamic programming to minimize pin violations.
+- **A\* and rebuild**: the `wavefront` priority queue holds `pathCost + estimateCost` and the backtrack direction; on backtracking, an equal z becomes a `drPathSeg` planar segment and a different z becomes a `drVia`.
+- In one line: DRC rules enter the search as numeric cost instead of being checked afterwards.
+
 Net ordering matters just as much. Route clocks and critical signals first — they are pickiest about length and layer — then ordinary signals, and leave genuinely stuck nets to maze routing or manual intervention. With the wrong order, easy nets grab the only channel the critical net could have used.
 
 ## Global passes, detailed fails

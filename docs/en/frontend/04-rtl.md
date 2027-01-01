@@ -41,6 +41,19 @@ Both languages end up in the same intermediate representation: the real dividing
 
 So sticking to Verilog-2005 does not stop you from reading VHDL: past one front end, the two are the same thing.
 
+reticle is how a from-scratch toolchain writes it; an industrial SystemVerilog front end such as slang cuts the same road into four layers, each knowing only a little more than the one below.
+
+<figure markdown>
+  ![The four-layer slang front-end pipeline](../assets/figures/frontend/slang-01-layers.webp)
+  <figcaption markdown="1">Dependencies point down, use points up: `SourceManager` is the in-memory base every stage shares.</figcaption>
+</figure>
+
+- **Text layer**: `SourceManager` owns all source text; other stages only take a `SourceBuffer` / `BufferID` and a `string_view`, so strings are never copied.
+- **Parsing layer**: `Lexer → Preprocessor → Parser → SyntaxTree`, usable on its own; pure syntax tooling such as formatters, linters, and refactorers stops here.
+- **Elaboration layer**: `Compilation` adds semantics to the tree (`addSyntaxTree` / `getRoot`, owning `RootSymbol` and the `BumpAllocator`); code generation that needs type information ends here.
+- **Analysis layer**: `AnalysisManager` runs full static analysis (dataflow, drivers, assertions) and can only be built after the symbol table is frozen.
+- `DiagnosticEngine` is the only global coupling point: all four layers share one diagnostic sink, so message locations and codes stay consistent.
+
 ## The synthesizable subset
 
 A synthesizer is not a compiler. It does not "run" your code; it translates the structure you wrote into gates. So the test is not "is the syntax legal" but "does this description have a hardware counterpart".

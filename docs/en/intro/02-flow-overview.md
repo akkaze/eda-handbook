@@ -112,6 +112,18 @@ make help
 
 Do not stare at the screen the first time. Let it finish, then read `logs/` in directory order — that is the vertical spine of the flow diagram made real. Part IV splits the same command into individual invocations and shows where each parameter comes from.
 
+The whole thing runs in one go because OpenROAD puts these stages in a single process: each stage is a separate tool instance (`rsz`, `dpl`, `cts`, `grt`, `drt`, `rcx`, `ppl`, `mpl`, `pdn`), and they all share one `dbDatabase` object.
+
+<figure markdown>
+  ![OpenROAD: all tools, one process, one database](../assets/figures/flow/openroad-01-single-db.webp)
+  <figcaption markdown="1">The tools are not separate processes; they are components sharing one OpenDB instance under the `OpenRoad` object.</figcaption>
+</figure>
+
+- Upstream tools only write OpenDB and downstream tools only read it; tools never talk to each other. The `.def` files `make` leaves in `results/` are for external tools and archiving, not the only channel between stages.
+- `dbDatabase` is the one shared object; each tool class has exactly one instance and keeps its state inside it, with no global statics.
+- There are only four kinds of external input: LEF/DEF, Liberty, SDC, and Verilog. Tcl and Python drive the database through SWIG bindings.
+- OpenDB stores objects in paged tables of 128 entries; a handle is a 32-bit `dbId` (7 bits of page number, 25 bits of index within the page) that survives a save and reload.
+
 ## Three reading paths
 
 This handbook is organized along the main line, but you do not have to read it in order:

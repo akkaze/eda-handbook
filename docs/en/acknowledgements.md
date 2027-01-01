@@ -15,7 +15,9 @@ The text, diagrams, and example circuits are original. When writing them, the fo
 - [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD): the staging of the back-end flow, its commands, and its report formats;
 - [nextpnr](https://github.com/YosysHQ/nextpnr): the FPGA-side vocabulary of packing, placement, and routing;
 - [reticle](https://github.com/KarpelesLab/reticle): the reference implementation and measured data behind 4.3, "Why FPGA routing is slow";
-- [Yosys](https://github.com/YosysHQ/yosys) and [OpenSTA](https://github.com/parallaxsw/OpenSTA): definitions used in synthesis and timing analysis;
+- [Yosys](https://github.com/YosysHQ/yosys) and [OpenSTA](https://github.com/parallaxsw/OpenSTA): definitions used in synthesis and timing analysis, and the `Sta` component assembly and incremental update described in 3.3;
+- [TritonRoute](https://github.com/The-OpenROAD-Project/OpenROAD): the physical structure, DRV-driven iteration loop, and controller-worker split of detailed routing in 3.4;
+- [slang](https://github.com/MikePopoloski/slang): the reference front-end whose four-layer pipeline is shown in 2.1;
 - Two Chinese technical writing projects, the RustEDA docs and *Relearning Math with Lean*: chapter rhythm, figure caption style, and site structure.
 
 Tool behaviour changes between versions. Wherever a concrete output appears, the tool version is named; if your numbers differ, trust your local `--version` and the official documentation.

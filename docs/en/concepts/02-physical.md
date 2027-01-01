@@ -7,6 +7,18 @@ description: "The physical-implementation entries: floorplan and utilization, HP
 
 Every entry in this group belongs to turning a netlist into geometry, roughly in the order floorplan, placement, legalization, CTS, routing; each still follows what it is, the formula, a figure, and where it bites.
 
+One and the same layout gets discussed at four scales: partitioning, the GCell grid, the layer cross-section, and the DRV feedback that closes the loop.
+
+<figure markdown>
+  ![The four scales of a chip's physical structure](../assets/figures/concepts/phys-01-four-scales.webp)
+  <figcaption markdown="1">Four scales of one layout; a DRV is detected on the real geometry.</figcaption>
+</figure>
+
+- **Chip partitioning**: a tile is the smallest unit of parallel scheduling, and a die is several tiles side by side.
+- **GCell grid**: nodes are grid points and edges are permitted routing directions; DRVs (shorts and spacing violations) are detected at this granularity.
+- **Layer cross-section**: M3 / M5 run vertically, M4 / M6 horizontally, vias change layers, and the cell and pin layer sits at the bottom.
+- **DRV feedback**: route → verify → DRV markers → next iteration, where the marker count picks the next round's strategy.
+
 ## Physical implementation
 
 ### Floorplan and utilization
@@ -124,6 +136,21 @@ $$
 $$
 
 **Where it bites**: two fixes exist — jump the long wire to a higher layer (breaking the accumulation), or insert a reverse diode. Layer jumps add vias and can create new DRC violations.
+
+## One question, five answers
+
+Everything on this page comes back to one question: how do logical objects land on physical resources, and how do algorithms read physical constraints. Five open-source projects answer it differently, and the difference comes down to two things — **where** the physical constraint is encoded and **when** it is read.
+
+<figure markdown>
+  ![Five paradigms of physical mapping](../assets/figures/concepts/phys-02-five-paradigms.webp)
+  <figcaption markdown="1">One question, five answers; the difference is where the constraint is encoded and when it is read.</figcaption>
+</figure>
+
+- **nextpnr**: the rules are delegated to architecture code. The physical structure is flat POD tables (indexed `Bel` / `Pip` / `Wire`), the mapping runs from a BEL port through `wires[]` to a tile wire, and the search calls `checkPipAvail` per pip.
+- **TritonRoute**: the rules become grid cost. The physical structure is a 3D grid plus GCell boundary pins, and edge cost is $\text{base} + \text{DRC} + \text{Shape} + \text{Marker}$.
+- **OpenDB**: the physical presence is modelled as a queryable library. Paged-table objects plus `dbBox` / `dbSBox` primitives, with the mapping running from `dbMTerm` / `dbMPin` to `dbITerm` (the instance).
+- **OpenSTA**: physical detail is deliberately stripped. Vertex and Edge carry no geometry; `vertexIndex` maps a pin to a vertex, and delay only reads Liberty and SPEF.
+- **TritonCTS**: materialization is postponed until after construction. The logical clock tree is written to `dbInst` / `dbNet` in one go, construction only checks legality, and balancing happens afterwards.
 
 ## Next
 

@@ -15,6 +15,19 @@ FPGA 的综合与 ASIC 同源，只是终点不同。Yosys 的 `synth_ice40` 内
 2. **工艺映射（technology mapping）**：调用 `abc -lut 4`，把门级网络覆盖成 4 输入查找表。这一步的关键不是“把门换成 LUT”，而是**重新划分逻辑边界**——同一条逻辑可以被切成不同形状的 LUT 树，abc 选的是级数少、连线少的那一种。
 3. **打包（packing）**：把能塞进同一个逻辑单元的 LUT 与 FF 合并。LUT 的输出直接进同一个 LC 里的触发器，就不用绕出块外，这是 FPGA 时序里最划算的一次合并。
 
+这四个「落点」不是一条路走到底，而是四条分支：组合逻辑落 LUT 与进位链，触发器落 FF，存储器与乘法器优先匹配硬核。
+
+<figure markdown>
+  ![FPGA 映射的四个分支：LUT、FF、BRAM、DSP](../../assets/figures/fpga-basics/fpga-map-01-branches.webp)
+  <figcaption markdown="1">组合逻辑落到 LUT 与进位链，存储器与乘法器优先匹配硬核。</figcaption>
+</figure>
+
+- `$add` → `techmap` 到门级 → `abc -lut 4` → LUT4 × N 加 CARRY4 进位链。
+- `$dff` → `techmap` 到 `$_DFF_` → `abc -dff` → FDRE / FDCE，能并进同一个 CLB。
+- `$mem_v2`（如 256×8）→ `memory_collect` → 按「字数 / 位宽 / 效率阈值（`min_efficiency=80%`）」匹配：命中就是 BRAM36 / BRAM18，不命中回退 `memory_map` 成寄存器阵列加 LUT。
+- `$mul`（如 16×16）→ `alumacc` → `$macc_v2` → 按位宽 / 流水线 / 符号规则匹配 → DSP48E1 硬核；不满足就退回逻辑实现。
+- 最终落到物理资源：CLB（LUT + FF + CARRY）、BRAM 列、DSP 列——硬核推断是参数模式匹配，不满足阈值就回退到逻辑实现。
+
 <figure markdown>
   ![FPGA 流程](../../assets/figures/fig-flow-fpga.svg)
   <figcaption markdown="1">注意 pack 与 place 之间、route 回到 place 的那条红色虚线：布不通就退回去重放，和 ASIC 的返工回路是同一个道理。</figcaption>

@@ -15,10 +15,11 @@ Signoff does not accept in-memory objects, only files. If any of the four inputs
 ## 1 Parasitic extraction: RCX / PEX
 
 Derive each net's R and C from layout geometry and write the standard SPEF format. Tools are StarRC, Quantus, Calibre xACT, OpenRCX and the like, producing one file per RC corner — Cworst, Cbest, RCworst, RCbest, Typical — for STA to back-annotate corner by corner. Extraction is the first link of the whole electrical chain: if it is wrong, everything after it is wrong. See [3.6 Parasitic Extraction (PEX)](../17-pex.md) for the mechanism and the accuracy tiers.
-```text
-layout (GDS/DEF) ──RCX/PEX──▶ SPEF ──read_spef──▶ STA ──▶ slack
 
-```
+<figure markdown>
+  ![Parasitic extraction: from layout geometry to SPEF](../../assets/figures/signoff/signoff-13-rcx-chain.webp)
+  <figcaption markdown="1">The whole electrical signoff chain: layout → R and C → SPEF → STA → slack, with the five RC corners and the common tools at the bottom.</figcaption>
+</figure>
 
 **Why signoff STA and in-flow STA disagree** has three causes, all of which matter:
 

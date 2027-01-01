@@ -86,6 +86,18 @@ LEF (Library Exchange Format) describes geometry and process rules only, never l
 
 LEF alone is enough for place and route because every decision the tools make is available in the abstract: how much area the cell occupies, where its pins are, where wires may not go. Full layout detail is only needed for DRC, LVS, and parasitic extraction. The abstract compresses a full layout into a few dozen lines, which is how a placer can handle hundreds of thousands of cells in a minute.
 
+Once read in, what do those shapes look like inside a tool? Take OpenROAD's OpenDB: the library side defines shapes, the design side stores only coordinates and orientation, and geometry is reached indirectly through the master.
+
+<figure markdown>
+  ![OpenDB: a geometry object library with table storage](../assets/figures/libs/libs-06-opendb-objects.webp)
+  <figcaption markdown="1">The library side `dbLib` defines shapes, the design side `dbBlock` stores only coordinates and orientation, and geometry comes indirectly from `dbMaster`.</figcaption>
+</figure>
+
+- Library side (`dbLib`): `dbMaster` (cell type) → `dbMTerm` (library pin) → `dbMPin` (pin geometry) → `dbBox` (`x1 y1 x2 y2`) or `dbPolygon` (`getPoints()`). A macro's physical presence is boundary + `obstruction` + pin geometry.
+- Design side (`dbBlock`): `dbInst` stores only `location` / `orient` / a master pointer; `dbITerm` is an instance pin connection; `dbNet` is a net; `dbSBox` is a special routing shape with `width` and `Direction`; `dbWire` is encoded routing data (a byte stream read through a `Decoder`).
+- Indirection pays off: one master instantiated a thousand times stores its geometry once, and `dbITerm.getMTerm()` gets the type back.
+- Storage is the paged table `dbTable<>`: 128 objects per page, holding the structs themselves rather than pointers. A handle is a 32-bit `dbId` (7 bits of page number, 25 bits of index) that survives save and reload, so cross-lifetime references always use the `dbId`.
+
 ## The seven files the back end lives on
 
 <figure markdown>

@@ -46,6 +46,31 @@ CTS 的目标可以写成一串带约束的最优化：把 skew 压进目标（�
 
 时钟树是整块芯片翻转最频繁的网络，它的功耗占比天然偏高，所以 CTS 从来不是「把 skew 压到零」的单目标问题。
 
+真实工具（TritonCTS）把这件工作拆成五步：建表、聚类、造树、物化、收尾。
+
+<figure markdown>
+  ![TritonCTS 的五个步骤](../../assets/figures/clock/clock-tree-05-tritoncts-steps.webp)
+  <figcaption markdown="1">从 sink 聚类到递归广义 H 树，用查找表替代递归中的精确 STA。</figcaption>
+</figure>
+
+- **① 特征化**：扫描（slew, load）组合、调用 OpenSTA 测每条线段，写进查找表 `key = (length, load, slew)`；`CtsOptions` 控制 `sink_clustering_size`、`max_diameter`、`slew_steps` 与 `cap_steps`。
+- **② sink 聚类**：贪心匹配邻近 sink，在簇中心插 leaf buffer，用 `ClockSubNet` 连起来。
+- **③ 递归广义 H 树**：递归二分区域，每段查 `TechChar` 估 delay / slew（不再跑精确 STA），`legalizeOneBuffer()` 把坐标合法化。
+- **④ 物化**：`writeDataToDb()` 一次性写库——`ClockInst → dbInst`、`ClockSubNet → dbNet`，再连接 `dbITerm`。
+- **⑤ 延迟平衡与修复**：`LatencyBalancer` 按 STA 实测到达时间插延迟缓冲器，`repairClockNets` 修 slew / cap 违规。
+
+所以构建期只写逻辑坐标，物化是一次性事务；延迟平衡再用实测值补偿查表的估算偏差。两个世界的对照说得更清楚：
+
+<figure markdown>
+  ![逻辑时钟树如何落到 OpenDB](../../assets/figures/clock/clock-tree-06-tritoncts-db.webp)
+  <figcaption markdown="1">逻辑世界只操作 `ClockInst` / `ClockSubNet`，`writeDataToDb` 才把它们变成为 `dbInst` / `dbNet` / `dbITerm` / `dbWire`。</figcaption>
+</figure>
+
+- **逻辑世界（构建期）**：`Clock` 是顶层容器，`ClockInst` 带 `isClockBuffer()` / `getOutputCap()` 与理想坐标 `x, y`，`ClockSubNet` 记 `driver → sinks`——全是临时对象。
+- **`TechChar` 电气查找表**：`key = (length, load, slew)`、`value = WireSegment(delay, slew, power)`，靠 on-the-fly 扫描生成，供 H 树构建常数时间查询。
+- **物理世界（OpenDB）**：`dbInst` 是缓冲器实例（`getMaster()` / `getLocation()` / `getOrient()`），`dbNet` 是时钟网，`dbITerm` 是引脚连接（`getMTerm()` / `connect`），`dbWire` 是编码后的布线几何（需 `Decoder`）。
+- `getInstObj()` 在物化之后才回指 `dbInst`——物化前调用拿不到物理对象。
+
 ## STA：把电路看成有向图
 
 时序分析的模型极其简单：把每个单元与每段连线看成有向边，边上带延迟；沿路径从起点累加就是到达时间（arrival）。每个终点还有一个允许的最晚时间（required），两者相减就是 slack。
@@ -59,6 +84,18 @@ $$\mathrm{slack}=\mathrm{required}-\mathrm{arrival},\qquad
 \mathrm{required}=T_{\text{period}}+T_{\text{skew}}-T_{\text{setup}}$$
 
 slack 为负就是违例。整条路径上 slack 最小的那条叫关键路径（critical path），所有优化工具都盯着它。`report_checks` 打印的就是某条路径的 arrival、required 与 slack 三元组，外加每一级的增量延迟。
+
+工具内部把这张图存成顶点表、边表，外加每个顶点上的一串路径标签。
+
+<figure markdown>
+  ![时序图与路径标签：顶点、边、Tag、Path](../../assets/figures/sta/sta-12-graph-tag-path.webp)
+  <figcaption markdown="1">上半是图的结构，下半是一个顶点上如何并存多条路径。</figcaption>
+</figure>
+
+- **顶点与边**：`Graph` 持 `vertices` 与 `edges`；每个引脚一个顶点，双向引脚拆成输入与输出两个；门的边是 cell arc、连线的边是 net arc，边上挂 `TimingArcSet` → `TimingArc`（`from_rf` / `to_rf` / `sense`），buffer 正边、inverter 负边、mux 只认被选中的那条。
+- **路径标签**：同一顶点上可以并存多条到达时间，用 `Tag` 区分；`Tag` 是 `scene + clock + rf + min/max` 四元组，同一四元组全局唯一，所以每个 Tag 在每个顶点上各有一份 `Path`。
+- **`Path` 刻意保持极小**：只存 `arrival_`、`required_` 与前驱指针 `prev_path_`；一条完整路径靠指针回溯，不复制整串数据。
+- **`ClkInfo` 与 `TagGroup`**：前者带时钟沿与传播信息（含 CRPR 的时钟路径），后者是 Tag 的聚合，由 `TagGroupBldr` 用 `tagMatchPath` / `setMatchPath` / `insertPath` 批量建。
 
 把时钟模式与这两个方向放在一张图里：
 

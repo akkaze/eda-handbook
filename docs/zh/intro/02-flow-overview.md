@@ -111,6 +111,18 @@ make help
 
 第一次跑不建议直接盯屏幕：先让它跑完，然后按 `logs/` 的目录顺序读，就看懂了流程图那条竖线。第四部分会把同一条命令拆成一步步手工调用，讲清每一段的参数从哪来。
 
+这条命令之所以能一口气跑完，是因为 OpenROAD 把这些阶段放进了同一个进程：每个阶段是一个独立的工具实例（`rsz`、`dpl`、`cts`、`grt`、`drt`、`rcx`、`ppl`、`mpl`、`pdn`），但它们共享同一个 `dbDatabase` 对象。
+
+<figure markdown>
+  ![OpenROAD：所有工具、一个进程、一个数据库](../assets/figures/flow/openroad-01-single-db.webp)
+  <figcaption markdown="1">工具不是独立进程，而是 `OpenRoad` 对象下共享同一 OpenDB 实例的组件。</figcaption>
+</figure>
+
+- 上游工具只写 OpenDB、下游工具只从 OpenDB 读，工具之间不直接通信；`make` 在 `results/` 里留下的 `.def` 是给外部工具与留档用的，不是工具间传递的唯一通道。
+- `dbDatabase` 是唯一被共享的对象，每个工具类只有一个实例，状态封在实例里，不设全局静态状态。
+- 外部输入只有四类：LEF/DEF、Liberty、SDC、Verilog；Tcl 与 Python 通过 SWIG 绑定直接操作数据库。
+- OpenDB 的存储是分页表：每页 128 个对象，句柄是 32 位 `dbId`（高 7 位页号、低 25 位页内索引），存盘再加载后 ID 不变。
+
 ## 三条推荐路径
 
 这本书按主线组织，但不必按顺序读。按目的挑：

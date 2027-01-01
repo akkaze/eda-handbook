@@ -15,6 +15,19 @@ FPGA synthesis shares its front half with ASIC synthesis and only changes the de
 2. **Technology mapping**: it calls `abc -lut 4` to cover the gate network with 4-input lookup tables. The point is not "replace gates with LUTs" but **redrawing the logic boundaries** — the same function can be cut into differently shaped LUT trees, and abc picks one with fewer levels and fewer wires.
 3. **Packing**: it merges LUTs and flip-flops that fit into the same logic cell. When a LUT output feeds the flip-flop in the same LC, the signal never leaves the block — the cheapest merge in the whole FPGA timing story.
 
+These destinations are not one road but four branches: combinational logic lands in LUTs and carry chains, flip-flops land in FFs, and memories and multipliers prefer hard blocks.
+
+<figure markdown>
+  ![The four FPGA mapping branches: LUT, FF, BRAM, DSP](../../assets/figures/fpga-basics/fpga-map-01-branches.webp)
+  <figcaption markdown="1">Combinational logic lands in LUTs and carry chains; memories and multipliers prefer hard blocks.</figcaption>
+</figure>
+
+- `$add` → `techmap` to gates → `abc -lut 4` → LUT4 × N plus CARRY4 chains.
+- `$dff` → `techmap` to `$_DFF_` → `abc -dff` → FDRE / FDCE, packable into the same CLB.
+- `$mem_v2` (say 256×8) → `memory_collect` → a "words / width / efficiency (`min_efficiency=80%`)" rule: a hit becomes BRAM36 / BRAM18, a miss falls back to `memory_map` as a register array plus LUTs.
+- `$mul` (say 16×16) → `alumacc` → `$macc_v2` → rules on width / pipelining / sign → DSP48E1; anything that fails falls back to logic.
+- The physical targets are CLBs (LUT + FF + CARRY), BRAM columns, and DSP columns — hard-block inference is parameter-pattern matching, and anything below the threshold falls back to logic.
+
 <figure markdown>
   ![The FPGA flow](../../assets/figures/fig-flow-fpga.svg)
   <figcaption markdown="1">Note the red dashed edge from route back to place: when routing fails, the flow re-places, exactly like the re-work loop in an ASIC flow.</figcaption>

@@ -17,6 +17,19 @@ description: 综合先展开、后优化、再映射到工艺库；本节跟着 
 
 关键是第三步不能改变前两步定下的行为。综合器在优化时不停地在「改写结构」和「保持等价」之间切换，而等价这件事由[2.4 形式验证与等价检查](07-formal.md)来验收。
 
+Yosys 把这三步落到具体的 Pass 分组上：轻量优化高频跑、粗粒度结构识别、存储与映射，全部经由同一份 RTLIL 中转。
+
+<figure markdown>
+  ![Yosys 的核心 Pass 与 RTLIL](../assets/figures/frontend/yosys-02-rtlil-core.webp)
+  <figcaption markdown="1">所有 Pass 读写同一份 RTLIL，不依赖私有的中间格式。</figcaption>
+</figure>
+
+- **轻量优化（高频执行）**：`opt_expr` 常量折叠与 MUX 化简、`opt_merge` 相同单元合并、`opt_clean` 清除冗余。
+- **粗粒度结构识别**：`alumacc` 提取 ALU / MACC，资源共享让互斥条件下的运算单元共用一份，`fsm_extract` 识别状态机。
+- **存储器**：`memory_collect` 合并多端口、`memory_map` 展开成触发器与逻辑，两者之间来回迭代。
+- **映射与逻辑优化**：`techmap` 模板替换、`abc` / `abc9` 做细粒度优化与映射。
+- 分工的一句话：Yosys 负责框架、调度、粗粒度综合与模板映射，细粒度布尔优化交给 ABC。
+
 <figure markdown>
   ![门级网表：门实例、端口与连接它们的网络](../assets/figures/netlist/netlist-01-gate-level.webp)
   <figcaption markdown="1">综合之后电路只剩三样东西——实例（U2、FF1）、端口，以及把端口连起来的网络（n1、n2）；延迟不在网表里，在标准单元的时序库里。</figcaption>
@@ -86,6 +99,18 @@ yosys -p "read_verilog and_or.v; hierarchy -check -top and_or; proc; flatten; op
 
 Yosys 的 `synth` 脚本就是上面这一串的封装，外加 memory / fsm / share / alumacc 等针对存储器、状态机和算术的专项优化。手工跑 pass 的意义不在于替代 `synth`，而在于**你能随时停下来看中间结果**。
 
+把这条流水线画成图，就是这样：每个 Pass 读写同一份 RTLIL，图上那些「宏」只是帮你调度若干子 Pass。
+
+<figure markdown>
+  ![Yosys：算法积木与脚本调度](../assets/figures/frontend/yosys-01-passes.webp)
+  <figcaption markdown="1">所有 Pass 读写的都是同一份 RTLIL，宏命令只负责调度子 Pass。</figcaption>
+</figure>
+
+- 前端只做一次 `AST → RTLIL`；RTLIL 的五类对象是 `Module` / `Cell` / `Wire` / `SigSpec` / `Process`，此后所有 Pass 都在这套对象上读写，阶段之间无缝衔接。
+- 主干 Pass：`hierarchy → proc → opt → memory → fsm → alumacc / 资源共享 → techmap → abc / abc9 → opt_clean → write_verilog`（或 `write_json` / EDIF）。
+- 四个宏各管一组 Pass：`opt`（`opt_expr` / `opt_merge` / `opt_clean`）、`memory`（`memory_collect` 加 `memory_map`，或直接做 BRAM 硬推断）、`fsm`（`fsm_extract` / `fsm_optimize` / `fsm_recode`）、映射（`techmap` 模板替换加 `abc` / `abc9`）。
+- `abc` 与 `abc9` 的差别在时序感知：前者用单元延迟模型做 AIG 覆盖，后者额外处理 DFF、组合盒与多时钟设计，能给出更优映射。
+
 ## AIG 与工艺映射
 
 工艺库里没有 `or` 门。这不是巧合——CMOS 的反相特性让 NAND 与 NOR 比 AND / OR 更便宜，所以库只提供带取反的单元。综合器内部的表示（AIG，and-inverter graph，与反相图）也因此只允许两种东西：二输入 AND 节点，以及边上的取反标记。
@@ -100,6 +125,58 @@ $$\mathrm{OR}(x,y) = \lnot(\lnot x \cdot \lnot y)$$
 </figure>
 
 `and_or` 的 `(a & b) | (~c & d)` 是典型的 AND-OR 结构，映射后自然变成 NAND-NAND：3 个 `nand2_1` 加 1 个 `inv_1`，比「两个 and + 一个 or」少一层。
+
+## 映射链：从 RTLIL 到物理单元
+
+`techmap` 与 `abc` 不是两个孤立步骤，而是一条五段链；ASIC 与 FPGA 在第四步分叉。
+
+<figure markdown>
+  ![Yosys 映射链：从 RTLIL 到物理单元](../assets/figures/frontend/yosys-03-map-chain.webp)
+  <figcaption markdown="1">techmap 做粗到细的模板替换，ABC 做细到工艺的覆盖搜索。</figcaption>
+</figure>
+
+- **① RTLIL 粗粒度单元**：`$add`（8 bit 加法器）、`$mux`（2:1 多路选择器）、`$dff`（8 bit 寄存器）、`$mem_v2`（256×8 存储器）。
+- **② `techmap` 模板匹配**：`$add` 展成进位链（`$_AND_` + `$_XOR_` + `$_MUX_`），`$mux` 落成 `$_MUX_`，`$dff` 落成 `$_DFF_P_`。
+- **③ 内部单比特门级库**：`$_AND_` / `$_XOR_` / `$_MUX_` / `$_NOT_`、`$_DFF_P_` / `$_DFFE_PP_`，以及 `$_AOI3_` / `$_OAI3_` 这类复合门。
+- **④ ABC / ABC9 细粒度映射**：`abc -liberty` 落 ASIC 标准单元，`abc -lut 4` 落 FPGA 的 4 输入查找表。
+- **⑤ 物理落点**：ASIC 是 `NAND2_X1` / `DFF_X1` / `AOI21_X2`，FPGA 是 LUT4 / FDRE / CARRY4 / BRAM / DSP；存储器另走 `memory_map` 或 BRAM 推断这条独立分支。
+
+`techmap` 这一步值得单独看：它是确定性规则匹配，不涉及启发式搜索。
+
+<figure markdown>
+  ![techmap 模板匹配：规则匹配与替换](../assets/figures/frontend/yosys-04-techmap.webp)
+  <figcaption markdown="1">映射规则本身就是 Verilog，`techmap_celltype` 指定它匹配哪类内部单元。</figcaption>
+</figure>
+
+- 规则写在 `techmap.v` 里，用 Verilog 模块描述「替换后长什么样」，属性 `(* techmap_celltype = $add *)` 指定它匹配哪类单元。
+- 流程是：扫描 RTLIL 里每个 Cell → 按 cell type 找匹配规则 → 把 `WIDTH` / `A_WIDTH` / `B_WIDTH` 等参数从原 Cell 绑定过去 → 展开规则里的逻辑，生成新的内部 Cell。
+- 例子里一个 `Cell: $add`（`WIDTH=8`，端口 `A[7:0]`、`B[7:0]`、`Y[7:0]`）被换成 8 个 `$_XOR_`、8 个 `$_AND_` 与进位链连接。
+- 规则可以自定义：写一份自己的映射文件再 `techmap -map my.v`，就能把内部单元映射到自研原语。
+
+ASIC 一侧，最后一跳由 `abc -liberty` 完成：
+
+<figure markdown>
+  ![ASIC 映射分支：abc -liberty 与标准单元库](../assets/figures/frontend/yosys-05-asic-branch.webp)
+  <figcaption markdown="1">内部单比特门级库经 AIG 重写与工艺映射，落到 Liberty 单元。</figcaption>
+</figure>
+
+- 输入是内部单比特门级库（`$_AND_` / `$_OR_` / `$_MUX_` / `$_DFF_P_` / `$_AOI3_` …）。
+- `abc -liberty` 做两件事：先 AIG 重写与平衡（布尔优化），再在库里做覆盖搜索、按面积与延迟权衡选单元。
+- 输出是 Liberty 标准单元（`NAND2_X1` / `NOR2_X1` / `MUX2_X1` / `DFF_X1` / `AOI21_X1` …），再由 `write_verilog` 写成门级网表。
+- `abc9` 额外带时序感知，对 DFF、组合盒与多时钟设计能给出更好的映射。
+
+一段 4 位加法器走一遍，同一份逻辑会看到四种表示：
+
+<figure markdown>
+  ![一段 4 位加法器网表走完 Yosys 映射链](../assets/figures/frontend/yosys-06-adder-case.webp)
+  <figcaption markdown="1">行为描述 → RTLIL 粗粒度单元 → 单比特内部部门 → 标准单元网表。</figcaption>
+</figure>
+
+- Verilog 行为描述只有一句 `assign {cout, sum} = a + b + cin;`（位宽 4）。
+- RTLIL 里只剩一个 `$add` 单元（`width 4`，`A` / `B` / `Y` 各 4 位），结构没有展开。
+- `techmap` 之后是单比特内部部门：`$_XOR_` / `$_AND_` / `$_MUX_` 拼成进位链，粗粒度结构在这一步丢失。
+- `abc -liberty` 之后是标准单元网表：`XOR2_X1`、`AND2_X1`、`MUX2_X1`、`AOI21_X1`、`DFF_X1`，可以直接交给后端。
+- 两个工具读写的是同一份 RTLIL：techmap 做粗到细的确定性替换，abc 做细到工艺的覆盖搜索。
 
 ## 综合的输入不止 RTL
 

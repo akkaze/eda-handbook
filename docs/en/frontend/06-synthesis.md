@@ -17,6 +17,19 @@ Stripped down, synthesis is three steps, and every synthesizer (Yosys, Design Co
 
 The critical constraint is that step three must not change the behaviour that steps one and two established. A synthesizer constantly alternates between rewriting structure and preserving equivalence, and the equivalence half is signed off by [2.4 Formal Verification and LEC](07-formal.md).
 
+Yosys maps those three steps onto pass groups: cheap optimizations that run often, coarse-grained structure recognition, and memory and mapping — all passing through one RTLIL.
+
+<figure markdown>
+  ![Yosys's core passes and RTLIL](../assets/figures/frontend/yosys-02-rtlil-core.webp)
+  <figcaption markdown="1">Every pass reads and writes the same RTLIL, with no private intermediate format.</figcaption>
+</figure>
+
+- **Cheap optimization (runs often)**: `opt_expr` folds constants and simplifies muxes, `opt_merge` merges identical cells, `opt_clean` removes leftovers.
+- **Coarse structure recognition**: `alumacc` extracts ALUs and MACCs, resource sharing lets mutually exclusive operations reuse one unit, and `fsm_extract` recognises state machines.
+- **Memory**: `memory_collect` merges ports and `memory_map` expands the array into flops and logic, iterating between the two.
+- **Mapping and logic optimization**: `techmap` does template replacement, `abc` / `abc9` do the fine-grained optimization and mapping.
+- The division of labour in one line: Yosys owns the framework, the scheduling, coarse-grained synthesis, and template mapping; fine-grained Boolean optimization goes to ABC.
+
 <figure markdown>
   ![A gate-level netlist: cell instances, ports, and the nets between them](../assets/figures/netlist/netlist-01-gate-level.webp)
   <figcaption markdown="1">After synthesis only three things remain — instances (U2, FF1), ports, and the nets that join their ports; the delays are not in the netlist, they are in the cell library.</figcaption>
@@ -86,6 +99,18 @@ Putting that sequence in a `synth.ys` file and running `yosys -s synth.ys` gives
 
 Yosys's `synth` script is a wrapper around this sequence, plus targeted passes for memories, FSMs, sharing, and arithmetic. Running passes by hand is not meant to replace `synth`; it lets you **stop anywhere and inspect the intermediate result**.
 
+Drawn as a picture, the pipeline looks like this: every pass reads and writes the same RTLIL, and the "macros" in the figure only schedule a handful of sub-passes.
+
+<figure markdown>
+  ![Yosys: algorithmic building blocks and script scheduling](../assets/figures/frontend/yosys-01-passes.webp)
+  <figcaption markdown="1">Every pass reads and writes the same RTLIL; macro commands only schedule sub-passes.</figcaption>
+</figure>
+
+- The front end runs `AST → RTLIL` exactly once; RTLIL's five object kinds are `Module` / `Cell` / `Wire` / `SigSpec` / `Process`, and every later pass reads and writes those, so stages join seamlessly.
+- The main trunk: `hierarchy → proc → opt → memory → fsm → alumacc / sharing → techmap → abc / abc9 → opt_clean → write_verilog` (or `write_json` / EDIF).
+- Four macros each own a group: `opt` (`opt_expr` / `opt_merge` / `opt_clean`), `memory` (`memory_collect` plus `memory_map`, or direct BRAM inference), `fsm` (`fsm_extract` / `fsm_optimize` / `fsm_recode`), and mapping (`techmap` plus `abc` / `abc9`).
+- `abc` versus `abc9`: the former covers AIGs using cell delay models, the latter adds timing awareness for DFFs, combinational boxes, and multi-clock designs.
+
 ## AIG and technology mapping
 
 Cell libraries contain no `or` gate. That is not an accident: CMOS inversion makes NAND and NOR cheaper than AND and OR, so libraries only ship inverting cells. The internal representation (AIG, and-inverter graph) therefore allows exactly two things: two-input AND nodes and inversion markers on the edges.
@@ -100,6 +125,58 @@ An OR is two inverted inputs into one AND with the output inverted, and on a lib
 </figure>
 
 The `(a & b) | (~c & d)` in `and_or` is a textbook AND-OR shape, and it maps naturally to NAND-NAND: three `nand2_1` plus one `inv_1`, one level shallower than building "two ANDs and an OR" out of inverting cells.
+
+## The mapping chain: from RTLIL to physical cells
+
+`techmap` and `abc` are not two isolated steps but one five-link chain, and ASIC and FPGA split at the fourth.
+
+<figure markdown>
+  ![Yosys's mapping chain: from RTLIL to physical cells](../assets/figures/frontend/yosys-03-map-chain.webp)
+  <figcaption markdown="1">techmap does coarse-to-fine template replacement; ABC does fine-to-technology covering.</figcaption>
+</figure>
+
+- **① Coarse RTLIL cells**: `$add` (an 8-bit adder), `$mux` (2:1 mux), `$dff` (8-bit register), `$mem_v2` (256×8 memory).
+- **② `techmap` template matching**: `$add` unfolds into a carry chain (`$_AND_` + `$_XOR_` + `$_MUX_`), `$mux` becomes `$_MUX_`, `$dff` becomes `$_DFF_P_`.
+- **③ Internal single-bit gate library**: `$_AND_` / `$_XOR_` / `$_MUX_` / `$_NOT_`, `$_DFF_P_` / `$_DFFE_PP_`, and composite gates such as `$_AOI3_` / `$_OAI3_`.
+- **④ ABC / ABC9 fine-grained mapping**: `abc -liberty` lands ASIC standard cells, `abc -lut 4` lands 4-input lookup tables.
+- **⑤ Physical target**: ASIC gets `NAND2_X1` / `DFF_X1` / `AOI21_X2`, FPGA gets LUT4 / FDRE / CARRY4 / BRAM / DSP; memories take a separate branch through `memory_map` or BRAM inference.
+
+`techmap` deserves a closer look: it is deterministic rule matching, with no heuristic search involved.
+
+<figure markdown>
+  ![techmap: rule matching and replacement](../assets/figures/frontend/yosys-04-techmap.webp)
+  <figcaption markdown="1">A mapping rule is just Verilog, and `techmap_celltype` says which internal cell it matches.</figcaption>
+</figure>
+
+- Rules live in `techmap.v`, describe in Verilog what the replacement looks like, and the attribute `(* techmap_celltype = $add *)` says which cell type they match.
+- The flow: scan every Cell in the RTLIL → find the rule matching its cell type → bind parameters such as `WIDTH` / `A_WIDTH` / `B_WIDTH` from the original cell → expand the rule's logic into new internal cells.
+- In the example one `Cell: $add` (`WIDTH=8`, ports `A[7:0]`, `B[7:0]`, `Y[7:0]`) becomes eight `$_XOR_`, eight `$_AND_`, and the carry connections.
+- Rules are extensible: write your own mapping file and run `techmap -map my.v` to map internal cells onto your own primitives.
+
+On the ASIC side the last hop is `abc -liberty`:
+
+<figure markdown>
+  ![The ASIC branch: abc -liberty and the standard-cell library](../assets/figures/frontend/yosys-05-asic-branch.webp)
+  <figcaption markdown="1">The internal single-bit gate library goes through AIG rewriting and technology mapping onto Liberty cells.</figcaption>
+</figure>
+
+- The input is the internal single-bit gate library (`$_AND_` / `$_OR_` / `$_MUX_` / `$_DFF_P_` / `$_AOI3_` …).
+- `abc -liberty` does two things: AIG rewriting and balancing (Boolean optimization), then a covering search in the library that trades area against delay.
+- The output is Liberty standard cells (`NAND2_X1` / `NOR2_X1` / `MUX2_X1` / `DFF_X1` / `AOI21_X1` …), which `write_verilog` turns into the gate-level netlist.
+- `abc9` adds timing awareness and maps DFFs, combinational boxes, and multi-clock designs better.
+
+A four-bit adder walks the chain, and the same logic shows up in four representations:
+
+<figure markdown>
+  ![A four-bit adder netlist walking the Yosys mapping chain](../assets/figures/frontend/yosys-06-adder-case.webp)
+  <figcaption markdown="1">Behavioural description → coarse RTLIL cells → single-bit internal gates → standard-cell netlist.</figcaption>
+</figure>
+
+- The Verilog behaviour is one statement: `assign {cout, sum} = a + b + cin;` (four bits wide).
+- In RTLIL only one `$add` cell remains (`width 4`, `A` / `B` / `Y` four bits each); the structure is not expanded.
+- After `techmap` come single-bit internal gates: `$_XOR_` / `$_AND_` / `$_MUX_` wiring the carry chain, and the coarse structure is gone.
+- After `abc -liberty` comes the standard-cell netlist: `XOR2_X1`, `AND2_X1`, `MUX2_X1`, `AOI21_X1`, `DFF_X1`, ready for the back end.
+- Both tools read and write the same RTLIL: techmap does deterministic coarse-to-fine replacement, abc does fine-to-technology covering.
 
 ## Synthesis takes more than RTL
 

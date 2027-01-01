@@ -16,6 +16,19 @@ A cell arc returns six numbers: rising and falling, each with max_delay, min_del
   <figcaption markdown="1">Each cell of the table corresponds to a pair (input transition time, output load), so a lookup is $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$; between grid points the value is bilinearly interpolated — twice along one axis, then once along the other. Two footnotes: the slower the input transition and the larger the load, the longer the delay; and replacing this table with a single linear formula systematically underestimates slow paths.</figcaption>
 </figure>
 
+"Look it up in a table" only works because the timing graph holds no geometry at all: physical pins stay in OpenDB, and timing analysis reads nothing but libraries and parasitics.
+
+<figure markdown>
+  ![The timing graph stripped of physical pins](../../assets/figures/sta/timing-model-08-graph-network.webp)
+  <figcaption markdown="1">Vertex and Edge carry no geometry; the physical detail stays behind the `Network` adapter.</figcaption>
+</figure>
+
+- **The physical world (OpenDB)**: `dbITerm` is an instance pin, with `dbMTerm` / `dbMPin` geometry underneath — the timing graph never sees them.
+- **The `Network` adapter**: `vertexIndex(Pin*)` maps a physical pin to a vertex number and offers `vertexIndex(Cell)` and `childIterator()` upwards; plugging in a different netlist means reimplementing this adapter.
+- **The timing graph**: `Vertex` holds only "pin pointer + `paths[]` + `slews[]`", `Edge` only "from / to + `TimingArcSet`", `TimingArc` only `from_rf` / `to_rf` / `sense` — no coordinates anywhere.
+- **Search and delay**: a forward leveled BFS propagates arrival times; `findDelays` runs parallel BFS per `(scene, min/max)` to read Liberty / SPEF; `deratedDelay` then uses the Tag's `dcalc_ap` to read `arcDelay`.
+- So delay calculation reads only Liberty and SPEF, never physical geometry — geometry is compressed into RC earlier, during parasitic extraction.
+
 ## Measured: how big are these numbers
 
 <figure markdown>

@@ -126,6 +126,20 @@ Routing everything does not end the job; a final pass tidies up without changing
   <figcaption markdown="1">Four kinds of action: compress wirelength (straighten unnecessary detours), repair timing (re-route or insert buffers on critical paths), collect the side benefits of compression (less detouring means lower routing demand and power), and repair electromigration (widen wires over the current-density limit or move them to a higher layer). The footnote warns that every change must be followed by a fresh spacing, short, and open check — optimization may not introduce new violations.</figcaption>
 </figure>
 
+## Controller and workers: how the loop turns
+
+Negotiation, rip-up, and A\* are all local mechanisms; what strings them together is a feedback loop in which the number and type of DRVs decide the next round.
+
+<figure markdown>
+  ![Controller, workers, and the state-machine feedback loop](../../assets/figures/routing/tritonroute-02-feedback-loop.webp)
+  <figcaption markdown="1">`FlexDR` picks the strategy, `FlexDRWorker` executes it, and `FlexGCWorker` feeds the DRV result back into the state machine.</figcaption>
+</figure>
+
+- **Controller layer**: `TritonRoute` is the entry and Tcl API (`initDesign` → `initGuide` → `pa` → `ta` → `dr`), and `FlexDR` owns tile generation, parallel workers, and iteration control.
+- **State machine**: `FlexDRFlow` has four states — OPTIMIZATION (full ripup), STUBBORN (NEARDRC only, 1×1 GCells), GUIDES (2×2 GCells, long runs first), and SKIP (parameters unchanged, so the round is skipped).
+- **Worker layer**: 3D grid A\* on `FlexGridGraph`, with node cost built from `fixedShapeCost` / `routeShapeCost` / `markerCost` / `viaCost` / `wrong-way`.
+- **Feedback**: `FlexGCWorker` checks DRC on the real layout and moves up or down a gear on the DRV count — no progress with unchanged parameters jumps to SKIP, and only below the threshold are the parameters relaxed.
+
 ## Next
 
 The wires are drawn, `route_drc.rpt` is empty, and timing has been re-reported. But this is still an in-process estimate: the router used a simplified RC model and checked only part of the rules. The real verdict comes from an independent signoff flow, in [3.5 Signoff and Handoff](../signoff/01-two-stages.md).

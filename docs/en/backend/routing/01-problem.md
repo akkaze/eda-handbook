@@ -103,6 +103,20 @@ $$\mathrm{capacity}(g)\approx\sum_{l\in \text{layers}} \mathrm{usable\_tracks}(g
 
 "Usable" excludes what the power grid (PDN), macro obstructions (OBS), and existing wires have taken. The thicker the PDN, the less capacity for signal — one more reason the PDN is fixed at floorplan time.
 
+## The physical structure a real router sees
+
+Capacity, gcell, DRV — none of these are abstract words. In TritonRoute they map one-to-one onto three things in the layout: the chip partitioning, the GCell grid, and the layer cross-section.
+
+<figure markdown>
+  ![The physical structure TritonRoute works on](../../assets/figures/routing/tritonroute-01-physical.webp)
+  <figcaption markdown="1">From chip partitioning to the GCell grid to the layer cross-section: a DRV is a real short or spacing violation on the layout.</figcaption>
+</figure>
+
+- **Partitioning and tiles**: `FlexDR` hands one tile to one `FlexDRWorker`; inside a tile sit the standard-cell rows, outside runs the IO ring.
+- **GCell grid**: the worker treats 2×2 GCells on its tile as one cubic search unit (a `FlexGridGraph` node) and drops to 1×1 for stubborn violations, at the price of being slower.
+- **Layer cross-section**: M1 / M2 run horizontally, M3 / M6 vertically, vias join adjacent layers; upper layers suit long runs, lower layers reach the cell pins, and M6 often carries global nets such as reset.
+- **Where DRVs come from**: spacing and shorts on the same layer, plus violations at vias. Markers land on the real layout, and their count and type feed back to `FlexDRFlow` to pick the next round's strategy.
+
 ## Next
 
 The next page walks the search itself: the algorithm family, why a global pass can still fail in detailed routing, the antenna rule, and one OpenROAD command line — [3.4.2 Algorithms and a first pass](02-algorithms.md).

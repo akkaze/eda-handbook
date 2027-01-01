@@ -15,7 +15,9 @@ hide:
 - [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD)：后端流程的阶段划分、命令与报告格式；
 - [nextpnr](https://github.com/YosysHQ/nextpnr)：FPGA 侧 packing / placement / routing 的术语与用法；
 - [reticle](https://github.com/KarpelesLab/reticle)：第 4.3 章「FPGA 布线为什么慢」的对照实现与实测数据来源；
-- [Yosys](https://github.com/YosysHQ/yosys) 与 [OpenSTA](https://github.com/parallaxsw/OpenSTA)：综合与时序分析的概念定义；
+- [Yosys](https://github.com/YosysHQ/yosys) 与 [OpenSTA](https://github.com/parallaxsw/OpenSTA)：综合与时序分析的概念定义，以及 3.3 章里 `Sta` 的组件装配与增量更新；
+- [TritonRoute](https://github.com/The-OpenROAD-Project/OpenROAD)：3.4 章详细布线的物理结构、DRV 驱动的迭代闭环；
+- [slang](https://github.com/MikePopoloski/slang)：2.1 章前端四层流水线的对照实现；
 - RustEDA 中文文档与《用 Lean 重学数学》两个中文技术写作项目：章节节奏、图注风格与站点结构。
 
 工具行为随版本变化。书中涉及具体输出的地方都标了工具版本，若你跑出来的数字不同，以你本地工具的 `--version` 与官方文档为准。

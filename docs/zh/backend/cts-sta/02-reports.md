@@ -49,6 +49,31 @@ report_check_types -violators
 !!! tip "先确认时钟模式"
     报告里的数字对不上时，第一件事是确认时钟是 ideal 还是 propagated、周期是否真的是 SDC 里写的那个。时钟模式弄错，后面所有 slack 都不可信。
 
+## 报告背后：Sta 的装配与增量更新
+
+`report_checks` 只是外壳，背后是 OpenSTA 的 `Sta` 对象：它是唯一的总控入口，把网表、时序图、SDC、搜索引擎与延迟计算装配到一起。
+
+<figure markdown>
+  ![Sta 的装配：StaState + makeComponents()](../../assets/figures/sta/sta-10-components.webp)
+  <figcaption markdown="1">`Sta` 继承 `StaState`，`makeComponents()` 按依赖顺序把六个组件装上去。</figcaption>
+</figure>
+
+- `StaState` 只持组件指针：`network_` / `graph_` / `sdc_` / `search_` / `dcalc_` / `parasitics_`。
+- `Sta::makeComponents()` 按依赖顺序装配：Network → Graph → Sdc → Search → Dcalc → Parasitics；每个 `make*Component()` 都是虚函数，派生类可以替换任意一个。
+- `Network` 是抽象适配器：外部网表继承它就能接入，不必复制数据；所有 Tcl 命令都先转到 `Sta`，再由它分派。
+
+装配好之后，真正省时间的是增量更新：某个量变了，只有依赖它的那部分路径作废。
+
+<figure markdown>
+  ![观察者驱动的增量更新](../../assets/figures/sta/sta-11-observer-update.webp)
+  <figcaption markdown="1">`updateTiming()` 之后，三个观察者各自把失效范围交给搜索引擎。</figcaption>
+</figure>
+
+- `StaDelayCalcObserver`：`delayChangedFrom` → `requiredInvalid`，某段延迟变了，受影响的 required 作废。
+- `StaSimObserver`：`valueChangeAfter` → 失效延迟与到达，输入值变化后只重传这一段。
+- `StaLevelizeObserver`：`levelsChangedBefore` → search 失效，层级真的变了才重排搜索。
+- 结果是局部重算而不是全量重跑：改一个单元、加一根线，不必把整块芯片重算一遍。
+
 ## 修违例的手段
 
 | 手段 | 作用 | 代价 |

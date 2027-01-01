@@ -103,6 +103,20 @@ $$\mathrm{capacity}(g)\approx\sum_{l\in \text{layers}} \mathrm{usable\_tracks}(g
 
 `usable` 要去掉被电源网格（PDN）、macro 阻挡区（OBS）、以及已有布线占掉的部分。所以 PDN 铺得越粗，信号可用的容量越少——这也是 floorplan 阶段就要把 PDN 定下来的原因之一。
 
+## 真实工具眼里的物理结构
+
+容量、gcell、DRV 都不是抽象名词。以 TritonRoute 为例，它们一一对应到版图上的三样东西：芯片分区、GCell 网格、布线层剖面。
+
+<figure markdown>
+  ![TritonRoute 作用的物理结构](../../assets/figures/routing/tritonroute-01-physical.webp)
+  <figcaption markdown="1">从芯片分区到 GCell 网格再到布线层剖面，DRV 是真实版图上的短路与间距违规。</figcaption>
+</figure>
+
+- **芯片分区与 Tile**：`FlexDR` 把一个 Tile 派给一个 `FlexDRWorker`；Tile 内是标准单元行，外面一圈是 IO。
+- **GCell 网格**：worker 在自己那块 Tile 上取 2×2 个 GCell 当一个立方体搜索单元（`FlexGridGraph` 的节点），遇到顽固违规时退回 1×1，代价是更慢。
+- **布线层剖面**：M1 / M2 横向、M3 / M6 纵向，通孔连接相邻层；高层适合长距离，低层接标准单元引脚，M6 常用于复位一类的全网。
+- **DRV 的两个来源**：同层线的间距与短路、通孔处的违规；marker 直接标在真实版图上，数量与类型再反馈给 `FlexDRFlow` 决定下一轮策略。
+
 ## 下一步
 
 下一页把工具真正找路径的过程走一遍：算法族、全局通过而详细失败的成因、天线比，以及一次 OpenROAD 命令行，见 [3.4.2 算法与首次跑通](02-algorithms.md)。

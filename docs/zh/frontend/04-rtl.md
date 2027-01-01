@@ -41,6 +41,19 @@ $$q^{(n+1)} = f\big(q^{(n)}, x^{(n)}\big)$$
 
 所以本书只讲 Verilog-2005，并不妨碍你读 VHDL 代码：两者在一个前端之后是同一种东西。
 
+reticle 是自研工具链的写法；工业级 SystemVerilog 前端（如 slang）把同一条路切成四层，每往下一层只多知道一点。
+
+<figure markdown>
+  ![slang 的四层前端流水线](../assets/figures/frontend/slang-01-layers.webp)
+  <figcaption markdown="1">依赖方向向下、使用方向向上：`SourceManager` 是所有阶段共用的内存底座。</figcaption>
+</figure>
+
+- **Text 层**：`SourceManager` 持有全部源文本，其它阶段只拿 `SourceBuffer` / `BufferID` 与 `string_view`，不复制字符串。
+- **Parsing 层**：`Lexer → Preprocessor → Parser → SyntaxTree`，独立可用；formatter、linter、refactor 这类纯语法工具到这一层就够了。
+- **Elaboration 层**：`Compilation` 把语法树补成语义（`addSyntaxTree` / `getRoot`，持有 `RootSymbol` 与 `BumpAllocator`），需要类型信息的代码生成停在这里。
+- **Analysis 层**：`AnalysisManager` 做 dataflow / driver / assertion 等完整静态分析，必须在符号表 freeze 之后才能建。
+- `DiagnosticEngine` 是全流程唯一的全局耦合点：四层共用一套诊断出口，报错的位置与编号口径一致。
+
 ## 可综合子集
 
 综合器不是编译器，它不会「执行」你的代码，只会把你写下的结构翻译成门。所以判断标准不是「语法对不对」，而是「这段描述有没有对应的硬件」。

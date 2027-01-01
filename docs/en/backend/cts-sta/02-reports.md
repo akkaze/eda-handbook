@@ -49,6 +49,31 @@ Our example has five cells and one flip-flop, so the path count is tiny and `rep
 !!! tip "Confirm the clock mode first"
     When the numbers do not add up, first check whether the clock is ideal or propagated and whether the period is really the one in the SDC. With the wrong clock mode, every slack downstream is untrustworthy.
 
+## Behind the report: how Sta is assembled and updated
+
+`report_checks` is only a shell; behind it sits OpenSTA's `Sta` object, the single control entry that assembles the netlist, the timing graph, the SDC, the search engine, and the delay calculation.
+
+<figure markdown>
+  ![How Sta is assembled: StaState plus makeComponents()](../../assets/figures/sta/sta-10-components.webp)
+  <figcaption markdown="1">`Sta` derives from `StaState`, and `makeComponents()` installs the six components in dependency order.</figcaption>
+</figure>
+
+- `StaState` holds nothing but component pointers: `network_` / `graph_` / `sdc_` / `search_` / `dcalc_` / `parasitics_`.
+- `Sta::makeComponents()` assembles them in dependency order — Network → Graph → Sdc → Search → Dcalc → Parasitics; every `make*Component()` is virtual, so a derived class can replace any one of them.
+- `Network` is an abstract adapter: an external netlist inherits it and plugs in without copying data. Every Tcl command forwards to `Sta`, which dispatches.
+
+Once assembled, the time saver is incremental update: when one quantity changes, only the paths that depend on it are invalidated.
+
+<figure markdown>
+  ![Observer-driven incremental update](../../assets/figures/sta/sta-11-observer-update.webp)
+  <figcaption markdown="1">After `updateTiming()`, the three observers hand their invalidation range to the search engine.</figcaption>
+</figure>
+
+- `StaDelayCalcObserver`: `delayChangedFrom` → `requiredInvalid` — a changed arc delay invalidates the affected required times.
+- `StaSimObserver`: `valueChangeAfter` → invalid delays and arrivals — a changed input only re-propagates that stretch.
+- `StaLevelizeObserver`: `levelsChangedBefore` → search invalid — the search is re-levelled only when the levels really moved.
+- The result is local recomputation rather than a full rerun: resizing one cell or adding one wire does not recompute the whole chip.
+
 ## Ways to repair a violation
 
 | Move | Effect | Cost |

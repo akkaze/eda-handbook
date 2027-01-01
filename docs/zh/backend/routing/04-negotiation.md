@@ -126,6 +126,20 @@ description: "用价格代替禁令的协商拥塞、拆线与抢占的时机、
   <figcaption markdown="1">四类动作：压缩线长（把多余的绕行拉直）、时序修复（对关键路径改道或插缓冲）、线长压缩带来的附带收益（绕行减少，走容与功耗一起下降）、电迁移修复（对电流密度超限的线加宽或换到更高层）。底注提醒：每一次改动之后都要重新检查间距、短路与开路，优化不能以引入新违例为代价。</figcaption>
 </figure>
 
+## 控制器与工作者：闭环怎么转
+
+协商、拆线、A\* 都是局部机制，真正把它们串起来的是一条反馈闭环：DRV 的数量与类型决定下一轮怎么跑。
+
+<figure markdown>
+  ![控制器-工作者与状态机反馈闭环](../../assets/figures/routing/tritonroute-02-feedback-loop.webp)
+  <figcaption markdown="1">`FlexDR` 决定策略、`FlexDRWorker` 执行、`FlexGCWorker` 用 DRV 结果驱动下一轮状态。</figcaption>
+</figure>
+
+- **控制器层**：`TritonRoute` 是入口与 Tcl API（`initDesign` → `initGuide` → `pa` → `ta` → `dr`），`FlexDR` 负责 tile 生成、并行 worker 与迭代控制。
+- **状态机**：`FlexDRFlow` 四态——OPTIMIZATION（全量 ripup）、STUBBORN（只看 NEARDRC，1×1 GCell）、GUIDES（2×2 GCell，长线优先出 guide）、SKIP（参数没变就跳过这一轮）。
+- **工作者层**：`FlexGridGraph` 上跑 3D 网格 A\*，节点代价含 `fixedShapeCost` / `routeShapeCost` / `markerCost` / `viaCost` / `wrong-way`。
+- **反馈**：`FlexGCWorker` 在真实版图上验 DRC，按 DRV 数量升档或降档——无进展且参数未变就跳到 SKIP，DRV 低于阈值才放宽参数。
+
 ## 下一步
 
 线画完了，`route_drc.rpt` 为空，时序也重新报了一遍。但这只是「过程中的估算」：布线器用的是简化 RC 模型，DRC 只查了它自己关心的一部分规则。真正的结论要由独立的签核流程给出，见 [3.5 签核与交付](../signoff/01-two-stages.md)。

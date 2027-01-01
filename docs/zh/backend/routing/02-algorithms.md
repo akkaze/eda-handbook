@@ -22,6 +22,22 @@ $$c(e)=\bigl(b(e)+h(e)\bigr)\cdot p(e)$$
 
 「先允许违例，再逐步消除」是这一族算法的共同哲学：与其一开始就死死守住约束导致无解，不如让解先存在、再通过代价把它推向合法。
 
+### 代价函数：把 DRC 折进搜索
+
+上面所有算法最后都要给候选边打分。TritonRoute 的做法是给每条网格边一个三加一的代价，让设计规则在搜索时就生效，而不是布完再检查。
+
+<figure markdown>
+  ![TritonRoute：GCell 网格与三分量代价](../../assets/figures/routing/tritonroute-03-cost.webp)
+  <figcaption markdown="1">金属轨道离散成 3D 网格节点，边代价 $=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$。</figcaption>
+</figure>
+
+- **网格**：GCell 取 15×15 个 M1 轨道间距；一条线穿过 gcell 边界算 2 个 boundary pin，一个轨道需求是 1 个 boundary pin。
+- **节点**：`FlexGridGraph` 是 3D 网格，节点 `(xIdx, yIdx, zIdx)`——x / y 是轨道索引、z 是金属层；平面边 E/W/N/S，通孔边 U/D。
+- **代价**：$\text{edgeCost}=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$。`DRCCost` 把已有金属形状按 min-spacing 膨胀后与轨道网格求交，`ShapeCost` 防止与已布金属重叠，`MarkerCost` 引导搜索避开历史违例 marker。
+- **Pin Access**：物理引脚要先落到网格——`dbMPin` 给引脚几何，`frAccessPoint` 给「坐标 + 金属层 + 允许方向 W/E/N/S/U/D」，`FlexGCWorker` 再验证平面延伸 2× 线宽与通孔 `enclosure`；访问点组合用动态规划选，最小化引脚违规。
+- **A\* 与重建**：优先队列 `wavefront` 存 `pathCost + estimateCost` 与回溯方向；回溯时 z 相同走 `drPathSeg` 平面段、z 不同走 `drVia` 通孔。
+- 一句话：DRC 规则以数值代价的形式进入搜索，而不是事后检查。
+
 网的处理顺序同样重要。先布时钟与关键信号，它们对线长与层位最挑剔；再布普通信号；边角上确实布不通的网留给 maze 或人工介入。顺序错了，先布的「容易网」会占掉后面关键网唯一可行的通道。
 
 ## 全局通过、详细仍失败

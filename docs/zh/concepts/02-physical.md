@@ -7,6 +7,18 @@ description: "物理实现这一组词条：floorplan 与利用率、HPWL、合�
 
 这一组词都出现在「把网表放成几何」的过程中，顺序大致是 floorplan → 布局 → 合法化 → CTS → 布线；每个词条仍然按「是什么 → 公式 → 图 → 坑」四段写。
 
+同一张版图在四个尺度上被讨论：分区、GCell 网格、层剖面，以及回到 DRV 的反馈。
+
+<figure markdown>
+  ![芯片物理结构的四级尺度](../assets/figures/concepts/phys-01-four-scales.webp)
+  <figcaption markdown="1">同一版图的四级尺度，DRV 是在真实几何上被检出的。</figcaption>
+</figure>
+
+- **芯片分区**：Tile 是并行调度的最小单元，一块 die 由若干 Tile 拼成。
+- **GCell 网格**：节点是格点、边是可选布线方向，DRV（短路 / 间距违规）在这个粒度上被检出。
+- **布线层剖面**：M3 / M5 纵向、M4 / M6 横向，Via 换层，最下面是标准单元与引脚层。
+- **DRV 反馈**：布线 → 验证 → DRV marker → 下一轮迭代，marker 的数量决定下一轮策略。
+
 ## 物理实现
 
 ### floorplan 与利用率
@@ -124,6 +136,21 @@ $$
 $$
 
 **坑**：修法有两条——把长线跳到更高层（断开累积），或插反向二极管泄放。跳层会引入更多 via，可能带来新的 DRC。
+
+## 同一件事，五种回答
+
+这一页的词最后都落回同一个问题：逻辑对象如何落到物理资源上，算法又如何读到物理约束。五个开源项目给出的答案不同，差别只在两点——物理约束在**哪里**被编码、又在**何时**被读取。
+
+<figure markdown>
+  ![五种物理映射范式](../assets/figures/concepts/phys-02-five-paradigms.webp)
+  <figcaption markdown="1">同一个问题、五种回答，区别在于物理约束在何处编码、又在何时被读取。</figcaption>
+</figure>
+
+- **nextpnr**：规则下放给架构代码。物理结构是 POD 扁平表（`Bel` / `Pip` / `Wire` 索引），逻辑→物理是 BEL 端口 → `wires[]` → tile wire，搜索时逐 pip 调 `checkPipAvail`。
+- **TritonRoute**：规则编码为网格代价。物理结构是 3D 网格加 GCell 边界 pin，边代价是 $\text{base} + \text{DRC} + \text{Shape} + \text{Marker}$。
+- **OpenDB**：物理存在建模成可查询的库。分页表对象加 `dbBox` / `dbSBox` 几何基元，逻辑→物理是 `dbMTerm` / `dbMPin` → `dbITerm`（实例）。
+- **OpenSTA**：刻意剥离物理细节。Vertex / Edge 不含几何，靠 `vertexIndex` 把引脚映射成顶点，延迟只查 Liberty 与 SPEF。
+- **TritonCTS**：物化推迟到构建之后。逻辑时钟树一次性写入 `dbInst` / `dbNet`，构建期只做合法性检查，物化后再做延迟平衡。
 
 ## 下一步
 

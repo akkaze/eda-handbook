@@ -68,6 +68,32 @@ So a new device is just a new file: one declaration file is enough, and the Rust
 
 `Arch` is the single source of device knowledge and all four stages only read it — which is what lets this back end keep device support and algorithms apart.
 
+### The contract between core and plugins
+
+That separation is, concretely, a C++ inheritance chain plus a set of pure virtual functions: the core only calls `ArchAPI`, and a plugin implements it. Swapping devices changes the implementation, not the core.
+
+<figure markdown>
+  ![ArchAPI: the core only knows the contract, each architecture implements it](../../assets/figures/nextpnr/nextpnr-01-archapi-contract.webp)
+  <figcaption markdown="1">The core on the left only knows the pure virtual `ArchAPI`; the three architectures on the right implement it and register back into the core.</figcaption>
+</figure>
+
+- Core side: `BaseCtx` holds the cells and nets tables, and Pack, Placer, and Router all ask `ArchAPI` what a BEL is called, whether a Pip is available, and how to pack / place / route.
+- Contract side: `getBelByName()`, `getPipByName()`, `checkBelAvail()`, `checkPipAvail()`, plus the pack / place / route entry points; `BaseArch` supplies default implementations that an architecture may inherit.
+- Plugin side: ICE40 (`IceArch` / `IceBel` / `IcePip`), ECP5 (`Ecp5Arch` / `Ecp5Bel`), and UltraScale+ (`UltraScaleArch` / `BelBucket`), each with its own pack / place / route.
+- Both sides align names through lightweight `IdString` ids; adding an FPGA means implementing this interface, with no change to the core.
+
+One level further down, the core data structures are layered too: the netlist container at the bottom, the architecture-specific layer in the middle, the final type on top.
+
+<figure markdown>
+  ![The inheritance chain and the ArchAPI contract side by side](../../assets/figures/nextpnr/nextpnr-02-inheritance.webp)
+  <figcaption markdown="1">`BaseCtx → Arch → Context` is the inheritance chain; `ArchAPI → BaseArch` is the pure virtual contract hanging off it.</figcaption>
+</figure>
+
+- `BaseCtx` only carries the netlist: `cells: map<IdString, unique_ptr<CellInfo>>` and `nets: map<IdString, unique_ptr<NetInfo>>`.
+- `Arch<ArchRanges>` adds `pack()` / `place()` / `route()` and the four legality checks — the architecture-specific layer; `Context` is the final type, and the entry point the tool hands around.
+- `ArchAPI` is the pure virtual interface and `BaseArch` its default implementation: a plugin may implement the contract itself or inherit the defaults, both are legal.
+- On the netlist side `CellInfo` / `NetInfo` (with `ports` pointing back at device ports through `PortRef`), on the device side `Bel` / `Pip` / `Wire`, all hanging off `Context`; only the latter changes per device.
+
 ## Constraints: a PCF for iCE40
 
 A PCF (physical constraints file) holds one constraint per line, simple enough to write by hand. Here is the constraint for this handbook's `and_or`:

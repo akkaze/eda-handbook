@@ -44,6 +44,18 @@ Placement is a global optimization problem: shorter connections between cells me
 
 Routing is closer to graph search: build a capacity-annotated graph of interconnect resources and search a path for each net. iCE40 ships two routers; `--router router2` is a different algorithm that sometimes does better on congested designs, at the cost of runtime.
 
+In nextpnr that graph lives in two places: flat POD tables on the architecture side, per-pip availability checks on the search side.
+
+<figure markdown>
+  ![Bel / Pip / Wire encoding and router1's conflict handling](../../assets/figures/nextpnr/nextpnr-03-bel-pip-wire.webp)
+  <figcaption markdown="1">A logical port lands on a tile wire through `wires[]`, pips form the directed interconnect, and conflict decisions belong to the architecture code.</figcaption>
+</figure>
+
+- Architecture side (chipdb): `BelInfoPOD` holds `name` / `type` / `bel_bucket` / `ports[]` / `wires[]` / `site` / `category`; `PipInfoPOD` holds `src_index` / `dst_index` / `site` / `bel` / `pseudo_cell_wires`; `TileWireInfoPOD` holds `pips_uphill` / `pips_downhill` / `bel_pins`.
+- Logic to physics: BEL port `p` reaches tile wire `i` through `wires[p]`; a pip is a directed connection (`src=i, dst=j`) and `bel_pins` is the reverse index.
+- Search side (router1): A\* wavefront expansion, where every candidate pip must pass `checkPipAvail(pip)`; `switches_locked[switch_index]` handles several nets contending for the same configuration bit.
+- Conflict rules are defined entirely by architecture code (`FLAG_ROUTETHRU`, `bel_carry` constraints); when a pip is unavailable the router calls `getConflictingPipNet(pip) → ripup_net`, so the core never hard-codes physical conflict logic.
+
 <figure markdown>
   ![The FPGA flow](../../assets/figures/fig-flow-fpga.svg)
   <figcaption markdown="1">After one run you can map the log back onto this figure: every Info section you saw is one box.</figcaption>

@@ -16,6 +16,19 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
   <figcaption markdown="1">表格的每一格对应一对 (输入转换时间, 输出负载)，查表就是 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$；落在格点之间时用双线性插值，先沿一个方向插两次、再沿另一个方向插一次。底注两点：输入转换越慢、负载越大，延迟越大；用一条线性公式代替这张表，会系统性地低估慢路径。</figcaption>
 </figure>
 
+「查表出延迟」的前提是时序图里根本没有几何：物理引脚留在 OpenDB，时序分析只认库与寄生。
+
+<figure markdown>
+  ![时序图与物理引脚的剥离](../../assets/figures/sta/timing-model-08-graph-network.webp)
+  <figcaption markdown="1">Vertex 与 Edge 不持有几何，物理细节留在 `Network` 适配器背后。</figcaption>
+</figure>
+
+- **物理世界（OpenDB）**：`dbITerm` 是实例引脚，下面挂 `dbMTerm` / `dbMPin` 的几何形状，时序图看不到它们。
+- **`Network` 适配器**：用 `vertexIndex(Pin*)` 把物理引脚映射成顶点编号，再往上提供 `vertexIndex(Cell)` 与 `childIterator()`；换一种网表实现只要重写这个适配器。
+- **时序图**：`Vertex` 只有「pin 指针 + `paths[]` + `slews[]`」，`Edge` 只有「from / to + `TimingArcSet`」，`TimingArc` 只有 `from_rf` / `to_rf` / `sense`——都不含坐标。
+- **搜索与延迟**：前向 leveled BFS 传播到达时间；`findDelays` 按 `(scene, min/max)` 并行 BFS 查 Liberty / SPEF；`deratedDelay` 再按 Tag 的 `dcalc_ap` 读 `arcDelay`。
+- 所以延迟计算只查 Liberty 与 SPEF，不查物理几何——几何只在寄生提取阶段被压缩成 RC。
+
 ## 实测：这些数到底多大
 
 <figure markdown>

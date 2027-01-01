@@ -68,6 +68,32 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 
 器件知识的唯一来源是 `Arch`，四个阶段只读不改——这也是这套后端能把「器件支持」和「算法」解耦的原因。
 
+### 核心与插件之间的契约
+
+「解耦」在 nextpnr 里是一条 C++ 继承链加一组纯虚函数：核心只按 `ArchAPI` 调用，插件负责实现；换器件改的是实现，不是核心。
+
+<figure markdown>
+  ![ArchAPI：核心只认契约，各家架构自行实现](../../assets/figures/nextpnr/nextpnr-01-archapi-contract.webp)
+  <figcaption markdown="1">左侧核心只认 `ArchAPI` 这组纯虚接口，右侧三家架构各自实现后注册回核心。</figcaption>
+</figure>
+
+- 核心侧：`BaseCtx` 装 cells / nets 两张表，Pack、Placer、Router 都通过 `ArchAPI` 问「这个 BEL 叫什么、这条 Pip 能不能用、pack / place / route 怎么做」。
+- 契约侧：`getBelByName()`、`getPipByName()`、`checkBelAvail()`、`checkPipAvail()` 加 pack / place / route 三个入口；`BaseArch` 给出默认实现，可选继承。
+- 插件侧：ICE40（`IceArch` / `IceBel` / `IcePip`）、ECP5（`Ecp5Arch` / `Ecp5Bel`）、UltraScale+（`UltraScaleArch` / `BelBucket`），各自再实现一遍 pack / place / route。
+- 两侧用 `IdString` 这种轻量 ID 对齐名字；新增一款 FPGA 只要实现这组接口，核心代码不改。
+
+再往下一层看，核心的数据结构本身也是分层继承的：网表容器在最底，架构特化在中间，最终类型在最上。
+
+<figure markdown>
+  ![继承链与 ArchAPI 的双重契约](../../assets/figures/nextpnr/nextpnr-02-inheritance.webp)
+  <figcaption markdown="1">`BaseCtx → Arch → Context` 是继承链，`ArchAPI → BaseArch` 是旁挂的纯虚契约。</figcaption>
+</figure>
+
+- `BaseCtx` 只管网表：`cells: map<IdString, unique_ptr<CellInfo>>` 与 `nets: map<IdString, unique_ptr<NetInfo>>`。
+- `Arch<ArchRanges>` 在它上面加 `pack()` / `place()` / `route()` 与四个合法性检查，是架构特化层；`Context` 是最终类型，也是工具主流程拿到的入口。
+- `ArchAPI` 是纯虚接口，`BaseArch` 提供默认实现：架构插件可以自己实现契约，也可以继承默认实现，两条路都合法。
+- 网表侧 `CellInfo` / `NetInfo`（`ports` 用 `PortRef` 指回器件端口）与器件侧 `Bel` / `Pip` / `Wire` 都挂在 `Context` 上，换个器件只换后者。
+
 ## 约束文件：iCE40 的 PCF
 
 PCF（physical constraints file）每行一条约束，语法简单到可以手写。下面是全书那个 `and_or` 的约束：
