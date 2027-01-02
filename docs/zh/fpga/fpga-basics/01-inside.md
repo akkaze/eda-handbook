@@ -21,18 +21,18 @@ FPGA（field-programmable gate array，现场可编程门阵列）的结构可�
 | 查找表（lookup table，LUT） | 4 输入或 6 输入，本质是一小块 SRAM | 任意组合函数，替代与或非门 |
 | 触发器（flip-flop，FF） | D 触发器，通常紧邻 LUT | 时序单元，构成寄存器 |
 | 进位链（carry chain） | 块与块之间的专用快速进位通路 | 加法器、计数器、比较器的加速器 |
-| 块 RAM（block RAM，BRAM） | 每块几 kbit 的双端口 SRAM | 缓冲、FIFO、大查找表 |
+| 块 RAM（block RAM，BRAM） | 每块几 kbit 的双端口 SRAM | 缓冲、FIFO（first-in first-out，先进先出队列）、大查找表 |
 | DSP 块（digital signal processing block） | 乘法器 + 累加器 | 滤波、矩阵运算 |
 | IO 块（I/O block） | 支持多种电平标准的双向引脚 | 与板卡和外部器件接口 |
 | 可配置互连（configurable interconnect） | 分段导线 + 开关盒（switch box） | 把上面这些资源按需要连起来 |
 
-LUT 和 FF 在物理上通常被做成一对，称为**逻辑单元（logic cell，LC）**：一个 4 输入 LUT 后面挂一个可选的 D 触发器。以 iCE40 HX8K 为例，7680 个这样的逻辑单元、32 块 BRAM、外加若干 PLL，就构成了整个器件。数字以器件手册为准，不同封装只影响引脚数。
+LUT 和 FF 在物理上通常被做成一对，称为**逻辑单元（logic cell，LC）**：一个 4 输入 LUT 后面挂一个可选的 D 触发器。以 iCE40（Lattice 的低功耗 FPGA 系列）HX8K 为例，7680 个这样的逻辑单元、32 块 BRAM、外加若干 PLL（phase-locked loop，锁相环：把时钟倍频或分频），就构成了整个器件。数字以器件手册为准，不同封装只影响引脚数。
 
 真正让 FPGA 与 ASIC 分道扬镳的是**互连**。ASIC 的连线是固定的金属；FPGA 的每个交叉点上都有一组传输门或 SRAM 单元，配置位为 1 就导通、为 0 就断开。所谓“给 FPGA 下载程序”，本质上就是把一张配置表写进这几十万到几百万个开关里。
 
 ### 一个 tile 里有什么
 
-FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫一个 **tile**。tile 里放什么由它的类型决定：CLB、IO、BRAM、DSP 各自是不同"房间"。reticle 把这个层次归纳成四个名词：BEL（基本逻辑单元）、Tile（容器）、Pip（可编程开关）、RTBS（比特流容器）。
+FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫一个 **tile**。tile 里放什么由它的类型决定：CLB（configurable logic block，可配置逻辑块）、IO、BRAM、DSP 各自是不同"房间"。reticle 把这个层次归纳成四个名词：BEL（basic logic element，基本逻辑单元：tile 内能放一个原语的槽位）、Tile（容器）、Pip（programmable interconnect point，可编程互连点）、RTBS（比特流容器）。
 
 <figure markdown>
   ![BEL、Tile、Pip、RTBS 四个名词](../../assets/figures/reticle/reticle-03-four-nouns.webp)
@@ -56,7 +56,7 @@ FPGA 的版图不是一整块，而是被切成规则的矩形，每个矩形叫
 </figure>
 
 - track_A 进 tile 后先经过一个 PIP（蓝色小方块，可编程开关），再接 LUT4 的输入。
-- LUT4 的输出经内部 wire <code>n</code> 进 DFF，DFF 的 q 再经第二个 PIP 回到 track_Y。
+- LUT4 的输出经内部 wire <code>n</code> 进 DFF（D flip-flop，D 触发器），DFF 的 q 再经第二个 PIP 回到 track_Y。
 
 - track_B/C/D 直接进 LUT 的另外三个输入，clk 走专用网络。
 - LUT 和 DFF 合起来是一个 BEL；两个 PIP 决定这个 tile 的布线可能性，它们的状态就是你的比特流里那几位。
@@ -120,10 +120,10 @@ $$
 - `.asc` 是文本形式，一行对应一组配置位，人可以读；
 - `.bin` / `.bit` 是打包后的二进制，工具直接写进芯片。
 
-开源流程能跑通 FPGA，前提是知道这个格式。iCE40 系列之所以是开源工具链里最成熟的目标，正是因为 Project IceStorm 项目用大量实验把它的比特流逆向清楚，并以数据库形式公开；ECP5 对应的项目叫 Project Trellis。没有这份逆向工作，Yosys 与 nextpnr 再准也算不出该往哪个位上写 1。
+开源流程能跑通 FPGA，前提是知道这个格式。iCE40 系列之所以是开源工具链里最成熟的目标，正是因为 Project IceStorm 项目用大量实验把它的比特流逆向清楚，并以数据库形式公开；ECP5（Lattice 的中端 FPGA 系列）对应的项目叫 Project Trellis。没有这份逆向工作，Yosys（开源 HDL 综合器）与 nextpnr（开源 FPGA 布局布线器）再准也算不出该往哪个位上写 1。
 
 !!! note "为什么 FPGA 的开源比 ASIC 更难"
-    ASIC 的中间格式（网表、DEF、GDS）都有公开标准，各家工具能互读。FPGA 的比特流格式是厂商私有的二进制约定，没有文档。所以开源 FPGA 流程的第一步不是写算法，而是“猜格式”——这也是为什么开源支持集中在少数几个被逆向干净的器件族上。
+    ASIC 的中间格式（网表、DEF（design exchange format，布局布线的物理数据库）、GDS（版图几何））都有公开标准，各家工具能互读。FPGA 的比特流格式是厂商私有的二进制约定，没有文档。所以开源 FPGA 流程的第一步不是写算法，而是“猜格式”——这也是为什么开源支持集中在少数几个被逆向干净的器件族上。
 
 ## ASIC 与 FPGA 的对比
 

@@ -7,7 +7,7 @@ description: "物理实现这一组词条：floorplan 与利用率、HPWL、合�
 
 这一组词都出现在「把网表放成几何」的过程中，顺序大致是 floorplan → 布局 → 合法化 → CTS → 布线；每个词条仍然按「是什么 → 公式 → 图 → 坑」四段写。
 
-同一张版图在四个尺度上被讨论：分区、GCell 网格、层剖面，以及回到 DRV 的反馈。
+同一张版图在四个尺度上被讨论：分区、GCell（global routing cell，全局布线的网格单元）网格、层剖面，以及回到 DRV（design rule violation，设计规则违例）的反馈。
 
 <figure markdown>
   ![芯片物理结构的四级尺度](../assets/figures/concepts/phys-01-four-scales.webp)
@@ -94,7 +94,7 @@ $$
 
 ### CTS、skew 与 latency
 
-**是什么**：时钟要送到每个触发器，且尽量同时到达。CTS 插入 buffer 构成时钟树；skew 是最早与最晚到达之差，latency 是从时钟源到叶子的总延迟。
+**是什么**：时钟要送到每个触发器，且尽量同时到达。CTS（clock tree synthesis，时钟树综合）插入 buffer 构成时钟树；skew 是最早与最晚到达之差，latency 是从时钟源到叶子的总延迟。
 
 **公式**：
 
@@ -146,10 +146,10 @@ $$
   <figcaption markdown="1">同一个问题、五种回答，区别在于物理约束在何处编码、又在何时被读取。</figcaption>
 </figure>
 
-- **nextpnr**：规则下放给架构代码。物理结构是 POD 扁平表（`Bel` / `Pip` / `Wire` 索引），逻辑→物理是 BEL 端口 → `wires[]` → tile wire，搜索时逐 pip 调 `checkPipAvail`。
+- **nextpnr**：规则下放给架构代码。物理结构是 POD（plain old data，扁平纯数据）表（`Bel` / `Pip` / `Wire` 索引），逻辑→物理是 BEL 端口 → `wires[]` → tile wire，搜索时逐 pip 调 `checkPipAvail`。
 - **TritonRoute**：规则编码为网格代价。物理结构是 3D 网格加 GCell 边界 pin，边代价是 $\text{base} + \text{DRC} + \text{Shape} + \text{Marker}$。
 - **OpenDB**：物理存在建模成可查询的库。分页表对象加 `dbBox` / `dbSBox` 几何基元，逻辑→物理是 `dbMTerm` / `dbMPin` → `dbITerm`（实例）。
-- **OpenSTA**：刻意剥离物理细节。Vertex / Edge 不含几何，靠 `vertexIndex` 把引脚映射成顶点，延迟只查 Liberty 与 SPEF。
+- **OpenSTA**（开源静态时序分析器）：刻意剥离物理细节。Vertex / Edge 不含几何，靠 `vertexIndex` 把引脚映射成顶点，延迟只查 Liberty 与 SPEF（standard parasitic exchange format，寄生 RC 文件）。
 - **TritonCTS**：物化推迟到构建之后。逻辑时钟树一次性写入 `dbInst` / `dbNet`，构建期只做合法性检查，物化后再做延迟平衡。
 
 ## 下一步

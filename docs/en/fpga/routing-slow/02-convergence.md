@@ -84,9 +84,8 @@ Join the whole pipeline into one closed loop and placement and routing are not o
   <figcaption markdown="1">pack → place → route → timing closure, looping back.</figcaption>
 </figure>
 
-- pack pushes fine-grained cells into BELs; place runs annealing-style placement whose cost includes wirelength and timing.
-- route is the negotiated loop that rips up and re-routes while resources conflict.
-- `timing_closure` computes slack; if closure is not met, timing feedback sends the design back to placement and routing.
+- pack pushes fine-grained cells into BELs; place runs annealing-style placement whose cost includes wirelength and timing. route is the negotiated loop that rips up and re-routes while resources conflict.
+- `timing_closure` computes slack; if closure (timing closure, getting every path's slack non-negative) is not met, timing feedback sends the design back to placement and routing.
 
 - All four stages share the same architecture data (the grid and TileTypes in `.arch`), so every step can compute real delay and occupancy.
 
@@ -99,7 +98,7 @@ Drawn as a pipeline, the same loop shows what each stage produces:
 
 - Placement: analytic → simulated annealing → threshold-accepting refinement, giving every cell a coordinate $(x,y)$.
 - Routing: the negotiated congestion loop (A\* plus rip-up and re-route), giving each net its resource path.
-- Timing: extraction and STA, computing every path's slack and marking the critical ones.
+- Timing: extraction and STA (static timing analysis), computing every path's slack (the timing margin, required − arrival) and marking the critical ones.
 
 - If slack is negative, timing feedback sends the design back to placement and routing for another pass, and only then are the bitstream and reports emitted.
 

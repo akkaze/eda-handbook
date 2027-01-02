@@ -25,12 +25,12 @@ description: "布线为什么是组合优化难题：全局与详细两层分工
 
 - 红色回环是 rip-up & reroute：违例的网被拆掉重布，直到收敛。
 
-- **全局布线（global routing）**：把 core 切成 gcell，只决定每条网穿过哪些 gcell、进出哪个边。此时还不知道精确坐标，但能算出每格的用量与容量，从而做拥塞控制。它决定了详细布线有没有解。
+- **全局布线（global routing）**：把 core 切成 gcell（grid cell，把芯片核心区切成的小方格，容量与拥塞都以格为单位统计），只决定每条网穿过哪些 gcell、进出哪个边。此时还不知道精确坐标，但能算出每格的用量与容量（usage / capacity，这一格已用掉与最多可用的走线数），从而做拥塞控制。它决定了详细布线有没有解。
 - **详细布线（detailed routing）**：在每层的 track 网格上落具体坐标，处理间距、通孔、层间对齐与所有 DRC 规则。它才是真正「画线」的一步。
 
 $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
-全局布线把上面这个约束尽量满足；满足不了的格子就是溢出（overflow），会在报告里标成热点。
+全局布线把上面这个约束尽量满足；满足不了的格子就是溢出（overflow，需求超过容量，详细布线到这里大概率布不通），会在报告里标成热点。
 
 布线真正要跑的是五步，全局与详细只是其中相邻的两步。
 
@@ -39,7 +39,7 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
   <figcaption markdown="1">五步</figcaption>
 </figure>
 
-- 布线前准备（读 DEF、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。
+- 布线前准备（读 DEF（design exchange format，记录单元位置与布线几何的数据格式）、工艺文件、时序约束，建立网格与资源图）→ 全局布线（在网格上规划大致路径）→ 详细布线（分配具体轨道与通孔）→ 修间距与短路（局部改道或换层）→ 布线后优化（压缩线长、修时序）。
 
 - 下面一行是这张图的要点：相邻两步之间都会来回迭代，实际不是单向流水线。
 
@@ -86,7 +86,7 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
   <figcaption markdown="1">一根网线 = 一个驱动端与它所有负载端共用的电气连接。</figcaption>
 </figure>
 
-- 左图例子里 A 驱动 B、C，算一根（net1，fanout=2）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。
+- 左图例子里 A 驱动 B、C，算一根（net1，$\text{fanout}=2$）；D 驱动 FF，算一根（net2）；跨模块那段是 net3。
 - 底部写明口径：网线数按连接关系统计，与引脚数不同，同一信号的多个负载仍算同一根网线。
 
 <figure markdown>
@@ -94,7 +94,7 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
   <figcaption markdown="1">网线数用 $\text{N\_net}=\text{引脚总数}-\text{驱动端重复计数}$ 算，例子里 4 个引脚、3 个连接关系，所以是 3 根网线。</figcaption>
 </figure>
 
-- 右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树与协商拥塞去分配资源。
+- 右侧按 fanout 统计的分布（图中数值为示例，不是实测数据）说明大多数网线只驱动一两个负载、平均 fanout 很小；而高 fanout 的少数网线最需要 Steiner 树（Steiner tree，允许在引脚之外插入分支点、使总线长最短的连线树）与协商拥塞去分配资源。
 
 <figure markdown>
   ![布线区域：层、轨道与通孔](../../assets/figures/routing/route-layers-01-track-via.webp)
@@ -112,7 +112,7 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 - **凹口与端头（notch / end-of-line）**：同一形状上的小缺口、线端到线端的距离各有单独阈值；
 - **通孔相关（via enclosure / cut spacing）**：金属必须比通孔四周多包一圈，通孔之间也要间距。
 
-这些规则以表格形式写在 tech LEF 的分层定义里。布线器每落一段线都要查表，这也是详细布线比全局布线慢两三个数量级的原因。
+这些规则以表格形式写在 tech LEF（library exchange format，工艺与单元的抽象描述文件，含各层规则与阻挡区）的分层定义里。布线器每落一段线都要查表，这也是详细布线比全局布线慢两三个数量级的原因。
 
 ## 容量的算术
 
@@ -120,7 +120,7 @@ $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
 $$\mathrm{capacity}(g)\approx\sum_{l\in \text{layers}} \mathrm{usable\_tracks}(g,l)$$
 
-`usable` 要去掉被电源网格（PDN）、macro 阻挡区（OBS）、以及已有布线占掉的部分。所以 PDN 铺得越粗，信号可用的容量越少——这也是 floorplan 阶段就要把 PDN 定下来的原因之一。
+`usable` 要去掉被电源网格（PDN，power distribution network，供电的金属网格）、macro 阻挡区（OBS，obstruction，macro 内部不许布线的区域）、以及已有布线占掉的部分。所以 PDN 铺得越粗，信号可用的容量越少——这也是 floorplan 阶段就要把 PDN 定下来的原因之一。
 
 ## 真实工具眼里的物理结构
 

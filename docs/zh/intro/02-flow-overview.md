@@ -13,12 +13,12 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 
 | 阶段 | 输入 | 输出文件 | 典型开源工具 | 失败时会怎样 |
 |---|---|---|---|---|
-| 1. 设计输入（RTL） | 规格、人的意图 | `and_or.v` | 编辑器 + Verilator lint | 不可综合的写法，综合器直接报错 |
-| 2. 仿真与验证 | RTL + testbench | 波形 `.vcd`、日志 | Icarus Verilog、Verilator、GTKWave | 功能不对；波形能看见，但流程走不下去 |
-| 3. 逻辑综合 | RTL + `.sdc` + `.lib` | `1_synth.v`、`.json` | Yosys | 面积超预算，或时序粗估已经不满足 |
-| 4. 布局规划与供电 | 网表 + `.lef` + 面积目标 | `2_floorplan.def` | OpenROAD | 利用率过高、宏单元放不下、电源网络不够 |
+| 1. 设计输入（RTL） | 规格、人的意图 | `and_or.v` | 编辑器 + Verilator lint（静态检查：不跑仿真，只按代码形状挑可疑写法） | 不可综合的写法，综合器直接报错 |
+| 2. 仿真与验证 | RTL + testbench（测试平台：产生时钟与激励、并检查输出的仿真外壳） | 波形 `.vcd`、日志 | Icarus Verilog、Verilator、GTKWave | 功能不对；波形能看见，但流程走不下去 |
+| 3. 逻辑综合 | RTL + `.sdc`（Synopsys design constraints，时序约束文件）+ `.lib` | `1_synth.v`、`.json` | Yosys | 面积超预算，或时序粗估已经不满足 |
+| 4. 布局规划与供电 | 网表 + `.lef` + 面积目标 | `2_floorplan.def` | OpenROAD | 利用率过高、宏单元（macro，预先做好的固定尺寸大块，如 SRAM 与模拟 IP）放不下、电源网络不够 |
 | 5. 布局 | `2_floorplan.def` | `3_place.def` | OpenROAD | 局部密度爆掉、拥塞，时序开始恶化 |
-| 6. 时钟树综合与 STA | `3_place.def` | `4_cts.def`、时序报告 | OpenROAD（TritonCTS）、OpenSTA | setup / hold 违例，skew 压不下来 |
+| 6. 时钟树综合（CTS，clock tree synthesis，把时钟分发到所有触发器并平衡到达时间）与 STA（static timing analysis，静态时序分析：不跑仿真，只按路径算延迟够不够） | `3_place.def` | `4_cts.def`、时序报告 | OpenROAD（TritonCTS）、OpenSTA | setup / hold 违例，skew（时钟偏斜，同一时钟到达不同触发器的时间差）压不下来 |
 | 7. 布线 | `4_cts.def` | `5_route.def` | OpenROAD（FastRoute / TritonRoute） | DRC 违例、天线违例、串扰 |
 | 8. 签核 | `5_route.def` + `.spef` | `6_final.gds`、签核报告 | OpenSTA、KLayout、Magic + Netgen | DRC / LVS 不过，芯片造出来是废的 |
 
@@ -27,7 +27,7 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 
 ## FPGA：同一条前端，另一个后端
 
-把第 3 行之后的阶段换掉，就是 FPGA 的流程。综合之后不再映射到标准单元，而是映射到查找表（LUT）和触发器，布线则在厂商预定义的互连资源上做，最终产物不是版图而是比特流（bitstream）：
+把第 3 行之后的阶段换掉，就是 FPGA（field-programmable gate array，可反复烧写的可编程逻辑芯片）的流程。综合之后不再映射到标准单元，而是映射到查找表（LUT，lookup table，用一小块存储实现任意几输入逻辑的组合单元）和触发器，布线则在厂商预定义的互连资源上做，最终产物不是版图而是比特流（bitstream，决定 FPGA 内部互连与逻辑的配置数据）：
 
 <figure markdown>
   ![FPGA 流程](../assets/figures/fig-flow-fpga.svg)
@@ -36,7 +36,7 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 
 两条路径的差别可以概括成三句：
 
-1. **后端目标不同**：ASIC 要把网表变成几何（矩形、层、通孔），FPGA 要把网表变成配置位。
+1. **后端目标不同**：ASIC（application-specific integrated circuit，专用集成电路）要把网表变成几何（矩形、层、通孔），FPGA 要把网表变成配置位。
 2. **签核内容不同**：ASIC 有 DRC / LVS / RCX 这些「能不能造」的检查，FPGA 没有；但 FPGA 要检查资源占用和布线可达性。
 3. **修改代价不同**：ASIC 改一次要重做掩模，FPGA 改一次是重新下载比特流。这也是为什么原型验证总是先在 FPGA 上跑。
 
@@ -50,8 +50,8 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 </figure>
 
 - **设计数据**：`.v` / `.sv` 是人写的，`.sdc` / `.xdc` 是约束，`.v` / `.blif` / `.json` 是网表——同一个扩展名 `.v` 在前后两端含义不同，一个是 RTL，一个是门级。
-- **库**：`.lib`（Liberty）给时序和功耗模型，`.lef` 给单元的物理轮廓和引脚位置。综合只要前者，布局布线两者都要。
-- **物理**：`.def` 是布局布线过程中的「版图数据库」，`.spef` 是提取出来的寄生 RC，`.gds` 才是最终几何。
+- **库**：`.lib`（Liberty）给时序和功耗模型，`.lef`（library exchange format）给单元的物理轮廓和引脚位置。综合只要前者，布局布线两者都要。
+- **物理**：`.def`（design exchange format）是布局布线过程中的「版图数据库」，`.spef`（standard parasitic exchange format）是提取出来的寄生 RC，`.gds` 才是最终几何。
 
 !!! warning "最常见的低级错误：文件版本对不上"
     用 A 版本的综合网表配上 B 版本的约束，工具通常不会报错，只会给你一份看起来正常、实际上错的时序报告。每换一次网表，确认约束和库也一起换了——这是排查「数字不对」时的第一件事。
@@ -68,7 +68,7 @@ description: 七个阶段各自的输入、输出文件与典型工具，三条�
 | 返工回路 | 触发信号 | 通常怎么修 |
 |---|---|---|
 | ① 综合 ↔ 布局 | 布局后 WNS 突然恶化；综合阶段对线长的估计太乐观 | 回综合改约束或策略，调单元尺寸，必要时改 RTL 结构 |
-| ② 布线 ↔ 布局 | 布线器绕不出来，报拥塞或大量 DRC 违例 | 回布局降利用率、给宏单元加 halo、调整引脚与宏单元位置 |
+| ② 布线 ↔ 布局 | 布线器绕不出来，报拥塞或大量 DRC 违例 | 回布局降利用率、给宏单元加 halo（光晕，宏单元周围预留的最小净空，防止线靠太近产生间距违规）、调整引脚与宏单元位置 |
 | ③ 签核 ↔ 布局（含 CTS） | 提取真实 RC 后时序明显变差，签核视角比布线内建估计更悲观 | 重做 CTS 或布局，或回头放松/修正约束 |
 
 三条回路有共同点：**都是「信息在后期才变准」造成的**。综合阶段不知道真实线长，布局阶段不知道真实布线拓扑，布线阶段不知道真实寄生参数。所以流程不是「一步步逼近正确」，而是「一步步用更贵、更准的模型替换便宜的估计」，每替换一次，就可能要回头重做。
@@ -120,7 +120,7 @@ make help
 
 - 上游工具只写 OpenDB、下游工具只从 OpenDB 读，工具之间不直接通信；`make` 在 `results/` 里留下的 `.def` 是给外部工具与留档用的，不是工具间传递的唯一通道。
 - `dbDatabase` 是唯一被共享的对象，每个工具类只有一个实例，状态封在实例里，不设全局静态状态。
-- 外部输入只有四类：LEF/DEF、Liberty、SDC、Verilog；Tcl 与 Python 通过 SWIG 绑定直接操作数据库。
+- 外部输入只有四类：LEF/DEF、Liberty、SDC、Verilog；Tcl 与 Python 通过 SWIG（把 C++ 接口自动包成脚本语言可调用的工具）绑定直接操作数据库。
 - OpenDB 的存储是分页表：每页 128 个对象，句柄是 32 位 `dbId`（高 7 位页号、低 25 位页内索引），存盘再加载后 ID 不变。
 
 ## 三条推荐路径

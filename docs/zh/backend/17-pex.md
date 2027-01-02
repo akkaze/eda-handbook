@@ -7,7 +7,7 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 
 综合 → 布局 → CTS → 布线 → **寄生提取** → 签核 STA / 功耗 / SI / EM-IR。
 
-寄生提取（parasitic extraction，PEX，也写作 RCX）做的就是这一格：把版图几何翻译成电路。输入是几何（DEF 或 GDSII 加工艺文件），输出是电学模型（SPEF / DSPF，必要时再转成 SDF 给门级仿真）。它不移动任何图形，也不优化任何路径——**只翻译几何，不做优化**。
+寄生提取（parasitic extraction，PEX，也写作 RCX）做的就是这一格：把版图几何翻译成电路。输入是几何（DEF（design exchange format，布局布线后的几何数据库）或 GDSII 加工艺文件），输出是电学模型（SPEF / DSPF，后者是带详细节点层次的寄生格式，必要时再转成 SDF（standard delay format，把延时反标进门级仿真的格式）给门级仿真）。它不移动任何图形，也不优化任何路径——**只翻译几何，不做优化**。
 
 ## 在流程里的位置
 
@@ -41,7 +41,7 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 | --- | --- | --- |
 | 布局前 | wireload 模型或统计估算（按扇出折算线长与电容） | 早期可行性、时序预算 |
 | 布局后、布线前 | 虚拟布线（virtual route）估算 | 快速 STA，判断方向对不对 |
-| CTS 后 | 时钟网专项提取 | 算 skew 与整棵树延时 |
+| CTS 后 | 时钟网专项提取 | 算 skew（同一个时钟到达不同寄存器的时差）与整棵树延时 |
 | 详细布线后 | 全三维场求解（或分层查表 + 场求解校正） | 签核 STA、功耗、串扰、EM-IR |
 | metal fill 后 | 重新提取 | 填充图形改变电容，必须重算 |
 | 封装 / 板级 | 封装 RLC 模型 | 系统级 SI |
@@ -69,7 +69,7 @@ $$t_d \approx \sum_i R_i \cdot \sum_{j\ge i} C_j$$
   <figcaption markdown="1">左</figcaption>
 </figure>
 
-- 金属层堆叠——M1 往上越厚，层间是 ILD，最底下是 Si 衬底，换层就是用不同的 $\rho$ 与单位电容；右：同一层的两根线，电阻只由线宽 $W$ 与厚度 $T$ 决定，对地电容由到上下层的距离 $H$ 决定，耦合电容由线间距 $S$ 决定。
+- 金属层堆叠——M1 往上越厚，层间是 ILD（inter-layer dielectric，层间介质），最底下是 Si 衬底，换层就是用不同的 $\rho$ 与单位电容；右：同一层的两根线，电阻只由线宽 $W$ 与厚度 $T$ 决定，对地电容由到上下层的距离 $H$ 决定，耦合电容由线间距 $S$ 决定。
 
 - 提取要做的事，就是把版图上量到的这几个数代进上面的式子。
 
@@ -95,7 +95,7 @@ DRC、LVS、PEX 读的是同一份几何——同一个 GDSII、同一套层定�
 
 ### DRC 查的是几何合法性
 
-规则不是一条，而是一组，按 PDK 分档。最常见的四类，判据各不相同：
+规则不是一条，而是一组，按 PDK（process design kit，工艺厂给的设计套件）分档。最常见的四类，判据各不相同：
 
 $$W \ge W_{\min}, \qquad S \ge S_{\min}, \qquad A \ge A_{\min}$$
 
@@ -115,7 +115,7 @@ $$AR = \frac{A_{\text{metal}}}{A_{\text{gate}}} \le AR_{\max}$$
 
 ### LVS 查的是连接一致性
 
-LVS 做两件事：先从 GDS 里**抽**出器件和它们的连接关系（这一步和 PEX 共享几何解析，但只保留拓扑），形成一份「版图网表」；再把它和原始网表（CDL / SPICE，来自综合后的门级网表）**比**。
+LVS 做两件事：先从 GDS 里**抽**出器件和它们的连接关系（这一步和 PEX 共享几何解析，但只保留拓扑），形成一份「版图网表」；再把它和原始网表（CDL（circuit description language，网表的文本格式）/ SPICE，来自综合后的门级网表）**比**。
 
 比不是比字符串，是比两张图的等价性：器件集合是否一一对应（类型、$W/L$、并联个数 $m$），网与网的对应关系是否同构。失败报告只有三类：
 
@@ -140,7 +140,7 @@ LVS 做两件事：先从 GDS 里**抽**出器件和它们的连接关系（这�
 三者是三条独立的证据，谁也不能顶替谁：DRC 过了不代表连对了，LVS 过了不代表 RC 准，RC 准了也不代表这些形状造得出来。签核要求三份证据同时成立，而且**针对同一版 GDS**——这也是 ECO 之后三样必须一起重跑的原因。
 
 !!! note "参考项目：RustEDA 里这三件事各是一个模块"
-    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 是一个纯 Rust 的 RTL → GDS 开源套件，把这三步拆成了独立模块：RustDRC（GDS / OASIS → 违例）、RustLVS（GDS 对 CDL / SPICE 的器件比对）、RustRCX（GDS → SPEF / SPICE）。它的规则口径值得记下来：同一份 PDK 的 DRC 不是一个数字，而是四类规则集的合集——IHP SG13G2 标准档共 148 条（main 103、antenna 28、density 15、latch-up 2），最大档 668 条；SKY130A 97 条；GF180MCU D 103 条。仓库自己也写明：这些条数只是 rule deck 的条目数，既不等于覆盖率，也不等于与代工厂 runset 的一致性。所以「DRC 通过」永远要带三个限定：哪个 PDK、哪一档、跑了哪些规则集。
+    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 是一个纯 Rust 的 RTL → GDS 开源套件，把这三步拆成了独立模块：RustDRC（GDS / OASIS → 违例）、RustLVS（GDS 对 CDL / SPICE 的器件比对）、RustRCX（GDS → SPEF / SPICE）。它的规则口径值得记下来：同一份 PDK 的 DRC 不是一个数字，而是四类规则集的合集——IHP SG13G2 标准档共 148 条（main 103、antenna 28、density 15、latch-up 2），最大档 668 条；SKY130A 97 条；GF180MCU D 103 条。仓库自己也写明：这些条数只是 rule deck（PDK 给的规则文件集）的条目数，既不等于覆盖率，也不等于与代工厂 runset 的一致性。所以「DRC 通过」永远要带三个限定：哪个 PDK、哪一档、跑了哪些规则集。
 
 <figure markdown>
   ![寄生提取：从版图几何到寄生网表](../assets/figures/pex/pex-01-geometry-to-rc.webp)
@@ -164,7 +164,7 @@ LVS 做两件事：先从 GDS 里**抽**出器件和它们的连接关系（这�
 
 ## FPGA 为什么没有 PEX
 
-FPGA 的布线资源在出厂时就固定下来了：哪条 pip 连哪个 switch box、这段走线有多少延迟，全部预先表征好，工具只查表。没有「每设计不同的几何」，也就没有几何需要翻译成 RC——时序分析直接读预表征的延迟表。
+FPGA 的布线资源在出厂时就固定下来了：哪条 pip（programmable interconnect point，FPGA 里可编程的连接点）连哪个 switch box、这段走线有多少延迟，全部预先表征好，工具只查表。没有「每设计不同的几何」，也就没有几何需要翻译成 RC——时序分析直接读预表征的延迟表。
 
 代价是精度由厂商决定、你无法干预：延迟表是典型值加保守余量，真实芯片上的偏差只能靠时序余量吸收。这条路径见 [4.1 FPGA 与 ASIC](../fpga/fpga-basics/01-inside.md)。
 

@@ -108,7 +108,7 @@ verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 
 ```
 
-大型项目里不会把 testbench 写成 Verilog，而是用 C++ 写 harness：`#include "Vand_or.h"`，每个周期 `dut->eval()`，直接读写 `dut->a`、`dut->q`。这就是 UVM 之外的另一条路，也是开源 CPU 项目（如香山、Vortex）的主力验证方式。
+大型项目里不会把 testbench 写成 Verilog，而是用 C++ 写 harness（外壳程序：每个周期调一次求值、直接读写被测设计的端口）：`#include "Vand_or.h"`，每个周期 `dut->eval()`，直接读写 `dut->a`、`dut->q`。这就是 UVM 之外的另一条路，也是开源 CPU 项目（如香山、Vortex）的主力验证方式。
 
 ## 验证方法学简表
 
@@ -122,7 +122,7 @@ verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 | 方法 | 做法 | 能发现 | 漏掉 |
 | --- | --- | --- | --- |
 | 定向测试 | 手写激励覆盖典型场景 | 你想到的场景里的功能错误 | 你没想到的组合 |
-| 随机激励 + 记分板 | 随机输入，参考模型算期望值并与 DUT 比对 | 深组合、边界情况、状态机死角 | 参考模型自身写错；没随到的区域 |
+| 随机激励 + 记分板 | 随机输入，参考模型算期望值并与 DUT（device under test，被测设计）比对 | 深组合、边界情况、状态机死角 | 参考模型自身写错；没随到的区域 |
 | 断言（SVA） | 把设计意图写成时序性质，运行中持续检查 | 违反协议与时序约定的**那一刻** | 没写进断言的意图 |
 | 覆盖率 | 行覆盖、翻转覆盖、功能覆盖统计 | 你还没测到的地方 | 覆盖率 100% 也不等于正确 |
 

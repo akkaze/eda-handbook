@@ -11,7 +11,7 @@ This group answers "is this layout the right circuit, and can it be built", and 
 
 ### DRC (design rule check)
 
-**What it is**: checking the layout against the foundry's geometric rules — minimum width, minimum spacing, enclosure, density, via rules. A clean DRC is a hard gate to tapeout.
+**What it is**: checking the layout against the foundry's geometric rules — minimum width, minimum spacing, enclosure, density, via rules. A clean DRC is a hard gate to tapeout (handing the layout to the foundry for fabrication).
 
 **Formula** (the shape of a spacing rule):
 
@@ -41,7 +41,7 @@ $$
 
 ### RCX and SPEF
 
-**What it is**: parasitic extraction computes resistance and capacitance from layout geometry and writes SPEF, which is annotated back into STA. This is the main reason signoff timing differs from in-flow PnR timing.
+**What it is**: RCX (RC extraction, parasitic extraction) computes resistance and capacitance from layout geometry and writes SPEF (standard parasitic exchange format), which is annotated back into STA (static timing analysis). This is the main reason signoff timing differs from in-flow PnR (place and route) timing.
 
 **Formula** (Elmore delay of a distributed RC line):
 
@@ -49,7 +49,7 @@ $$
 t_{Elmore} = \sum_i R_i \sum_{j \ge i} C_j
 $$
 
-**Where it bites**: extraction accuracy depends on layer and technology files. A wrong tech LEF or corner makes the SPEF wrong, and every timing conclusion after it worthless.
+**Where it bites**: extraction accuracy depends on layer and technology files. A wrong tech LEF (library exchange format, the layer and via rules) or corner makes the SPEF wrong, and every timing conclusion after it worthless.
 
 ### Two halves of power
 

@@ -5,7 +5,7 @@ description: Why standard cells share a row height and sit on a site grid, what 
 
 # Libraries, Standard Cells, and PDKs
 
-When synthesis finishes you hold a netlist: three `nand2`, one `inv`, one `dfxtp`. Those are still just names — no size, no delay, no pin location. What gives them a body is the cell library and the process design kit (PDK).
+When synthesis finishes you hold a netlist: three `nand2`, one `inv`, one `dfxtp`. Those are still just names — no size, no delay, no pin location. What gives them a body is the cell library and the process design kit (PDK — the foundry's bundle of process rules, device models, and cell libraries).
 
 This section contains no algorithms. It opens the files the back end actually reads, one at a time: what each file holds, and which step breaks without it.
 
@@ -70,23 +70,23 @@ cell (sky130_fd_sc_hd__nand2_1) {
 
 Middle rows are elided above and the numbers only show magnitude; a real `.lib` has a dozen timing groups per cell, one rise/fall pair per input-to-output arc.
 
-- **The NLDM table is 7×7**: rows are input transition, columns are output load, and values in between are interpolated linearly. This is the quantified form of "the same NAND is slower when it drives more".
+- **The NLDM (non-linear delay model: delay stored as a 2-D slew/load table and interpolated) table is 7×7**: rows are input transition, columns are output load, and values in between are interpolated linearly. This is the quantified form of "the same NAND is slower when it drives more".
 - **Constraint tables** live on flip-flops and latches: `rise_constraint` / `fall_constraint` give setup and hold times, again as 2-D tables.
 - **Power** comes in three parts: `internal_power` (internal charging while switching), switching power (computed from pin capacitance and toggle rate, not stored directly), and `cell_leakage_power` (static).
 
 !!! tip "Read the header before the numbers"
-    Opening an unfamiliar `.lib`, check the units of `index_1` / `index_2` (ns or ps, pF or fF) and the template name (`7x7`, `7x7x7`). Get the units wrong and every slack downstream is off by an order of magnitude.
+    Opening an unfamiliar `.lib`, check the units of `index_1` / `index_2` (ns or ps, pF or fF) and the template name (`7x7`, `7x7x7`). Get the units wrong and every slack (the timing margin, required minus arrival) downstream is off by an order of magnitude.
 
 ## LEF: the outline of a cell
 
 LEF (Library Exchange Format) describes geometry and process rules only, never logic. It comes in two flavours:
 
-- **tech LEF**: one file shared by the whole process. It names metal and cut layers, minimum width and spacing, via definitions, and the site and row definitions. The router's DRC rules mostly come from here.
+- **tech LEF**: one file shared by the whole process. It names metal and cut layers, minimum width and spacing, via definitions, and the site and row definitions. The router's DRC (design rule check: layer-by-layer verification that width, spacing, and enclosure are manufacturable) rules mostly come from here.
 - **cell LEF**: per-cell abstract view. Only `SIZE` (the boundary), `PIN` (each pin's shape and layer), and `OBS` (obstructions that cannot be routed through). No transistors, no diffusion, no wells.
 
-LEF alone is enough for place and route because every decision the tools make is available in the abstract: how much area the cell occupies, where its pins are, where wires may not go. Full layout detail is only needed for DRC, LVS, and parasitic extraction. The abstract compresses a full layout into a few dozen lines, which is how a placer can handle hundreds of thousands of cells in a minute.
+LEF alone is enough for place and route because every decision the tools make is available in the abstract: how much area the cell occupies, where its pins are, where wires may not go. Full layout detail is only needed for DRC, LVS (layout versus schematic, checking the layout against the netlist it came from), and parasitic extraction. The abstract compresses a full layout into a few dozen lines, which is how a placer can handle hundreds of thousands of cells in a minute.
 
-Once read in, what do those shapes look like inside a tool? Take OpenROAD's OpenDB: the library side defines shapes, the design side stores only coordinates and orientation, and geometry is reached indirectly through the master.
+Once read in, what do those shapes look like inside a tool? Take OpenROAD's OpenDB (OpenROAD's C++ design database, the object model every place-and-route step shares): the library side defines shapes, the design side stores only coordinates and orientation, and geometry is reached indirectly through the master.
 
 <figure markdown>
   ![OpenDB: a geometry object library with table storage](../assets/figures/libs/libs-06-opendb-objects.webp)
@@ -111,9 +111,9 @@ Once read in, what do those shapes look like inside a tool? Take OpenROAD's Open
 | `.sdc` | clock period, I/O delays, exceptions | you (or the synthesis script) | STA, CTS, routing optimisation |
 | `.lib` | timing and power models (Liberty) | PDK | STA, optimisers |
 | `.lef` | layer rules, cell abstracts | PDK | placement, routing |
-| `.def` | die boundary, rows, cell coordinates, pins, wires | place and route | routing, signoff |
-| `.spef` | extracted parasitic R/C | RCX | post-layout sim, signoff STA |
-| `.gds` | full layout geometry | export after routing | DRC, LVS, tapeout |
+| `.def` | die boundary, rows, cell coordinates, pins, wires — DEF, design exchange format, the geometry database after place and route | place and route | routing, signoff |
+| `.spef` | extracted parasitic R/C, i.e. SPEF (standard parasitic exchange format, one net's resistance and capacitance per line of text) | RCX (parasitic extraction) | post-layout sim, signoff STA |
+| `.gds` | full layout geometry | export after routing | DRC, LVS, tapeout (handing the final layout to the foundry) |
 
 <figure markdown>
   ![What GDS, PDK and LEF each hold](../assets/figures/libs/libs-03-gds-pdk-lef.webp)
@@ -157,7 +157,7 @@ $PDK_ROOT/sky130A/
   <figcaption markdown="1">Hand-drawing an SRAM means redrawing bit cells, decoding, precharge, sense amps and write drivers, and one parameter change restarts most of it — which is the problem a compiler solves.</figcaption>
 </figure>
 
-- Four pains of hand work: slow from scratch, area and speed fight each other, process traps (antenna, density, CMP), and a parameter change costs a full re-run.
+- Four pains of hand work: slow from scratch, area and speed fight each other, process traps (antenna, density, CMP — chemical mechanical polishing, which grinds the wafer flat and over- or under-polishes where metal density is uneven), and a parameter change costs a full re-run.
 - A compiler generates netlist and layout from depth, word width, port count and node, with DRC/LVS run once, reproducible and traceable from one script.
 - The output is still a hard macro: timing, power and physical verification still sign off; only "making it" turns from craft into a repeatable flow.
 
@@ -180,7 +180,7 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 
 A slow corner lowers $V_{DD}$ and raises $V_{th}$: the numerator shrinks, but the denominator shrinks faster because $V_{DD}-V_{th}$ moves closer to zero, so delay grows. A fast corner does the opposite. The exponent $\alpha$ comes from velocity saturation and is smaller for short-channel devices.
 
-So STA never runs a single corner: setup is checked at the slowest `ss`, hold at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](cts-sta/01-clock.md).
+So STA (static timing analysis: no stimulus, just delays accumulated along each path) never runs a single corner: setup (data must be stable before the edge) is checked at the slowest `ss`, hold (data must stay stable after it) at the fastest `ff`, and one design must pass all of them at once. That is the subject of [clock trees and timing analysis](cts-sta/01-clock.md).
 
 <figure markdown>
   ![Capabilities mapped one-to-one onto back-end steps](../assets/figures/flow/flow-04-capability-map.webp)
@@ -189,7 +189,7 @@ So STA never runs a single corner: setup is checked at the slowest `ss`, hold at
 
 - EDA algorithms → floorplan → placement → CTS → routing, turning a netlist into geometry.
 - Process and devices (PDK) → the cell library; abstract modelling (LEF) → the place-and-route interface.
-- Verification and signoff (DRC, LVS, STA, PEX) → signoff and GDSII handoff.
+- Verification and signoff (DRC, LVS, STA, and PEX — parasitic extraction, which turns layout geometry into RC) → signoff and GDSII handoff.
 
 ## Take a look
 ```bash

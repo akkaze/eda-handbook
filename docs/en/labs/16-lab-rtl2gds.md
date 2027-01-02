@@ -5,7 +5,7 @@ description: Create the project, simulate with iverilog, synthesize to sky130 wi
 
 # Lab 1: Four Lines of RTL to GDS
 
-This is the first complete lab in the handbook. The goal is small and hard-edged: take the four-line `and_or` all the way to GDSII, leaving an artifact you can see in the filesystem at every step. When you finish you own a netlist, a DEF, and a layout generated on your own machine, and Lab 2 will build directly on them.
+This is the first complete lab in the handbook. The goal is small and hard-edged: take the four-line `and_or` from RTL (register transfer level) all the way to GDSII (the layout geometry exchange format), leaving an artifact you can see in the filesystem at every step. When you finish you own a netlist, a DEF (design exchange format, the physical database after place and route), and a layout generated on your own machine, and Lab 2 will build directly on them.
 
 <figure markdown>
   ![RTL to netlist](../assets/figures/fig-rtl-to-netlist.svg)
@@ -126,7 +126,7 @@ Three options matter: `read_liberty -lib` tells Yosys which cells exist; `dfflib
 
 ## Step 4: place and route with OpenROAD
 
-First a minimal timing constraint containing only the clock:
+First a minimal timing constraint (an SDC file, Synopsys design constraints) containing only the clock:
 
 ```tcl
 # constraints.sdc
@@ -178,7 +178,7 @@ openroad lab.tcl
 
 The two `make_tracks` pitches and offsets come from the PDK's technology LEF (met1 is 0.34/0.17 and met2 is 0.46/0.23 in sky130); transcribing them by hand drifts from the PDK version, so the safest move is to copy the `make_tracks` script of the matching ORFS platform.
 
-Do not feel like writing Tcl? ORFS already wraps the whole chain in `make`:
+Do not feel like writing Tcl (the scripting language embedded in the tools)? ORFS already wraps the whole chain in `make`:
 
 ```bash
 # first prepare designs/sky130hd/and_or/{config.mk,constraint.sdc} and designs/src/and_or/and_or.v
@@ -197,7 +197,7 @@ klayout and_or.gds
 # an empty view is almost always a layer that is not ticked, or an empty file
 ```
 
-One thing must be said clearly: `write_gds` writes **this design's own geometry** — routing metal, vias, and the placement of cell instances. Device layers such as `nwell`, `poly`, and `diff` belong to the standard cells' own GDS; to see them you must merge `sky130_fd_sc_hd` cell GDS in, which is exactly what ORFS's `make gds` (a KLayout merge script) does.
+One thing must be said clearly: `write_gds` writes **this design's own geometry** — routing metal, vias, and the placement of cell instances. Device layers such as `nwell`, `poly`, and `diff` belong to the standard cells' own GDS; to see them you must merge `sky130_fd_sc_hd` cell GDS in, which is exactly what ORFS's `make gds` (a merge script for KLayout, the open-source layout viewer and editor) does.
 
 ```bash
 # ORFS route: merge the cell GDS first, then open
@@ -231,7 +231,7 @@ If the netlist count is 0, synthesis did not flatten the module: check that the 
 | `link_design` reports undefined module `and_or` | Wrong top module name (the first module in the file is used by default) | Check `-top and_or` in the Yosys script, or read the module name in `netlist.v` |
 | `detailed_route` leaves unrouted nets | Pins were not placed, or the routing layer range is wrong | Confirm `place_pins` succeeded and `-bottom/-top_routing_layer` are legal for the PDK |
 | KLayout shows a blank view | Layers not ticked, or an empty GDS | Open the Layers panel and tick met1/met2; confirm `and_or.gds` is not zero bytes |
-| CTS did nothing | No SDC was read, so no clock exists | `read_sdc constraints.sdc` before `clock_tree_synthesis` |
+| CTS (clock tree synthesis) did nothing | No SDC was read, so no clock exists | `read_sdc constraints.sdc` before `clock_tree_synthesis` |
 
 !!! tip "Keep every intermediate artifact"
     The real value of this lab is not the final GDS but the files along the way: `netlist.v` is the synthesis result, `and_or.def` is the placement and routing record, `drc.rpt` is the wiring health check. Lab 2 reads `netlist.v` directly for timing analysis — delete it now and you re-run everything. It also pays to drop a short `README` in each lab directory with tool versions (`yosys -V`, `openroad -version`); six months from now you will be glad you did.

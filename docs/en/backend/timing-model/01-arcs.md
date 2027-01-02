@@ -9,18 +9,17 @@ The last few chapters leaned on slack, but none of the delays inside slack are c
 
 ## One arc, one table
 
-A cell arc returns six numbers: rising and falling, each with max_delay, min_delay, and slew. On the ASIC side they come from Liberty's two-dimensional table — input transition time on one axis, output load capacitance on the other, with the delay at each intersection characterised by the vendor.
+A cell arc (one input-to-output delay relation) returns six numbers: rising and falling, each with max_delay, min_delay, and slew (the transition time an edge needs to swing from low to high or back). On the ASIC side they come from Liberty's two-dimensional table — input transition time on one axis, output load capacitance on the other, with the delay at each intersection characterised by the vendor.
 
 <figure markdown>
   ![The Liberty table and bilinear interpolation](../../assets/figures/sta/timing-model-01-liberty-lut.webp)
   <figcaption markdown="1">Each cell is a pair (input slew, output load).</figcaption>
 </figure>
 
-- The lookup is $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$: one row per slew, one column per load.
+- The lookup is $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$ — a LUT being the look-up table that stores vendor-characterised delays by slew and load, so a table read plus interpolation stands in for a formula: one row per slew, one column per load.
 - Between grid points the value is bilinearly interpolated — twice along one axis, then once along the other.
 
-- Two footnotes: the slower the input transition and the larger the load, the longer the delay
-- and replacing this table with a single linear formula systematically underestimates slow paths.
+- Two footnotes: the slower the input transition and the larger the load, the longer the delay; and replacing this table with a single linear formula systematically underestimates slow paths.
 
 "Look it up in a table" only works because the timing graph holds no geometry at all: physical pins stay in OpenDB, and timing analysis reads nothing but libraries and parasitics.
 
@@ -32,7 +31,7 @@ A cell arc returns six numbers: rising and falling, each with max_delay, min_del
 - **The physical world (OpenDB)**: `dbITerm` is an instance pin, with `dbMTerm` / `dbMPin` geometry underneath — the timing graph never sees them.
 - **The `Network` adapter**: `vertexIndex(Pin*)` maps a physical pin to a vertex number and offers `vertexIndex(Cell)` and `childIterator()` upwards; plugging in a different netlist means reimplementing this adapter.
 - **The timing graph**: `Vertex` holds only "pin pointer + `paths[]` + `slews[]`", `Edge` only "from / to + `TimingArcSet`", `TimingArc` only `from_rf` / `to_rf` / `sense` — no coordinates anywhere.
-- **Search and delay**: a forward leveled BFS propagates arrival times; `findDelays` runs parallel BFS per `(scene, min/max)` to read Liberty / SPEF; `deratedDelay` then uses the Tag's `dcalc_ap` to read `arcDelay`.
+- **Search and delay**: a forward leveled BFS propagates arrival times; `findDelays` runs parallel BFS per `(scene, min/max)` to read Liberty / SPEF (standard parasitic exchange format, the post-routing RC text file); `deratedDelay` then uses the Tag's `dcalc_ap` to read `arcDelay`.
 - So delay calculation reads only Liberty and SPEF, never physical geometry — geometry is compressed into RC earlier, during parasitic extraction.
 
 ## Measured: how big are these numbers
@@ -58,7 +57,7 @@ Arcs and tables are abstractions. On silicon, a path is two flip-flops and the c
 </figure>
 
 - The three delays are $t_{\text{clk}\rightarrow q}$, $t_1$ and $t_2$; add the capture flop's setup time and you have the period floor for this path.
-- `x1` and `x2` are other fan-in — they do not change this path's delay, but every extra gate level adds another $t$, which is exactly the physical reason AOCV derates by logic depth.
+- `x1` and `x2` are other fan-in — they do not change this path's delay, but every extra gate level adds another $t$, which is exactly the physical reason AOCV (advanced OCV: an on-chip-variation model that scales the pessimism factor by logic depth and physical distance) derates by logic depth.
 
 <figure markdown>
   ![Timing propagating event by event: input flips at t0, n1 at t1, n2 at t2](../../assets/figures/sta/sta-02-event-propagation.webp)
@@ -78,11 +77,7 @@ With a number on every arc, what remains is a fixed chain: weight every edge →
   <figcaption markdown="1">Five steps</figcaption>
 </figure>
 
-- build the graph and weight the cell and net arcs
-- walk one path forward and accumulate arrival (0.313 + 0.13 + 0.50 + … up to 1.52 ns in the figure)
-- compute required from the clock period and the setup constraint
-- subtract to get slack
-- then $T_{\min}=T_{\text{clk}}-\text{slack}$ and $f_{\max}=1/T_{\min}$ translate margin into frequency (about 1.92 GHz here).
+- build the graph and weight the cell and net arcs; walk one path forward and accumulate arrival (0.313 + 0.13 + 0.50 + … up to 1.52 ns in the figure); compute required from the clock period and the setup constraint; subtract to get slack; then $T_{\min}=T_{\text{clk}}-\text{slack}$ and $f_{\max}=1/T_{\min}$ translate margin into frequency (about 1.92 GHz here).
 
 <figure markdown>
   ![The geometry of slack and frequency](../../assets/figures/sta/timing-model-04-slack-geometry.webp)

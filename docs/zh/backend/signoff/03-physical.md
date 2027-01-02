@@ -5,11 +5,11 @@ description: "GDSII 导出、XOR、天线、DRC、LVS、ERC/PERC、LEC 与 DFM �
 
 # 签核：物理侧 Physical Signoff
 
-物理侧在导出的 GDSII 上跑。同一份几何，DRC 问「能不能造」，LVS 问「是不是同一个电路」，ERC/PERC 问「上电会不会挂」，DFM 问「能造出多少」。下面按顺序走一遍，每项给出输入、判据与红的后果。
+物理侧在导出的 GDSII（送厂的版图二进制格式）上跑。同一份几何，DRC 问「能不能造」，LVS 问「是不是同一个电路」，ERC/PERC 问「上电会不会挂」，DFM 问「能造出多少」。下面按顺序走一遍，每项给出输入、判据与红的后果。
 
 ## 7 GDSII Stream Out
 
-把最终的版图写出成 GDSII（或 OASIS）。这一份文件是唯一的「物理真相」，后面所有检查都对着它跑。稳妥做法是用两套工具交叉导出（例如 Magic 与 KLayout），再比对两次输出是否一致——写出环节的 bug 比检查环节的 bug 更难发现。
+把最终的版图写出成 GDSII（或 OASIS，同类的版图二进制格式）。这一份文件是唯一的「物理真相」，后面所有检查都对着它跑。稳妥做法是用两套工具交叉导出（例如 Magic 与 KLayout），再比对两次输出是否一致——写出环节的 bug 比检查环节的 bug 更难发现。
 
 ## 8 XOR
 
@@ -21,12 +21,12 @@ description: "GDSII 导出、XOR、天线、DRC、LVS、ERC/PERC、LEC 与 DFM �
 </figure>
 
 - 比什么：导出 GDSII 对布线器 GDSII（确认 fill、tap 插入没动到电路）；重启后对重启前（确认工具可复现）；ECO 前后（确认改动只落在预期区域）。
-- 判据：差异只允许出现在白名单层（fill、tapcell、welltap）；信号线、电源环、单元摆放出现差异即为红项。
+- 判据：差异只允许出现在白名单层（fill、tapcell、welltap 一类只为工艺而放的填充与阱接触单元）；信号线、电源环、单元摆放出现差异即为红项。
 - 失败后果：未确认的差异可能意味着电路被悄悄改动，后续 DRC / LVS 全绿也不可信。
 
 ## 9 天线检查
 
-长金属在等离子刻蚀过程中会积累电荷，电荷无处释放就击穿栅氧，形成不可恢复的损伤。判据是天线比值（金属面积与所连栅氧面积之比）不超规则；超了就插 antenna diode 把电荷引走，或者跳到更高层金属、打断长段。
+长金属在等离子刻蚀过程中会积累电荷，电荷无处释放就击穿栅氧，形成不可恢复的损伤。判据是天线比值（金属面积与所连栅氧面积之比）不超规则；超了就插 antenna diode（反偏二极管，把积累的电荷就近泄放到衬底）把电荷引走，或者跳到更高层金属、打断长段。
 
 ## 10 DRC
 
@@ -44,11 +44,11 @@ $$\exists\, f:\;V_{L}\to V_{S}\ \text{双射},\quad
 同时器件参数要对得上（晶体管宽长比、并联个数等在容差内相等）。实际工具会先按器件类型分组、按连接度数剪枝，再做子图匹配；报告里的「mismatch」通常指某个节点没有对应物，或某条边多/少了一条。常见违例是 open（该连的没连）、short（不该连的连上了）、device mismatch（器件类型或尺寸不符）、port swap（端口顺序接反）。
 
 !!! note "为什么 LVS 常常报「假错」"
-    电源地网络、dummy 器件、衬底接触在两侧的表示方式不同，工具需要用 setup 文件告诉它「忽略这些」。所以 LVS 的 setup 文件（`netgen` 的 `.tcl`）和 DRC 的规则文件一样，是签核流程的一部分，不能随手改。
+    电源地网络、dummy 器件（不承担电路功能、只为工艺与匹配而放的器件）、衬底接触在两侧的表示方式不同，工具需要用 setup 文件告诉它「忽略这些」。所以 LVS 的 setup 文件（`netgen` 的 `.tcl`）和 DRC 的规则文件一样，是签核流程的一部分，不能随手改。
 
 ## 12 ERC / PERC
 
-电气规则与可靠性规则：悬浮栅（floating gate）、ESD 通路是否完整、latch-up 的 guard ring 与衬底接触是否到位、天线规则是否在整链上成立。它们不改变功能，但决定芯片上电会不会挂、用几年会不会坏。
+ERC（electrical rule check，电气规则检查）与 PERC（programmable electrical rule check，可编程可靠性规则检查）：悬浮栅（floating gate）、ESD（electrostatic discharge，静电放电）通路是否完整、latch-up（闩锁）的 guard ring（保护环，围在器件四周的衬底接触环）与衬底接触是否到位、天线规则是否在整链上成立。它们不改变功能，但决定芯片上电会不会挂、用几年会不会坏。
 
 <figure markdown>
   ![ERC 与 PERC：连接是否合理](../../assets/figures/signoff/signoff-11-erc-perc.webp)
@@ -65,7 +65,7 @@ ECO、重综合、时钟树优化之后，网表已经和原始 RTL 不是逐行
 
 ## 14 DFM / Yield
 
-面向可制造性的最后一层：金属密度是否均匀、CMP 之后会不会碟形凹陷、关键过孔是否做了冗余（via redundancy）、推荐规则（recommended rules）尽量满足。它不产生违例清单，只影响良率。
+DFM（design for manufacturing，可制造性设计）的最后一层：金属密度是否均匀、CMP（chemical mechanical polishing，化学机械抛光）之后会不会碟形凹陷、关键过孔是否做了冗余（via redundancy）、推荐规则（recommended rules）尽量满足。它不产生违例清单，只影响良率。
 
 ## 15 项对照：输入、判据、失败后果
 

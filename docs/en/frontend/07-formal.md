@@ -60,8 +60,7 @@ Three details worth remembering:
 
 - `prep` runs `proc`, `opt`, and `flatten` together so both intermediate forms are comparable; `design -stash` saves the current design into a named slot and `design -copy-from` brings it back, so both can live in one design;
 - `equiv_make` builds the miter and produces module `equiv`; `equiv_simple` pushes equivalence level by level with SAT, `equiv_induct` handles the rest by induction, and `equiv_status -assert` exits non-zero while anything is unproven;
-- `equiv_make` matches internal signals **by name**, so do not strip names with options like `-noattr` during synthesis, or the matching degrades to pure SAT;
-- to sanity-check whether a single pass changed behaviour, use `equiv_opt <pass>`, which runs the pass and compares automatically.
+- `equiv_make` matches internal signals **by name**, so do not strip names with options like `-noattr` during synthesis, or the matching degrades to pure SAT; to sanity-check whether a single pass changed behaviour, use `equiv_opt <pass>`, which runs the pass and compares automatically.
 
 ## eqy: the manual flow as a regression report
 
@@ -77,7 +76,7 @@ An `.eqy` file uses a `[gold]` and a `[gate]` section for the respective `read_v
 
 ## SymbiYosys and SMT: properties, too
 
-LEC proves "these two circuits are equal". Formal tools can prove something more general: a **property**. The trick is to negate the property and ask "does an execution trace exist in which it fails", then hand that question to a SAT or SMT solver.
+LEC proves "these two circuits are equal". Formal tools can prove something more general: a **property**. The trick is to negate the property and ask "does an execution trace exist in which it fails", then hand that question to a SAT or SMT (satisfiability modulo theories: satisfiability over bit-vectors and integers) solver.
 
 The simplest mode is bounded model checking (BMC): search only the first $k$ cycles.
 

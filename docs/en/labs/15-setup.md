@@ -17,14 +17,14 @@ The next two labs run real tools, so get the environment right first. The goal o
 | Route | Advantages | Cost | Who it suits |
 | --- | --- | --- | --- |
 | OSS CAD Suite prebuilt package (recommended) | One command installs yosys / nextpnr / openroad / verilator / klayout / gtkwave, with mutually compatible versions | Binary only, no source changes; `source` once per new terminal | 90% of readers, especially first-timers |
-| OpenROAD-flow-scripts (ORFS) | Ships flow scripts and a PDK install path; one `make` runs a whole design | First build is slow and large on disk | Anyone who wants the ASIC flow working without hand-writing Tcl |
+| OpenROAD-flow-scripts (ORFS) | Ships flow scripts and a PDK install path; one `make` runs a whole design | First build is slow and large on disk | Anyone who wants the ASIC flow working without hand-writing Tcl (the scripting language embedded in the tools) |
 | Package manager / build from source | Full control, you can patch tools or use development branches | Many dependencies, version conflicts, builds can take an hour or more | People who plan to contribute upstream or must run on an old distro |
 
-The commands in this handbook work on all three routes but are written for OSS CAD Suite. For the FPGA part alone, either of the first two is enough; Lab 1 (down to GDS) needs the second or third route, because it needs OpenROAD and a PDK.
+The commands in this handbook work on all three routes but are written for OSS CAD Suite. For the FPGA part alone, either of the first two is enough; Lab 1 (all the way down to a GDS layout) needs the second or third route, because it needs OpenROAD (the open-source ASIC placer and router) and a PDK.
 
 ## 2. System dependencies
 
-Use Ubuntu 22.04 LTS or newer; Windows users get the same distribution through WSL2. Install build and runtime dependencies first:
+Use Ubuntu 22.04 LTS or newer; Windows users get the same distribution through WSL2 (Windows Subsystem for Linux 2). Install build and runtime dependencies first:
 
 ```bash
 sudo apt update
@@ -69,7 +69,7 @@ gtkwave --version     # expect: GTKWave 3.3.x (for waveforms)
 
 ## 4. The sky130 PDK
 
-A PDK (process design kit) is the source of truth about the process for the back end: the LEF describes cell shapes and pin locations, Liberty describes timing and power, and the GDS describes geometry. The two mainstream open PDKs are sky130 and gf180; this handbook uses sky130.
+A PDK (process design kit) is the source of truth about the process for the back end: the LEF describes cell shapes and pin locations, Liberty describes timing and power, and the GDS describes geometry. The two mainstream open PDKs are sky130 (SkyWater's open 130 nm process) and gf180; this handbook uses sky130.
 
 ```bash
 mkdir -p ~/eda/pdk && cd ~/eda/pdk
@@ -130,8 +130,8 @@ Lab artifacts always go into `~/eda/labs/and_or/`, separate from tools and PDK, 
 | `yosys: command not found` | `source environment` never ran, or a new terminal lost PATH | `source ~/eda/tools/oss-cad-suite/environment` again; make sure it is in `~/.bashrc` |
 | `ImportError` or a python version clash | A conda or pyenv python shadows the one in oss-cad-suite | `source environment` first in a fresh terminal, avoid `conda activate` at the same time, and check where `which python3` points |
 | `Error: cannot open liberty file` | `PDK_ROOT` unset or pointing at the wrong level | Confirm both ways: `echo $PDK_ROOT` and `ls $PDK_ROOT/sky130A` |
-| OpenROAD gets killed (OOM) | WSL2 defaults to about half the host memory ($M_{\max} \approx 0.5\,M_{\text{host}}$) and large designs use it all | Create `.wslconfig` in your Windows home with `[wsl2]` and `memory=16GB`, then `wsl --shutdown` and restart |
-| `--gui` or KLayout opens no window | No graphics server | Windows 11 has WSLg out of the box; on Windows 10 install VcXsrv and `export DISPLAY=:0` |
+| OpenROAD gets killed (OOM, out of memory) | WSL2 defaults to about half the host memory ($M_{\max} \approx 0.5\,M_{\text{host}}$) and large designs use it all | Create `.wslconfig` in your Windows home with `[wsl2]` and `memory=16GB`, then `wsl --shutdown` and restart |
+| `--gui` or KLayout (the open-source layout viewer and editor) opens no window | No graphics server | Windows 11 has WSLg out of the box; on Windows 10 install VcXsrv and `export DISPLAY=:0` |
 | A source build complains about `libboost` | System library versions do not match what the tool wants | Prefer the prebuilt OSS CAD Suite; if you must build, follow the project README for the supported Ubuntu release |
 
 !!! tip "Keep the environment in one file"

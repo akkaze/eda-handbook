@@ -58,11 +58,11 @@ In nextpnr that graph lives in two places: flat POD tables on the architecture s
   <figcaption markdown="1">A logical port lands on a tile wire through `wires[]`, pips form the directed interconnect, and conflict decisions belong to the architecture code.</figcaption>
 </figure>
 
-- Architecture side (chipdb): `BelInfoPOD` holds `name` / `type` / `bel_bucket` / `ports[]` / `wires[]` / `site` / `category`
+- Architecture side (chipdb, the chip database): `BelInfoPOD` (POD: plain old data, a flat record) holds `name` / `type` / `bel_bucket` / `ports[]` / `wires[]` / `site` / `category`
 - `PipInfoPOD` holds `src_index` / `dst_index` / `site` / `bel` / `pseudo_cell_wires`
 - `TileWireInfoPOD` holds `pips_uphill` / `pips_downhill` / `bel_pins`.
 - Logic to physics: BEL port `p` reaches tile wire `i` through `wires[p]`; a pip is a directed connection (`src=i, dst=j`) and `bel_pins` is the reverse index.
-- Search side (router1): A\* wavefront expansion, where every candidate pip must pass `checkPipAvail(pip)`; `switches_locked[switch_index]` handles several nets contending for the same configuration bit.
+- Search side (router1): A\* (A-star, heuristic shortest-path search) wavefront expansion, where every candidate pip must pass `checkPipAvail(pip)`; `switches_locked[switch_index]` handles several nets contending for the same configuration bit.
 - Conflict rules are defined entirely by architecture code (`FLAG_ROUTETHRU`, `bel_carry` constraints); when a pip is unavailable the router calls `getConflictingPipNet(pip) → ripup_net`, so the core never hard-codes physical conflict logic.
 
 <figure markdown>
@@ -77,8 +77,7 @@ Packing decides how hard the later routing will be, so it is worth two more figu
   <figcaption markdown="1">Where packing sits, what it emits, how density is defined, and the pin bottleneck.</figcaption>
 </figure>
 
-- Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs, IO, EBR, and DSP, and the output is which logic cells sit in which BEL
-- placement then decides coordinates.
+- Packing happens after synthesis and before placement: LUTs, FFs, carry chains, and MUXes are pushed into basic physical resources (BELs) such as SLICEs (a logic slot holding several LUTs and FFs), IO, EBR (embedded block RAM, the ECP5 block RAM), and DSP, and the output is which logic cells sit in which BEL; placement then decides coordinates.
 - Density is $\rho(R)=\text{occupied BELs}\div\text{total BELs in region }R$, and can be computed per resource as $\rho_{\text{LUT}}$, $\rho_{\text{FF}}$, $\rho_{\text{pin}}$.
 - The footnote is the point: $\rho_{\text{pin}}$ often becomes the bottleneck before $\rho_{\text{LUT}}$ — logic can be packed very full, but the physical pins that leave the site are limited.
 
@@ -98,7 +97,7 @@ The next two figures show why more density is not always better, and how much on
   <figcaption markdown="1">Three density bands, plus the packing objective that binds area, wirelength, and congestion.</figcaption>
 </figure>
 
-- Too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL and the search space, and pushes delay up.
+- Too low ($\rho\approx0.2$) wastes resources, scatters cells, lengthens nets, raises HPWL (half-perimeter wirelength) and the search space, and pushes delay up.
 - Moderate ($\rho\approx0.6-0.8$) balances utilisation against pin pressure, keeps wirelength sane and local congestion controllable, so routing needs fewer negotiation rounds and converges smoothly.
 - Too high ($\rho\approx1.0$) makes pins the bottleneck, concentrates $over(n)$ in a few regions, multiplies negotiation rounds and rip-ups, and degrades timing.
 - The packing objective at the bottom constrains area, wirelength, and congestion at once: $\min\ \lambda_{\text{area}}\cdot\text{used BEL}+\lambda_{\text{wire}}\cdot\text{HPWL}+\lambda_{\text{cong}}\cdot\sum\text{pin\_density}(R)$.
@@ -108,8 +107,8 @@ The next two figures show why more density is not always better, and how much on
   <figcaption markdown="1">Four outputs, two ways to pack.</figcaption>
 </figure>
 
-- Packing A: all four into SLICE0, so four outputs squeeze onto F0–F3 — the exit channel sees demand $=4$ against capacity $=2$, $over=2$, and the wires scatter and detour.
-- Packing B: split across two SLICEs, two exits each — demand $=2$, capacity $=2$, $over=0$.
+- Packing A: all four into SLICE0, so four outputs squeeze onto F0–F3 — the exit channel sees $\text{demand}=4$ against $\text{capacity}=2$, $over=2$, and the wires scatter and detour.
+- Packing B: split across two SLICEs, two exits each — $\text{demand}=2$, $\text{capacity}=2$, $over=0$.
 
 - Same four LUTs, same nets, and packing B is far easier to route.
 

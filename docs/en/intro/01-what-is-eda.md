@@ -5,17 +5,17 @@ description: What EDA actually automates — its three layers and their artifact
 
 # What Is EDA
 
-EDA (Electronic Design Automation) is often used as a synonym for "the software that draws layouts", but the real scope is much wider: from the few lines of Verilog you type into an editor to the mask data a fab's lithography machine needs, every step along the way is EDA doing work. This section answers three questions: what EDA automates, why none of this can be done by hand, and which families of problems it is really made of. When you finish, you should be able to look at any step in a flow and say which layer it belongs to and which number will expose it when it fails.
+EDA (Electronic Design Automation) is often used as a synonym for "the software that draws layouts", but the real scope is much wider: from the few lines of Verilog (a hardware description language that writes a circuit's connectivity and timing as code) you type into an editor to the mask data a fab's lithography machine needs, every step along the way is EDA doing work. This section answers three questions: what EDA automates, why none of this can be done by hand, and which families of problems it is really made of. When you finish, you should be able to look at any step in a flow and say which layer it belongs to and which number will expose it when it fails.
 
 ## A one-sentence definition
 
-EDA is software that turns design intent into two things: **manufacturable geometry** (layout, mask data) and **verifiable models** (netlist, timing, power, parasitics). The first ends at GDSII; the second runs the whole way through. Split by artifact, the story has three layers:
+EDA is software that turns design intent into two things: **manufacturable geometry** (layout, mask data) and **verifiable models** (a netlist — the flat list of which cells exist and what connects to what — plus timing, power, parasitics). The first ends at GDSII (geometry data stream format, the layout handoff a fab turns into masks); the second runs the whole way through. Split by artifact, the story has three layers:
 
 | Layer | What happens | Main artifacts | What failure looks like |
 |---|---|---|---|
-| Design entry and verification | Write RTL, simulate, write assertions, prove properties | `.v` / `.sv`, waveforms, counterexamples | Wrong function, failing assertions |
-| Implementation | Synthesize to a gate-level netlist, then place and route | `.json` / `.v` netlist, `.def`, `.gds` | Timing not converging, congestion, DRC violations |
-| Signoff and manufacturing interface | DRC / LVS / RCX, export mask data | `.spef`, signoff reports, GDSII | Silicon comes back broken |
+| Design entry and verification | Write RTL (register transfer level, describing what registers hold each cycle and how the logic between them computes the next values), simulate, write assertions, prove properties | `.v` / `.sv`, waveforms, counterexamples | Wrong function, failing assertions |
+| Implementation | Synthesize to a gate-level netlist, then place and route | `.json` / `.v` netlist, `.def`, `.gds` | Timing not converging, congestion, DRC (design rule check — whether the geometry meets the process's minimum size and spacing) violations |
+| Signoff and manufacturing interface | DRC / LVS (layout versus schematic, checking the layout against the schematic) / RCX (parasitic RC extraction, which signoff timing reads), export mask data | `.spef`, signoff reports, GDSII | Silicon comes back broken |
 
 The boundary between layers is whether **the artifact can be read directly by the next layer**. That boundary reappears throughout the handbook; [1.2 The whole flow at a glance](02-flow-overview.md) states it as "files are contracts".
 
@@ -25,9 +25,9 @@ The tempting intuition is "a layout is just a pile of rectangles, why not draw i
 
 | Dimension | Pen and paper | Layout editor (rectangles by hand) | Automated flow |
 |---|---|---|---|
-| Scale | Tens of transistors | Thousands of standard cells | $10^{8}$ to $10^{12}$ transistors |
+| Scale | Tens of transistors | Thousands of standard cells (pre-drawn, fixed-height gates placed like blocks) | $10^{8}$ to $10^{12}$ transistors |
 | Rule checking | Eyeballing | Patched up by tools afterwards | Thousands of DRC rules, each holding over all geometry |
-| Timing | Uncomputable | Uncomputable | Hundreds of thousands of paths, each meeting setup / hold |
+| Timing | Uncomputable | Uncomputable | Hundreds of thousands of paths, each meeting setup / hold (the windows before and after a clock edge in which data must stay stable) |
 | Cost of one change | Redraw | Nudge hundreds of cells | Re-run one `make` |
 | Reproducibility | Impossible | Depends on who drew it | Same input and same tool version give the same result |
 
@@ -41,15 +41,15 @@ Change any term on the right and the left must be recomputed — and those terms
 
 ## Three families of problems in disguise
 
-Treated as a black box, every stage looks mysterious. Opened up, most of the work solves one of three families: **optimization** (area, timing, power, congestion), **verification** (equivalence, rules, assertions), and **data structures and algorithms** (graphs, geometry, SAT, linear programming). A single stage usually mixes all three:
+Treated as a black box, every stage looks mysterious. Opened up, most of the work solves one of three families: **optimization** (area, timing, power, congestion), **verification** (equivalence, rules, assertions), and **data structures and algorithms** (graphs, geometry, SAT — Boolean satisfiability — linear programming). A single stage usually mixes all three:
 
 | Stage | Mathematical form | Typical algorithm or engine |
 |---|---|---|
-| Logic synthesis | Boolean minimization + graph covering | AIG, SAT sweeping, technology mapping |
-| Formal verification | Satisfiability | SAT / SMT / IC3 (PDR) |
+| Logic synthesis | Boolean minimization + graph covering | AIG (and-inverter graph: two-input ANDs plus inversion marks on the edges), SAT sweeping, technology mapping |
+| Formal verification | Satisfiability | SAT / SMT (satisfiability modulo theories, satisfiability over bit-vectors and integers) / IC3 (PDR, a SAT-based algorithm that iteratively builds an inductive invariant) |
 | Placement | Constrained nonlinear optimization | Analytical placement (quadratic, electrostatic) + legalization |
 | Routing | Shortest paths + Steiner trees + resource assignment | Maze routing, integer linear programming |
-| Static timing analysis | Longest path in a DAG | Topological-order traversal + incremental update |
+| Static timing analysis | Longest path in a DAG (directed acyclic graph) | Topological-order traversal + incremental update |
 | DRC / LVS | Computational geometry + graph isomorphism | Scanline, interval trees, subgraph matching |
 
 !!! tip "Which row of this table matters to you"
@@ -78,7 +78,7 @@ The boundaries of the analogy matter just as much:
 
 **Myth two: synthesis is a one-shot "compile".** Synthesis is constrained optimization. The same RTL with different goals (area first, frequency first, different library) yields different netlists, and two runs can differ because heuristic search order differs. That is why equivalence checking exists: prove "netlist = RTL" formally instead of diffing two outputs.
 
-**Myth three: open-source tools are toys.** Icarus Verilog, Verilator, Yosys, OpenROAD, and KLayout together take a 130 nm / 180 nm digital design from RTL to GDS on their own, and the sky130 and gf180mcu open PDKs carry real, repeated tapeout records. Their weakness is not "does it run" but advanced nodes, analog/mixed-signal, and signoff accuracy — [1.3 Tools and the open-source ecosystem](03-ecosystem.md) draws that line item by item.
+**Myth three: open-source tools are toys.** Icarus Verilog, Verilator, Yosys, OpenROAD, and KLayout together take a 130 nm / 180 nm digital design from RTL to GDS on their own, and the sky130 and gf180mcu open PDKs (process design kits — the foundry's set of libraries and rule files) carry real, repeated tapeout records. Their weakness is not "does it run" but advanced nodes, analog/mixed-signal, and signoff accuracy — [1.3 Tools and the open-source ecosystem](03-ecosystem.md) draws that line item by item.
 
 ## Six turning points
 

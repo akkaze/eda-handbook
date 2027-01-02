@@ -17,7 +17,7 @@ Stripped down, synthesis is three steps, and every synthesizer (Yosys, Design Co
 
 The critical constraint is that step three must not change the behaviour that steps one and two established. A synthesizer constantly alternates between rewriting structure and preserving equivalence, and the equivalence half is signed off by [2.4 Formal Verification and LEC](07-formal.md).
 
-Yosys maps those three steps onto pass groups: cheap optimizations that run often, coarse-grained structure recognition, and memory and mapping — all passing through one RTLIL.
+Yosys maps those three steps onto pass groups: cheap optimizations that run often, coarse-grained structure recognition, and memory and mapping — all passing through one RTLIL (Yosys's internal intermediate representation, read and written by every pass).
 
 <figure markdown>
   ![Yosys's core passes and RTLIL](../assets/figures/frontend/yosys-02-rtlil-core.webp)
@@ -25,7 +25,7 @@ Yosys maps those three steps onto pass groups: cheap optimizations that run ofte
 </figure>
 
 - **Cheap optimization (runs often)**: `opt_expr` folds constants and simplifies muxes, `opt_merge` merges identical cells, `opt_clean` removes leftovers.
-- **Coarse structure recognition**: `alumacc` extracts ALUs and MACCs, resource sharing lets mutually exclusive operations reuse one unit, and `fsm_extract` recognises state machines.
+- **Coarse structure recognition**: `alumacc` extracts ALUs (arithmetic logic units) and MACCs (multiply-accumulate units), resource sharing lets mutually exclusive operations reuse one unit, and `fsm_extract` recognises state machines (FSMs — finite state machines encoded in a few registers).
 - **Memory**: `memory_collect` merges ports and `memory_map` expands the array into flops and logic, iterating between the two.
 - **Mapping and logic optimization**: `techmap` does template replacement, `abc` / `abc9` do the fine-grained optimization and mapping.
 - The division of labour in one line: Yosys owns the framework, the scheduling, coarse-grained synthesis, and template mapping; fine-grained Boolean optimization goes to ABC.
@@ -48,8 +48,7 @@ There is another layer outside the three steps: synthesis is not a standalone pr
   <figcaption markdown="1">The reticle code architecture in four layers, from language inputs down to the back end.</figcaption>
 </figure>
 
-- The input layer takes Verilog-2005 / SystemVerilog and VHDL-2008
-- the front-end layer does lexing, parsing, semantics, and elaboration, lowering both languages into one unified IR.
+- The input layer takes Verilog-2005 / SystemVerilog and VHDL-2008; the front-end layer does lexing, parsing, semantics, and elaboration, lowering both languages into one unified IR.
 - The IR layer is the structural hub — design model, verifier, readable IDs, and text format, with simulation, synthesis, and formal verification all starting from it.
 - Below that it splits into a simulation path (event-driven 4-state, VCD/FST output, a Rust co-simulation API) and a synthesis/implementation path (flip-flop, memory, and FSM inference, AIG logic optimisation, LUT/cell mapping, post-synthesis equivalence checking, with back-end targets for FPGA place-and-route and ASIC Liberty/LEF/DEF/STA, plus X-Ray/Apicula bitstreams).
 - Formal verification is listed separately with bounded model checking, k-induction, and equivalence checking; the footer lists the cross-cutting support: IP integration, tooling (LSP, build cache, HTML schematic viewer), the C ABI, and WebAssembly.
@@ -61,11 +60,7 @@ Four faces sit side by side on that same IR, and synthesis is only one of them:
   <figcaption markdown="1">Four cards for the four tool faces built on that IR: synth, formal, timing, and IP integration.</figcaption>
 </figure>
 
-- synth in three steps: behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates
-- an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG
-- technology mapping takes the AIG to a LUT or primitive netlist, then a miter plus simulation verifies the mapping.
-- formal uses an in-house CDCL SAT core with bit-blasting to CNF, bounded model checking with k-induction, and equivalence checking, with traces exported as VCD.
-- timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers).
+- synth in three steps: behavioural lowering rewrites processes and continuous assignments into a combinational network and lowers arithmetic units to gates; an optimization loop of Fsm inference → Merge → ConstFold → WReduce → FFopt → Dce produces an AIG; technology mapping takes the AIG to a LUT or primitive netlist, then a miter (an XOR of each matching output, ORed into one signal) plus simulation verifies the mapping. formal uses an in-house CDCL (conflict-driven clause learning) SAT core with bit-blasting (expanding bit-vector operations into pure Boolean clauses) to CNF (conjunctive normal form, the solver's input format), bounded model checking with k-induction, and equivalence checking, with traces exported as VCD. timing has sta (arrival and required times, ClockSpec, TimingOptions, ClockMode) and cdc (walk back to the clock source, find domain crossings, decide whether they are protected by synchronisers).
 - IP integration offers manifest, resolve (dependency graph and version choice, emitting `reticle.lock`), bus, interconnect, and the interface macro.
 
 That also explains why this handbook puts formal verification right next to synthesis: both consume the same thing — one rewrites it, the other proves the rewrite equivalent.
@@ -105,10 +100,10 @@ Drawn as a picture, the pipeline looks like this: every pass reads and writes th
   <figcaption markdown="1">Every pass reads and writes the same RTLIL; macro commands only schedule sub-passes.</figcaption>
 </figure>
 
-- The front end runs `AST → RTLIL` exactly once
+- The front end runs `AST → RTLIL` (AST is the abstract syntax tree produced by parsing) exactly once
 - RTLIL's five object kinds are `Module` / `Cell` / `Wire` / `SigSpec` / `Process`, and every later pass reads and writes those, so stages join seamlessly.
 - The main trunk: `hierarchy → proc → opt → memory → fsm → alumacc / sharing → techmap → abc / abc9 → opt_clean → write_verilog` (or `write_json` / EDIF).
-- Four macros each own a group: `opt` (`opt_expr` / `opt_merge` / `opt_clean`), `memory` (`memory_collect` plus `memory_map`, or direct BRAM inference), `fsm` (`fsm_extract` / `fsm_optimize` / `fsm_recode`), and mapping (`techmap` plus `abc` / `abc9`).
+- Four macros each own a group: `opt` (`opt_expr` / `opt_merge` / `opt_clean`), `memory` (`memory_collect` plus `memory_map`, or direct BRAM (block RAM, a hardened memory block) inference), `fsm` (`fsm_extract` / `fsm_optimize` / `fsm_recode`), and mapping (`techmap` plus `abc` / `abc9`).
 - `abc` versus `abc9`: the former covers AIGs using cell delay models, the latter adds timing awareness for DFFs, combinational boxes, and multi-clock designs.
 
 ## AIG and technology mapping
@@ -139,7 +134,7 @@ The `(a & b) | (~c & d)` in `and_or` is a textbook AND-OR shape, and it maps nat
 - **② `techmap` template matching**: `$add` unfolds into a carry chain (`$_AND_` + `$_XOR_` + `$_MUX_`), `$mux` becomes `$_MUX_`, `$dff` becomes `$_DFF_P_`.
 - **③ Internal single-bit gate library**: `$_AND_` / `$_XOR_` / `$_MUX_` / `$_NOT_`, `$_DFF_P_` / `$_DFFE_PP_`, and composite gates such as `$_AOI3_` / `$_OAI3_`.
 - **④ ABC / ABC9 fine-grained mapping**: `abc -liberty` lands ASIC standard cells, `abc -lut 4` lands 4-input lookup tables.
-- **⑤ Physical target**: ASIC gets `NAND2_X1` / `DFF_X1` / `AOI21_X2`, FPGA gets LUT4 / FDRE / CARRY4 / BRAM / DSP; memories take a separate branch through `memory_map` or BRAM inference.
+- **⑤ Physical target**: ASIC gets `NAND2_X1` / `DFF_X1` / `AOI21_X2`, FPGA gets LUT4 / FDRE / CARRY4 / BRAM / DSP (hardened multiply-accumulate blocks); memories take a separate branch through `memory_map` or BRAM inference.
 
 `techmap` deserves a closer look: it is deterministic rule matching, with no heuristic search involved.
 

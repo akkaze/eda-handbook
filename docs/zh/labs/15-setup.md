@@ -17,14 +17,14 @@ description: 三条安装路线与逐条命令，装齐 Yosys、nextpnr、OpenRO
 | 路线 | 优点 | 代价 | 适合谁 |
 | --- | --- | --- | --- |
 | OSS CAD Suite 预编译包（推荐） | 一条命令装齐 yosys / nextpnr / openroad / verilator / klayout / gtkwave，版本之间互相匹配 | 二进制包，改不了源码；每个新终端要 `source` 一次 | 90% 的读者，尤其是第一次搭环境 |
-| OpenROAD-flow-scripts（ORFS） | 附带 flow 脚本与 PDK 安装流程，`make` 一条命令跑完一个设计 | 首次构建耗时长、占空间大 | 想直接跑通 ASIC 流程、不想自己拼 Tcl 的人 |
+| OpenROAD-flow-scripts（ORFS） | 附带 flow 脚本与 PDK 安装流程，`make` 一条命令跑完一个设计 | 首次构建耗时长、占空间大 | 想直接跑通 ASIC 流程、不想自己拼 Tcl（工具内嵌的脚本语言）的人 |
 | 包管理器 / 源码编译 | 完全可控，能改源码、能装开发版 | 依赖多、版本冲突多，编译可能要一小时以上 | 要给工具提 PR、或需要在旧系统上定制的读者 |
 
-本书的命令在三条路线上都能跑，但默认按 OSS CAD Suite 写。如果只做 FPGA 部分，前两条都行；如果要做实验一（跑到 GDS），你需要第三条或第二条，因为要 OpenROAD 与 PDK。
+本书的命令在三条路线上都能跑，但默认按 OSS CAD Suite 写。如果只做 FPGA 部分，前两条都行；如果要做实验一（一路跑到 GDS 版图文件），你需要第三条或第二条，因为要 OpenROAD（开源 ASIC 布局布线工具）与 PDK。
 
 ## 二、系统依赖
 
-推荐 Ubuntu 22.04 LTS 或更新版本；Windows 用户用 WSL2 装同一个发行版即可。先装编译与运行依赖：
+推荐 Ubuntu 22.04 LTS 或更新版本；Windows 用户用 WSL2（Windows Subsystem for Linux 2，Windows 上的 Linux 子系统）装同一个发行版即可。先装编译与运行依赖：
 
 ```bash
 sudo apt update
@@ -68,7 +68,7 @@ gtkwave --version     # 期望：GTKWave 3.3.x（看波形用）
 
 ## 四、sky130 PDK
 
-PDK（process design kit，工艺设计套件）是后端流程的“器件真相”：LEF 给出单元的形状与引脚位置，Liberty 给出时序与功耗模型，GDS 给出几何。开源可用的两个主流 PDK 是 sky130 与 gf180，本书用 sky130。
+PDK（process design kit，工艺设计套件）是后端流程的“器件真相”：LEF 给出单元的形状与引脚位置，Liberty 给出时序与功耗模型，GDS 给出几何。开源可用的两个主流 PDK 是 sky130（SkyWater 的 130 nm 开源工艺）与 gf180，本书用 sky130。
 
 ```bash
 mkdir -p ~/eda/pdk && cd ~/eda/pdk
@@ -128,8 +128,8 @@ tree -L 2 ~/eda
 | `yosys: command not found` | 没 `source environment`，或新开的终端没继承 PATH | 重新 `source ~/eda/tools/oss-cad-suite/environment`；确认已写进 `~/.bashrc` |
 | `ImportError` / python 版本冲突 | conda 或 pyenv 的 python 抢在了 oss-cad-suite 前面 | 新终端里先 `source environment`，不要同时 `conda activate`；或 `which python3` 确认指向 |
 | `Error: cannot open liberty file` | `PDK_ROOT` 未设置或指错层级 | 用 `echo $PDK_ROOT` 与 `ls $PDK_ROOT/sky130A` 双向确认 |
-| OpenROAD 被系统杀掉（OOM） | WSL2 默认内存上限约为宿主的一半（$M_{\max} \approx 0.5\,M_{\text{host}}$），大设计会吃满 | 在 Windows 用户目录建 `.wslconfig`，写 `[wsl2]` 与 `memory=16GB`，然后 `wsl --shutdown` 重启 |
-| `--gui` 或 KLayout 打不开窗口 | 没有图形服务器 | Windows 11 用 WSLg（默认可用）；Windows 10 装 VcXsrv 并 `export DISPLAY=:0` |
+| OpenROAD 被系统杀掉（OOM，out of memory，内存耗尽） | WSL2 默认内存上限约为宿主的一半（$M_{\max} \approx 0.5\,M_{\text{host}}$），大设计会吃满 | 在 Windows 用户目录建 `.wslconfig`，写 `[wsl2]` 与 `memory=16GB`，然后 `wsl --shutdown` 重启 |
+| `--gui` 或 KLayout（开源版图查看与编辑工具）打不开窗口 | 没有图形服务器 | Windows 11 用 WSLg（默认可用）；Windows 10 装 VcXsrv 并 `export DISPLAY=:0` |
 | 源码编译报缺少 `libboost` | 系统库版本与工具要求不匹配 | 优先用 OSS CAD Suite 预编译包；确实要编译就按目标项目的 README 对齐 Ubuntu 版本 |
 
 !!! tip "把环境变量集中到一个文件"

@@ -7,7 +7,7 @@ description: "真实时钟为什么有延迟与偏差、CTS 在压哪些数字�
 
 时钟是整块芯片里唯一必须「几乎同时」到达所有地方的信号。综合刚结束时，工具假装它做到了：零延迟、零偏差。真实硅片上时钟也要走金属、过缓冲器，于是有了延迟与延迟差。
 
-这一节先讲时钟树综合（CTS，clock tree synthesis）要把哪些数字压下去，再用同一套数字讲清楚时序分析（STA，static timing analysis）在算什么。
+这一节先讲时钟树综合（CTS，clock tree synthesis，把一路时钟分发成能到达所有触发器的树，并控制各分支到达时间之差）要把哪些数字压下去，再用同一套数字讲清楚时序分析（STA，static timing analysis，不跑仿真、只沿路径累加延迟来判断时序）在算什么。
 
 ## 从理想时钟到真实时钟
 
@@ -55,10 +55,10 @@ CTS 的目标可以写成一串带约束的最优化：把 skew 压进目标（�
   <figcaption markdown="1">从 sink 聚类到递归广义 H 树，用查找表替代递归中的精确 STA。</figcaption>
 </figure>
 
-- **① 特征化**：扫描（slew, load）组合、调用 OpenSTA 测每条线段，写进查找表 `key = (length, load, slew)`
+- **① 特征化**：扫描（slew, load）组合（slew 即转换时间，边沿从低摆到高或从高摆到低所需的时间）、调用 OpenSTA 测每条线段，写进查找表 `key = (length, load, slew)`
 - `CtsOptions` 控制 `sink_clustering_size`、`max_diameter`、`slew_steps` 与 `cap_steps`。
 - **② sink 聚类**：贪心匹配邻近 sink，在簇中心插 leaf buffer，用 `ClockSubNet` 连起来。
-- **③ 递归广义 H 树**：递归二分区域，每段查 `TechChar` 估 delay / slew（不再跑精确 STA），`legalizeOneBuffer()` 把坐标合法化。
+- **③ 递归广义 H 树**：递归二分区域，每段查 `TechChar` 估 delay / slew（不再跑精确 STA），`legalizeOneBuffer()` 把坐标合法化（吸附到最近的合法 row 与 site）。
 - **④ 物化**：`writeDataToDb()` 一次性写库——`ClockInst → dbInst`、`ClockSubNet → dbNet`，再连接 `dbITerm`。
 - **⑤ 延迟平衡与修复**：`LatencyBalancer` 按 STA 实测到达时间插延迟缓冲器，`repairClockNets` 修 slew / cap 违规。
 
@@ -102,8 +102,8 @@ slack 为负就是违例。整条路径上 slack 最小的那条叫关键路径�
 
 - **顶点与边**：`Graph` 持 `vertices` 与 `edges`
 - 每个引脚一个顶点，双向引脚拆成输入与输出两个
-- 门的边是 cell arc、连线的边是 net arc，边上挂 `TimingArcSet` → `TimingArc`（`from_rf` / `to_rf` / `sense`），buffer 正边、inverter 负边、mux 只认被选中的那条。
-- **路径标签**：同一顶点上可以并存多条到达时间，用 `Tag` 区分；`Tag` 是 `scene + clock + rf + min/max` 四元组，同一四元组全局唯一，所以每个 Tag 在每个顶点上各有一份 `Path`。
+- 门的边是 cell arc（单元弧，一个输入到输出的延迟关系）、连线的边是 net arc（线网弧，一段连线上的延迟），边上挂 `TimingArcSet` → `TimingArc`（`from_rf` / `to_rf` / `sense`），buffer 正边、inverter 负边、mux 只认被选中的那条。
+- **路径标签**：同一顶点上可以并存多条到达时间，用 `Tag` 区分；`Tag` 是 `scene`（一个 corner 配一个 mode 组成的分析视图）+ `clock` + `rf`（rise/fall，上升沿或下降沿）+ `min/max` 四元组，同一四元组全局唯一，所以每个 Tag 在每个顶点上各有一份 `Path`。
 - **`Path` 刻意保持极小**：只存 `arrival_`、`required_` 与前驱指针 `prev_path_`；一条完整路径靠指针回溯，不复制整串数据。
 - **`ClkInfo` 与 `TagGroup`**：前者带时钟沿与传播信息（含 CRPR 的时钟路径），后者是 Tag 的聚合，由 `TagGroupBldr` 用 `tagMatchPath` / `setMatchPath` / `insertPath` 批量建。
 
@@ -156,11 +156,11 @@ setup 与 hold 是同一个触发器对数据的两个要求，方向相反：
 
 真实芯片上同一批单元也会有快有慢，这叫片上偏差（OCV，on-chip variation）。工具的处理方式是在最坏路径的延迟上乘一个 derate 系数（例如 1.05），给悲观留余量。
 
-但这样做会重复悲观：如果 launch 与 capture 的时钟共享同一段树，那么这段公共路径不可能同时「最慢」和「最快」。CPPR（common path pessimism removal）就是把这段公共路径上的晚-早差补回来：
+但这样做会重复悲观：如果 launch 与 capture 的时钟共享同一段树，那么这段公共路径不可能同时「最慢」和「最快」。CPPR（common path pessimism removal，公共路径悲观消除，Synopsys 叫 CRPR：把共享时钟段被重复算掉的悲观还回来）就是把这段公共路径上的晚-早差补回来：
 
 $$\text{credit}=(\text{late}-\text{early})\big|_{\text{common path}}$$
 
-AOCV 与 POCV 是两种更细的模型：前者按级数与物理距离给出随路径长度变化的 derate，后者把延迟当成随机变量做统计求和（均值 + 方差）。名字不同，目的都是「少一点保守」——保守过头会让设计为了不存在的违例反复返工。
+AOCV（advanced OCV）与 POCV（parametric OCV）是两种更细的模型：前者按级数与物理距离给出随路径长度变化的 derate，后者把延迟当成随机变量做统计求和（均值 + 方差）。名字不同，目的都是「少一点保守」——保守过头会让设计为了不存在的违例反复返工。
 
 推导细节、CRPR 的返还公式与三代的适用范围，见 [3.7 OCV：片上变异](../18-ocv.md)。
 
@@ -171,7 +171,7 @@ AOCV 与 POCV 是两种更细的模型：前者按级数与物理距离给出随
 
 - setup 怕太慢（慢工艺、低电压、高温），hold 怕太快（快工艺、高电压、低温），两者要在同一套寄生下同时成立。
 - slack 为负即违例，单位 ns 或 ps；$\text{setup slack}=(T+t_{\text{capture}}-t_{\text{launch}})-t_{\text{data}}-t_{\text{setup}}$。
-- 三个易漏点：OCV/AOCV/POCV 的建模、CPPR 返还的 credit、CRPR 与 SI 串扰。
+- 三个易漏点：OCV/AOCV/POCV 的建模、CPPR 返还的 credit、CRPR 与 SI（signal integrity，信号完整性：串扰带来的额外延迟与噪声）串扰。
 
 ## 下一步
 

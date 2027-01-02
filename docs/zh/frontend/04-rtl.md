@@ -20,12 +20,12 @@ $$q^{(n+1)} = f\big(q^{(n)}, x^{(n)}\big)$$
 | 语言 | 标准 | 特点 | 本书用它做什么 |
 | --- | --- | --- | --- |
 | Verilog-2005 | IEEE 1364-2005 | 语法小、语义贴近门级、所有工具都吃 | 全部示例（含 testbench） |
-| SystemVerilog | IEEE 1800-2017 | 增加 `interface`、`struct`、`always_ff`、断言、类与约束随机 | 只在讲断言时借它的 SVA 语法 |
+| SystemVerilog | IEEE 1800-2017 | 增加 `interface`、`struct`、`always_ff`、断言、类与约束随机 | 只在讲断言时借它的 SVA（systemverilog assertions，把时序约定写成属性来检查的断言语法）语法 |
 | VHDL | IEEE 1076 | 强类型、语法冗长，欧洲与航天项目常见 | 不涉及；Yosys 需经 ghdl 前端才能读 |
 
-本书只用 Verilog-2005 子集，理由很实际：它是 iverilog、Verilator、Yosys 与商用工具的最小公共交集。你不需要为工具差异分心，也不会把 SystemVerilog 的验证特性（`class`、UVM、约束随机）误当成可综合的硬件描述。
+本书只用 Verilog-2005 子集，理由很实际：它是 iverilog、Verilator、Yosys 与商用工具的最小公共交集。你不需要为工具差异分心，也不会把 SystemVerilog 的验证特性（`class`、UVM——universal verification methodology，一套搭验证平台的类库与方法学——、约束随机）误当成可综合的硬件描述。
 
-两种语言最终落到同一份中间表示上，真正的分界不在语法，而在前端交出了什么。reticle 这类从零实现的工具链把它画得很清楚：Verilog 与 VHDL 各自走完词法、语法、语义与细化，汇入同一个设计 IR，仿真、综合与形式验证都从这份 IR 出发。
+两种语言最终落到同一份中间表示上，真正的分界不在语法，而在前端交出了什么。reticle 这类从零实现的工具链把它画得很清楚：Verilog 与 VHDL 各自走完词法、语法、语义与细化，汇入同一个设计 IR（intermediate representation，中间表示，前端把源码翻成的一种统一数据结构），仿真、综合与形式验证都从这份 IR 出发。
 
 <figure markdown>
   ![统一设计 IR：前端生产、IR、后端消费](../assets/figures/reticle/reticle-21-frontend-ir.webp)
@@ -59,8 +59,8 @@ reticle 是自研工具链的写法；工业级 SystemVerilog 前端（如 slang
 | 写法 | 可综合 | 综合成什么 |
 | --- | --- | --- |
 | `assign y = a & b;` | 是 | 组合逻辑（连线 + 门） |
-| `always @(*)` 配 `if` / `case` | 是 | 组合逻辑，条件分支变成 mux |
-| `always @(posedge clk)` 配 `<=` | 是 | 触发器（DFF） |
+| `always @(*)` 配 `if` / `case` | 是 | 组合逻辑，条件分支变成 mux（多路选择器，按选择信号从几路输入里挑一路） |
+| `always @(posedge clk)` 配 `<=` | 是 | 触发器（DFF，D flip-flop，每个时钟沿采样并保持一位） |
 | 位选 `a[3:0]`、拼接 `{a, b}`、复制 `{4{a}}` | 是 | 连线重排，不产生逻辑 |
 | `parameter` / `localparam` | 是 | 编译期常量，elaborate 阶段就展开 |
 | `for` 循环（边界是常量） | 是 | 展开成并行的多份硬件 |
@@ -69,7 +69,7 @@ reticle 是自研工具链的写法；工业级 SystemVerilog 前端（如 slang
 | `$display` / `$monitor` / `$finish` | 否 | 仿真语句，没有硬件对应 |
 | `while` / `forever` / `repeat`（非常量） | 否 | 无法展开成有限硬件 |
 | `real` / `shortreal` / 动态数组 / 队列 | 否 | 无硬件模型 |
-| `casex` / `===` 与 `!==` | 慎用 | X 比较在硅片上没有语义 |
+| `casex` / `===` 与 `!==` | 慎用 | X（仿真里的未知值，既非 0 也非 1）比较在硅片上没有语义 |
 
 !!! warning "能仿真不等于能综合"
     一份代码在 iverilog 里跑出漂亮波形，完全可能一行都综合不出来。反过来，综合通过的网表也可能因为时序或 X 传播在硅片上失效。写 RTL 时心里要有两个模型，别指望工具替你守边界。
@@ -119,7 +119,7 @@ Yosys 在 `proc` 阶段会打印 `Latch inferred for signal ...`，这就是它�
 
 | 策略 | 写法 | 综合结果 | 优点 | 代价 |
 | --- | --- | --- | --- | --- |
-| 异步复位 | `always @(posedge clk or negedge rst_n)` | DFF 带异步复位端（`dfrtp` 一类的单元） | 上电即复位，不依赖时钟 | 复位释放要同步，否则亚稳态；复位树也要做时序约束 |
+| 异步复位 | `always @(posedge clk or negedge rst_n)` | DFF 带异步复位端（`dfrtp` 一类的单元） | 上电即复位，不依赖时钟 | 复位释放要同步，否则亚稳态（metastability，触发器在采样窗口里遇到跳变，输出长时间停在中间电平）；复位树也要做时序约束 |
 | 同步复位 | `always @(posedge clk) if (!rst_n) q <= 1'b0;` | 复位并入 D 端数据通路，多一个 mux | 释放天然与时钟对齐，STA 简单 | 多一级 mux，面积与延迟都略增；没时钟就复位不了 |
 | 无复位 | `always @(posedge clk) q <= y;` | 纯 `dfxtp` | 面积最小、布线最省 | 上电值不确定，只能靠第一个有效周期覆盖 |
 

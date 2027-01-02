@@ -26,8 +26,8 @@ Anything red has exactly one decent exit: an ECO (engineering change order) — 
 
 | Stage | When it runs | Inputs | The question it answers | What a red item costs |
 | --- | --- | --- | --- | --- |
-| Signoff Prep (electrical) | after detailed routing and metal fill | SPEF + Liberty + SDC + gate-level netlist | do timing, power, and supply hold under real models | change the netlist or the routing, then re-extract and re-run STA |
-| Physical Signoff (physical) | after GDSII export | GDSII + the fab's full rule deck | can these shapes and connections be built | change the layout (fill, diodes, spacing, stubs), re-run DRC/LVS, re-export |
+| Signoff Prep (electrical) | after detailed routing and metal fill | SPEF (standard parasitic exchange format, the standard text format for parasitics) + Liberty (cell timing and power models) + SDC (timing constraints) + gate-level netlist | do timing, power, and supply hold under real models | change the netlist or the routing, then re-extract and re-run STA |
+| Physical Signoff (physical) | after GDSII export | GDSII + the fab's full rule deck | can these shapes and connections be built | change the layout (fill, diodes, spacing, stubs and other dangling wire segments), re-run DRC/LVS, re-export |
 
 ## Why in-flow "0 violations" does not count
 
@@ -59,7 +59,7 @@ A corner is a process/voltage/temperature combination; a mode is a functional mo
 
 The first job of signoff is not to run checks but to make the layout final:
 
-1. **Fill cell / decap insertion**: empty areas are tiled with fill cells and decoupling capacitance so the well and the power rails form continuous paths everywhere and CMP metal density is uniform across the die. Once this is done the geometry is frozen — any later functional change drags every earlier step along with it.
+1. **Fill cell / decap (decoupling capacitor: local charge storage that damps supply ripple) insertion**: empty areas are tiled with fill cells and decoupling capacitance so the well and the power rails form continuous paths everywhere and metal density is uniform across the die, as CMP (chemical mechanical polishing, which polishes unevenly when density varies) requires. Once this is done the geometry is frozen — any later functional change drags every earlier step along with it.
 2. **Metal fill changes capacitance**: the fill shapes couple to signal wires, so parasitics shift after fill; extraction therefore has to come after it.
 
 Getting this order wrong (extract first, fill later) is the most common systematic mistake in beginner flows: the reports will look wonderful, but they describe a different layout.
@@ -69,8 +69,7 @@ Getting this order wrong (extract first, fill later) is the most common systemat
   <figcaption markdown="1">Filling is not "covering the blank area" — it satisfies two process constraints at once: metal density and supply stability.</figcaption>
 </figure>
 
-- Metal fill connects to nothing
-- it only pushes each layer's metal density into the CMP window. Too little density means uneven polishing, drifting metal thickness and drifting resistance.
+- Metal fill connects to nothing; it only pushes each layer's metal density into the CMP window. Too little density means uneven polishing, drifting metal thickness and drifting resistance.
 - Fill cells and decaps sit on empty cell sites: a decap holds local charge and damps supply ripple and dynamic IR drop.
 - Insertion happens after detailed routing and before GDSII export; reverse the order (extract first, fill later) and every report describes a different layout.
 - Fill changes parasitics and density, so re-run RCX → STA → DRC afterwards.
@@ -82,7 +81,7 @@ Getting this order wrong (extract first, fill later) is the most common systemat
   <figcaption markdown="1">Four stages make a signoff: freeze the geometry, extract parasitics, check the electrical side, check the physical side, then review by hand — with the ECO loop catching red items in between.</figcaption>
 </figure>
 
-- The extraction chain: routing done → fill / decap (geometry frozen) → RCX / PEX producing SPEF → signoff STA (MCMM) → SI → power → IR drop → EM.
+- The extraction chain: routing done → fill / decap (geometry frozen) → RCX / PEX (parasitic extraction) producing SPEF → signoff STA (MCMM) → SI → power → IR drop → EM.
 - Any red item goes to ECO (buffer / strap / decap / widen); once changed, extraction is re-run and SPEF is regenerated.
 - Only when the electrical side is all green does the physical side start: GDSII stream-out → XOR → antenna → DRC → LVS → ERC / PERC → LEC → DFM / yield.
 - The last gate is the manual Tapeout checklist; pass it and the design ships.

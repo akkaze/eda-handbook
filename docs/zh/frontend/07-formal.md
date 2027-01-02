@@ -77,7 +77,7 @@ eqy -f and_or.eqy
 
 ## SymbiYosys 与 SMT：属性也能证
 
-LEC 证的是「两个电路相等」，形式工具还能证更一般的东西：**属性**（property）。做法是把属性取反，问「存不存在让属性失败的执行轨迹」，再把这个问题交给 SAT / SMT 求解器。
+LEC 证的是「两个电路相等」，形式工具还能证更一般的东西：**属性**（property）。做法是把属性取反，问「存不存在让属性失败的执行轨迹」，再把这个问题交给 SAT / SMT（satisfiability modulo theories，能处理位向量、整数等类型值的可满足性判定）求解器。
 
 最简单的模式是有界模型检查（bounded model checking，BMC）：只搜前 $k$ 拍。
 

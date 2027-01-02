@@ -37,7 +37,7 @@ Written as a flow chart, negotiated congestion is the PathFinder scheme.
 </figure>
 
 - Initialise $h(n)=0$, $p(n)=1$, $\text{usage}(n)=0$.
-- Run A\* for every net with cost $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$; tally $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$.
+- Run A\* (A-star: best-first shortest-path search guided by a heuristic) for every net with cost $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$; tally $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$.
 - If everything is zero routing succeeded, otherwise update history and present cost with $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$ and $p(n)=1+\gamma\cdot\text{over}(n)$ and go round again until convergence or the iteration limit.
 - The footer fixes the four symbols: $b$ base cost, $h$ historical congestion, $p$ present penalty, $u$ usage, $c$ capacity.
 
@@ -60,8 +60,7 @@ Negotiation waits a round and lets the net re-route itself; when a critical net 
   <figcaption markdown="1">Both candidate paths for the critical net e3 are occupied (e1 holds n5, e2 holds n8), so A\* finds no legal path.</figcaption>
 </figure>
 
-- Comparing criticality — e3 at slack −0.5 ns, e2 at +1.0 ns, e1 at +2.0 ns — the least critical e1 is torn up, e3 takes n5, and e1 re-enters the queue
-- if e1 is blocked again after re-routing, the next-most-slack net is torn up, the retry counter increments, and once it passes $N_{\text{cap}}$ (say 50) the attempt is marked failed.
+- Comparing criticality — e3 at slack −0.5 ns, e2 at +1.0 ns, e1 at +2.0 ns — the least critical e1 is torn up, e3 takes n5, and e1 re-enters the queue; if e1 is blocked again after re-routing, the next-most-slack net is torn up, the retry counter increments, and once it passes $N_{\text{cap}}$ (say 50) the attempt is marked failed.
 
 <figure markdown>
   ![A timing-driven preemption example](../../assets/figures/routing/preempt-01-example.webp)
@@ -80,7 +79,7 @@ The full search for a single net becomes a chain of decisions.
   <figcaption markdown="1">The full search for a single net: A\* finds a path, rip-up starts when it cannot.</figcaption>
 </figure>
 
-- The pending net is first collapsed into a Steiner tree topology over its pins, then A\* runs on each tree edge with $f(n)=g(n)+h(n)$ and $h(n)$ the Manhattan distance as the lower bound.
+- The pending net is first collapsed into a Steiner tree topology (a shortest connection tree that may add branch points beyond the pins) over its pins, then A\* runs on each tree edge with $f(n)=g(n)+h(n)$ and $h(n)$ the Manhattan distance as the lower bound.
 - Find a path and $\text{usage}(n)$ increments and work continues; find none and rip-up starts — the non-critical nets blocking it are torn up and put back in the search queue, with retries bounded by $N_{\text{cap}}$.
 - The Gridless note at the bottom left adds that without a grid every candidate bend also needs a spacing halo term $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$.
 
@@ -93,7 +92,7 @@ A multi-pin net answers two questions at once — what shape to build (topology)
   <figcaption markdown="1">How the Steiner tree and A\* divide the labour: skeleton on the left, concrete routing on the right.</figcaption>
 </figure>
 
-- The Steiner tree owns the topological skeleton: input is all pin coordinates, output is a tree with its tree edges, and the metric is Manhattan distance / HPWL.
+- The Steiner tree owns the topological skeleton: input is all pin coordinates, output is a tree with its tree edges, and the metric is Manhattan distance / HPWL (half-perimeter wirelength: half the perimeter of the bounding box around the pins, a wirelength lower bound).
 - A\* owns the concrete routing: input is one tree edge's endpoints, the resource graph, and the cost function; output is that edge's actual path; and the metrics are capacity, congestion, delay, and halo.
 - Both "one alone does not work" notes are explicit: A\* alone needs $O(n^2)$ pairwise searches that do not coordinate and readily reuse the same resources, while a Steiner tree alone works in ideal geometric space, knows nothing about capacity or congestion, and can only say the net *should* connect, not that it *can*.
 - The interface between them is the tree edge.
@@ -112,9 +111,7 @@ A multi-pin net answers two questions at once — what shape to build (topology)
   <figcaption markdown="1">Tree → A\*</figcaption>
 </figure>
 
-- shorter tree edges that hug routable geometry shrink A\*'s search space
-- the placement of shared trunks decides which resources are reused and therefore the congestion pattern
-- and a tree close to its theoretical lower bound leaves more room for A\* to detour.
+- shorter tree edges that hug routable geometry shrink A\*'s search space; the placement of shared trunks decides which resources are reused and therefore the congestion pattern; and a tree close to its theoretical lower bound leaves more room for A\* to detour.
 
 - A\* → tree: a tree edge that fails repeatedly shows the topology is infeasible on the resource graph, so the tree can be rebuilt, the shared trunk moved, or the edge order changed, and the next round builds the tree with the updated congestion information $h(n)$ and $p(n)$.
 - The two layers iterate in alternation.
@@ -145,7 +142,7 @@ Routing everything does not end the job; a final pass tidies up without changing
 
 ## Controller and workers: how the loop turns
 
-Negotiation, rip-up, and A\* are all local mechanisms; what strings them together is a feedback loop in which the number and type of DRVs decide the next round.
+Negotiation, rip-up, and A\* are all local mechanisms; what strings them together is a feedback loop in which the number and type of DRVs (design rule violations still on the layout) decide the next round.
 
 <figure markdown>
   ![Controller, workers, and the state-machine feedback loop](../../assets/figures/routing/tritonroute-02-feedback-loop.webp)

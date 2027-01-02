@@ -20,12 +20,12 @@ Given this equation, a synthesizer only has to do two things: find a set of gate
 | Language | Standard | Character | Used here for |
 | --- | --- | --- | --- |
 | Verilog-2005 | IEEE 1364-2005 | Small syntax, semantics close to the gate level, read by every tool | Every example, testbenches included |
-| SystemVerilog | IEEE 1800-2017 | Adds `interface`, `struct`, `always_ff`, assertions, classes, constrained random | Only its SVA syntax, in the assertion section |
+| SystemVerilog | IEEE 1800-2017 | Adds `interface`, `struct`, `always_ff`, assertions, classes, constrained random | Only its SVA (SystemVerilog assertions: writing timing contracts as properties to be checked) syntax, in the assertion section |
 | VHDL | IEEE 1076 | Strongly typed, verbose, common in Europe and aerospace | Not used; Yosys needs the ghdl frontend to read it |
 
-The handbook stays inside a Verilog-2005 subset for a practical reason: it is the smallest common intersection of iverilog, Verilator, Yosys, and the commercial tools. You do not have to fight tool differences, and you will not mistake SystemVerilog verification features (`class`, UVM, constrained random) for synthesizable hardware.
+The handbook stays inside a Verilog-2005 subset for a practical reason: it is the smallest common intersection of iverilog, Verilator, Yosys, and the commercial tools. You do not have to fight tool differences, and you will not mistake SystemVerilog verification features (`class`, UVM — universal verification methodology, a class library and method for building testbenches — constrained random) for synthesizable hardware.
 
-Both languages end up in the same intermediate representation: the real dividing line is not syntax but what the front end hands over. Toolchains written from scratch, such as reticle, draw it plainly — the verilog and vhdl front ends each run lexing, parsing, semantics, and elaboration, then merge into one design IR, and simulation, synthesis, and formal verification all start from it.
+Both languages end up in the same intermediate representation: the real dividing line is not syntax but what the front end hands over. Toolchains written from scratch, such as reticle, draw it plainly — the verilog and vhdl front ends each run lexing, parsing, semantics, and elaboration, then merge into one design IR (intermediate representation, the single data structure the front end lowers source into), and simulation, synthesis, and formal verification all start from it.
 
 <figure markdown>
   ![The unified design IR: front-end production, the IR, back-end consumption](../assets/figures/reticle/reticle-21-frontend-ir.webp)
@@ -46,8 +46,7 @@ reticle is how a from-scratch toolchain writes it; an industrial SystemVerilog f
   <figcaption markdown="1">Dependencies point down, use points up: `SourceManager` is the in-memory base every stage shares.</figcaption>
 </figure>
 
-- **Text layer**: `SourceManager` owns all source text
-- other stages only take a `SourceBuffer` / `BufferID` and a `string_view`, so strings are never copied.
+- **Text layer**: `SourceManager` owns all source text; other stages only take a `SourceBuffer` / `BufferID` and a `string_view`, so strings are never copied.
 - **Parsing layer**: `Lexer → Preprocessor → Parser → SyntaxTree`, usable on its own; pure syntax tooling such as formatters, linters, and refactorers stops here.
 - **Elaboration layer**: `Compilation` adds semantics to the tree (`addSyntaxTree` / `getRoot`, owning `RootSymbol` and the `BumpAllocator`); code generation that needs type information ends here.
 - **Analysis layer**: `AnalysisManager` runs full static analysis (dataflow, drivers, assertions) and can only be built after the symbol table is frozen.
@@ -60,8 +59,8 @@ A synthesizer is not a compiler. It does not "run" your code; it translates the 
 | Construct | Synthesizable | Becomes |
 | --- | --- | --- |
 | `assign y = a & b;` | Yes | Combinational logic (nets and gates) |
-| `always @(*)` with `if` / `case` | Yes | Combinational logic, branches become muxes |
-| `always @(posedge clk)` with `<=` | Yes | Flip-flops (DFF) |
+| `always @(*)` with `if` / `case` | Yes | Combinational logic, branches become muxes (multiplexers that pick one of several inputs) |
+| `always @(posedge clk)` with `<=` | Yes | Flip-flops (DFF, D flip-flop: samples and holds one bit per clock edge) |
 | Bit selects `a[3:0]`, concatenation `{a, b}`, replication `{4{a}}` | Yes | Wire re-routing, no logic |
 | `parameter` / `localparam` | Yes | Compile-time constants, resolved during elaboration |
 | `for` loop with constant bounds | Yes | Unrolled into parallel hardware |
@@ -70,7 +69,7 @@ A synthesizer is not a compiler. It does not "run" your code; it translates the 
 | `$display` / `$monitor` / `$finish` | No | Simulation statements with no hardware counterpart |
 | `while` / `forever` / non-constant `repeat` | No | Cannot be unrolled into finite hardware |
 | `real` / `shortreal` / dynamic arrays / queues | No | No hardware model |
-| `casex` / `===` and `!==` | Use with care | X comparisons have no meaning in silicon |
+| `casex` / `===` and `!==` | Use with care | X (the simulator's unknown value, neither 0 nor 1) comparisons have no meaning in silicon |
 
 !!! warning "\"Simulates\" does not mean \"synthesizes\""
     Code that produces beautiful waveforms in iverilog may synthesize to nothing at all. Conversely, a netlist that synthesizes cleanly can still fail in silicon because of timing or X propagation. Keep both models in your head while writing RTL; do not expect the tool to guard the boundary for you.
@@ -120,7 +119,7 @@ Yosys reports this during `proc` with `Latch inferred for signal ...`. Latches a
 
 | Style | Code | Synthesis result | Upside | Cost |
 | --- | --- | --- | --- | --- |
-| Asynchronous | `always @(posedge clk or negedge rst_n)` | DFF with an async reset pin (`dfrtp` family) | Resets at power-up without a clock | Reset release must be synchronized or you get metastability; the reset tree needs its own timing constraints |
+| Asynchronous | `always @(posedge clk or negedge rst_n)` | DFF with an async reset pin (`dfrtp` family) | Resets at power-up without a clock | Reset release must be synchronized or you get metastability (a flip-flop sampling a changing input and hovering at an intermediate level); the reset tree needs its own timing constraints |
 | Synchronous | `always @(posedge clk) if (!rst_n) q <= 1'b0;` | Reset folded into the D path, one extra mux | Release is inherently clock-aligned, simple STA | One more mux, slightly more area and delay; cannot reset without a clock |
 | None | `always @(posedge clk) q <= y;` | Plain `dfxtp` | Smallest area, easiest routing | Undefined power-up value, relies on the first valid cycle to overwrite |
 

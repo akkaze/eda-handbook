@@ -7,14 +7,14 @@ description: "RCX into SPEF, MCMM signoff STA, signal integrity, power, static a
 
 Signoff does not accept in-memory objects, only files. If any of the four inputs is missing or version-mismatched the report is worthless — pairing a `tt` `.lib` with an `ss` SPEF yields slack with no meaning.
 
-- Layout: `write_gds` or `def2gds` expands the DEF's cell coordinates and wires into a full GDS;
+- Layout: `write_gds` or `def2gds` expands the DEF (design exchange format: cell coordinates and routing geometry) into a full GDS;
 - Netlist: the post-route gate-level netlist (it may carry delays, but LVS needs only topology and device parameters);
-- Parasitics: the SPEF produced by RCX;
-- Constraints and libraries: the SDC and the `.lib` of the matching corner.
+- Parasitics: the SPEF (standard parasitic exchange format, the standard text format for parasitics) produced by RCX;
+- Constraints and libraries: the SDC (timing constraints) and the `.lib` of the matching corner.
 
 ## 1 Parasitic extraction: RCX / PEX
 
-Derive each net's R and C from layout geometry and write the standard SPEF format. Tools are StarRC, Quantus, Calibre xACT, OpenRCX and the like, producing one file per RC corner — Cworst, Cbest, RCworst, RCbest, Typical — for STA to back-annotate corner by corner. Extraction is the first link of the whole electrical chain: if it is wrong, everything after it is wrong. See [3.6 Parasitic Extraction (PEX)](../17-pex.md) for the mechanism and the accuracy tiers.
+Derive each net's R and C from layout geometry and write the standard SPEF format. Tools are StarRC, Quantus, Calibre xACT, OpenRCX and the like, producing one file per RC corner (an RC corner being one process-fluctuation combination of resistance and capacitance) — Cworst, Cbest, RCworst, RCbest, Typical — for STA to back-annotate corner by corner. Extraction is the first link of the whole electrical chain: if it is wrong, everything after it is wrong. See [3.6 Parasitic Extraction (PEX)](../17-pex.md) for the mechanism and the accuracy tiers.
 
 <figure markdown>
   ![Parasitic extraction: from layout geometry to SPEF](../../assets/figures/signoff/signoff-13-rcx-chain.webp)
@@ -25,7 +25,7 @@ Derive each net's R and C from layout geometry and write the standard SPEF forma
 
 1. **Extraction accuracy**: in-flow numbers often come from area/perimeter formulas, signoff uses field solvers or finer RC tables;
 2. **Corner coverage**: signoff runs every process/voltage/temperature combination, in-flow runs one or two;
-3. **OCV settings**: signoff derates and AOCV/POCV tables are more conservative, or at least finer — the two sets of numbers are not directly comparable.
+3. **OCV (on-chip variation) settings**: signoff derates (pessimism factors added to delay) and AOCV/POCV tables are more conservative, or at least finer — the two sets of numbers are not directly comparable.
 
 So "+0.05 ns slack in flow" does not mean signoff passes; you budget margin for it.
 
@@ -38,7 +38,7 @@ The difference between signoff STA and in-flow STA is not which command you type
 | setup | slow corner SS, low voltage, high temperature | cells and wires slow down, the data path grows, the period does not |
 | hold | fast corner FF, high voltage, low temperature | data arrives too early and is still moving after the clock edge |
 
-Two families of criteria: timing looks at WNS / TNS (both must be zero), electrical rules look at the three DRV classes — max transition, max capacitance, max fanout. How on-chip variation derates get applied, and how much, is covered in [3.7 OCV - On-Chip Variation](../18-ocv.md).
+Two families of criteria: timing looks at WNS / TNS (worst negative slack and total negative slack — the worst path and the sum of all negative slack, both must be zero), electrical rules look at the three DRV classes — max transition, max capacitance, max fanout. How on-chip variation derates get applied, and how much, is covered in [3.7 OCV - On-Chip Variation](../18-ocv.md).
 
 ## 3 Signal integrity: SI
 
@@ -46,7 +46,7 @@ Feed the SPEF with **coupling capacitance** plus switching activity, and compute
 
 ## 4 Power
 
-Tools are PrimePower, Joules and the like; inputs are the netlist plus VCD/SAIF activity; outputs report three terms separately: internal (short-circuit and charging), switching (wire capacitance), and leakage (static). Each is compared against its budget; if any is over, the package and cooling selection no longer holds.
+Tools are PrimePower, Joules and the like; inputs are the netlist plus VCD/SAIF activity (waveform and activity files that record signal switching); outputs report three terms separately: internal (short-circuit and charging), switching (wire capacitance), and leakage (static). Each is compared against its budget; if any is over, the package and cooling selection no longer holds.
 
 ## 5 Static and dynamic IR drop
 
@@ -67,7 +67,7 @@ $W$ is wire width, $T$ is metal thickness, and $J_{\max}$ falls as temperature a
 
 ## ECO: the only exit for a red item
 
-A red item is never "note it and move on"; you go back into the design: insert buffers, add power straps, add decap, widen metal. Then re-extract parasitics and re-run STA, power, IR, and EM until everything is green.
+A red item is never "note it and move on"; it is an ECO (engineering change order) — back into the design to insert buffers, add power straps (wide supply bars bridging the grid), add decap, widen metal. Then re-extract parasitics and re-run STA, power, IR, and EM until everything is green.
 
 <figure markdown>
   ![Inserting a buffer to isolate load](../../assets/figures/signoff/signoff-02-buffer-eco.webp)
@@ -84,8 +84,7 @@ A red item is never "note it and move on"; you go back into the design: insert b
   <figcaption markdown="1">IR drop bites back at timing: lower voltage → slower cells → setup violations → fixing timing adds switching and power.</figcaption>
 </figure>
 
-- Static drop follows average current and reflects the grid's own resistance
-- dynamic drop follows peak current at clock edges and simultaneous switching.
+- Static drop follows average current and reflects the grid's own resistance; dynamic drop follows peak current at clock edges and simultaneous switching.
 - Watch three things: power-grid resistance and via count, package and board supply drop, and the interplay of temperature and leakage.
 - So IR drop and timing are mutually causal and must close together, never one after the other.
 

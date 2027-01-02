@@ -5,7 +5,7 @@ description: 写四行 RTL，用 iverilog 仿真、Yosys 综合到 sky130、Open
 
 # 实验一：4 行 RTL 跑到 GDS
 
-这是全书第一个完整实验。目标很小也很硬：把那个四行的 `and_or` 从 RTL 一路做到 GDSII，每一步都留下一个能在文件系统里看见的产物。做完之后你会拥有一份自己机器上生成的网表、DEF 与版图，实验二会接着用它们做时序分析。
+这是全书第一个完整实验。目标很小也很硬：把那个四行的 `and_or` 从 RTL（register transfer level，寄存器传输级）一路做到 GDSII（版图几何交换格式），每一步都留下一个能在文件系统里看见的产物。做完之后你会拥有一份自己机器上生成的网表、DEF（design exchange format，布局布线后的物理数据库）与版图，实验二会接着用它们做时序分析。
 
 <figure markdown>
   ![RTL 到网表](../assets/figures/fig-rtl-to-netlist.svg)
@@ -125,7 +125,7 @@ yosys -p "
 
 ## 步骤 4：OpenROAD 布局布线
 
-先写一个最简单的时序约束，只有时钟：
+先写一个最简单的时序约束（SDC 文件，Synopsys design constraints），只有时钟：
 
 ```tcl
 # constraints.sdc
@@ -177,7 +177,7 @@ openroad lab.tcl
 
 `make_tracks` 的两个 pitch 与 offset 来自 PDK 的 tech LEF（sky130 里 met1 是 0.34/0.17，met2 是 0.46/0.23）；手抄容易与 PDK 版本不一致，最省事的办法是抄 ORFS 对应 platform 的 `make_tracks` 脚本。
 
-不想手写这些 Tcl？ORFS 已经把整条链封装成了 `make`：
+不想手写这些 Tcl（工具内嵌的脚本语言）？ORFS 已经把整条链封装成了 `make`：
 
 ```bash
 # 先准备 designs/sky130hd/and_or/{config.mk,constraint.sdc} 与 designs/src/and_or/and_or.v
@@ -196,7 +196,7 @@ klayout and_or.gds
 # 若整屏空白，几乎一定是层没勾选，或打开的是空文件
 ```
 
-有一点必须说清楚：`write_gds` 写出的是**这个设计自己的几何**（布线金属、via、单元实例的放置）。`nwell`、`poly`、`diff` 这些器件层属于标准单元自己的 GDS，要看到它们必须把 `sky130_fd_sc_hd` 的单元 GDS 合并进来——ORFS 的 `make gds`（用 KLayout 脚本做合并）就是干这件事的。
+有一点必须说清楚：`write_gds` 写出的是**这个设计自己的几何**（布线金属、via、单元实例的放置）。`nwell`、`poly`、`diff` 这些器件层属于标准单元（standard cell，工艺库里预先设计好的等高逻辑单元）自己的 GDS，要看到它们必须把 `sky130_fd_sc_hd` 的单元 GDS 合并进来——ORFS 的 `make gds`（用开源版图工具 KLayout 做合并）就是干这件事的。
 
 ```bash
 # ORFS 路线：先合并标准单元 GDS，再打开
@@ -230,7 +230,7 @@ ls -lh netlist.v and_or.def and_or.db and_or.gds
 | `link_design` 报 undefined module `and_or` | 网表里的顶层名不对（默认用文件里的第一个模块） | 检查 `yosys` 里的 `-top and_or`，或看 `netlist.v` 里的 module 名 |
 | `detailed_route` 报未布通的 net | 引脚没放出来，或布线层范围选错 | 确认 `place_pins` 执行成功、`-bottom/-top_routing_layer` 在 PDK 允许的范围内 |
 | KLayout 打开一片空白 | 层没勾选，或打开的是空 GDS | 打开 Layers 面板勾选 met1/met2；确认 `and_or.gds` 大小不为 0 |
-| CTS 什么都没做 | 没读 SDC，没有时钟定义 | 在 `clock_tree_synthesis` 之前 `read_sdc constraints.sdc` |
+| CTS（clock tree synthesis，时钟树综合）什么都没做 | 没读 SDC，没有时钟定义 | 在 `clock_tree_synthesis` 之前 `read_sdc constraints.sdc` |
 
 !!! tip "把每一步的产物都留着"
     这个实验最值钱的不是最后的 GDS，而是中间那些文件：`netlist.v` 是综合的结果，`and_or.def` 是布局布线的记录，`drc.rpt` 是布线的体检报告。实验二会直接拿 `netlist.v` 去做时序分析，如果现在把它们删了，就得从头再跑一遍。建议每个实验目录配一份 `README` 记下工具版本（`yosys -V`、`openroad -version`），半年后回看时你会感谢自己。

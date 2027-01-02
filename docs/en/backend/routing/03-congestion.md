@@ -5,7 +5,7 @@ description: "How slack becomes a routing weight, how the halo penalty pushes wi
 
 # Routing: timing and congestion signals
 
-The three signals a router can see before it draws anything: slack, halos, and congestion cost.
+The three signals a router can see before it draws anything: slack (the timing margin: arrival time minus required time, negative meaning a violation), halos, and congestion cost.
 
 ## How slack drives routing decisions
 
@@ -35,7 +35,7 @@ Beyond ordering and weighting, the same slack also acts as the feedback signal i
 
 ## Halo: why neighbouring wires need room
 
-Spacing is not an aesthetic question but a capacitance one: the closer two wires run, the larger the coupling capacitance, and crosstalk and delay follow it.
+Hence the halo (the minimum clearance reserved around every wire): spacing is not an aesthetic question but a capacitance one, and the closer two wires run, the larger the coupling capacitance, with crosstalk and delay following it.
 
 <figure markdown>
   ![Where the halo comes from](../../assets/figures/routing/routing-halo-01-origin.webp)
@@ -81,8 +81,7 @@ Congestion is not a synonym for "routing failed"; it is a bill that arrives in l
   <figcaption markdown="1">Each round raises the congestion cost and pushes nets to detour until $over(n)$ reaches zero at every node: $over=3$ at round 0, $over=1$ during rounds 1–3, and zero only by rounds 4–6.</figcaption>
 </figure>
 
-- The curve below plots total overflow falling over rounds
-- the heavier the congestion, the slower the fall, with rounds and runtime growing together — and if overflow is still nonzero past the iteration limit, routing is declared failed.
+- The curve below plots total overflow falling over rounds; the heavier the congestion, the slower the fall, with rounds and runtime growing together — and if overflow is still nonzero past the iteration limit, routing is declared failed.
 
 <figure markdown>
   ![Layer three: detours eat the timing budget](../../assets/figures/routing/congestion-03-timing-budget.webp)

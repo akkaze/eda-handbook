@@ -11,7 +11,7 @@ description: "验证与签核的词条（DRC、LVS、RCX 与 SPEF、功耗的两
 
 ### DRC（设计规则检查）
 
-**是什么**：用工艺厂给的一套几何规则检查版图：最小宽度、最小间距、包围、密度、via 规则等。DRC 干净是流片的硬门槛。
+**是什么**：DRC（design rule check）用工艺厂给的一套几何规则检查版图：最小宽度、最小间距、包围、密度、via 规则等。DRC 干净是流片（tapeout，把版图交付工厂生产）的硬门槛。
 
 **公式**（间距规则的形式）：
 
@@ -28,7 +28,7 @@ $$
 
 ### LVS（版图与原理图一致性）
 
-**是什么**：从版图提取出晶体管与连接关系，与源网表比对，要求两者**同构**：节点一一对应、器件类型一致、连接关系保持。不等价意味着版图少连、多连或接错。
+**是什么**：LVS（layout versus schematic）从版图提取出晶体管与连接关系，与源网表比对，要求两者**同构**：节点一一对应、器件类型一致、连接关系保持。不等价意味着版图少连、多连或接错。
 
 **公式**（图同构的形式化）：
 
@@ -41,7 +41,7 @@ $$
 
 ### RCX 与 SPEF
 
-**是什么**：寄生提取（RC extraction）从版图几何算出每段线的电阻与电容，写成 SPEF 反标回 STA。这是 signoff 时序与 PnR 内时序结果不同的主要原因。
+**是什么**：RCX（RC extraction，寄生提取）从版图几何算出每段线的电阻与电容，写成 SPEF（standard parasitic exchange format，寄生 RC 文件）反标回 STA（static timing analysis，静态时序分析）。这是 signoff 时序与 PnR（place and route，布局布线）内时序结果不同的主要原因。
 
 **公式**（分布式 RC 线的 Elmore 延迟）：
 
@@ -49,7 +49,7 @@ $$
 t_{Elmore} = \sum_i R_i \sum_{j \ge i} C_j
 $$
 
-**坑**：提取精度取决于层信息与工艺文件；用错 tech LEF 或 corner，SPEF 就是错的，后面所有时序结论都不可信。
+**坑**：提取精度取决于层信息与工艺文件；用错 tech LEF（library exchange format，层与 via 的工艺抽象）或 corner，SPEF 就是错的，后面所有时序结论都不可信。
 
 ### 功耗的两个部分
 

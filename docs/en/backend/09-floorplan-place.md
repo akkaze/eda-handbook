@@ -11,7 +11,7 @@ This section first states what placement optimises and which geometry constrains
 
 ## What placement actually solves
 
-The input is a gate-level netlist plus every cell's size (width and height come from LEF). The output is $(x,y)$ and a mirror flag per cell. Four things must hold at once: short wires, good timing, low congestion, sane density. They conflict — packing logically related cells together shortens wires but pushes local density past what the router can survive.
+The input is a gate-level netlist plus every cell's size (width and height come from LEF — library exchange format, the cell's abstract geometry: outline size and pin locations). The output is $(x,y)$ and a mirror flag per cell. Four things must hold at once: short wires, good timing, low congestion, sane density. They conflict — packing logically related cells together shortens wires but pushes local density past what the router can survive.
 
 The usual formulation makes wirelength the objective and density a penalty:
 
@@ -36,9 +36,9 @@ Minimising wirelength alone is not the same as optimising timing, so production 
   <figcaption markdown="1">From floorplan to GDSII there are three refinements, two file formats and three kinds of verification.</figcaption>
 </figure>
 
-- Five steps: floorplan → global routing → detailed routing → timing/power/parasitic closure → signoff.
+- Five steps: floorplan → global routing → detailed routing → timing/power/parasitic closure → signoff (the final check before the layout goes to the foundry).
 - Three inputs: the PDK gives rules, LEF gives interfaces, the netlist gives connectivity.
-- DRC, LVS and STA run throughout, and the flow ends with a GDSII layout.
+- DRC (design rule check), LVS (layout versus schematic: the layout checked against the netlist it came from) and STA (static timing analysis) run throughout, and the flow ends with a GDSII layout.
 
 ## Row-based geometry: row, site, core, die
 
@@ -53,7 +53,7 @@ Standard cells may only sit on rows, rows are tiled from sites, and rows are sep
 
 $$\mathrm{utilization}=\frac{\sum_{c}\mathrm{area}(c)}{\mathrm{area(core)}}$$
 
-Global placement allows overlap and continuous coordinates. Afterwards legalization snaps every cell to the nearest legal row/site and removes overlaps. The snapping displacement raises HPWL, which is why "beautiful global placement, ruined after legalization" is a familiar sight — and why tools run detailed placement before reporting metrics.
+Global placement allows overlap and continuous coordinates. Afterwards legalization snaps every cell to the nearest legal row/site and removes overlaps. The snapping displacement raises HPWL, which is why "beautiful global placement, ruined after legalization" is a familiar sight — and why tools run detailed placement (small in-row moves that recover some wirelength) before reporting metrics.
 
 ### What legalization does
 
@@ -83,7 +83,7 @@ A floorplan fixes the site before placement. Four jobs belong to this step:
 1. **Die / core size and utilization**: too large wastes area and wirelength, too small cannot be routed.
 2. **IO pin placement**: `place_pins` assigns top-level ports to core edges. Too many pins on one side creates local congestion directly. Our example has five inputs and one output, so this is trivial; a real design must cap pin density per edge.
 3. **Macro placement**: our example has no macro, so this job is empty. As soon as an SRAM appears it must be placed by hand — a macro is a hard rectangle that cannot be rotated arbitrarily, and its pins often sit on one side only. Place it badly and a whole ring of cells detours around it, since automatic macro handling is far less mature than standard-cell placement.
-4. **First-cut PDN**: the power grid must exist now, at least stripes plus a ring, or the cells will have nothing to connect to. PDN metal steals signal routing resources, so the earlier it is fixed the better.
+4. **First-cut PDN (power delivery network)**: the power grid must exist now, at least stripes plus a ring, or the cells will have nothing to connect to. PDN metal steals signal routing resources, so the earlier it is fixed the better.
 
 !!! note "Fix the site before optimising"
     Die size, pin locations, and macro coordinates set at floorplan time can only be nudged by everything downstream. Re-working the floorplan means re-running placement, CTS, and routing — the most expensive kind of re-work in the back end.
@@ -93,7 +93,7 @@ A floorplan fixes the site before placement. Four jobs belong to this step:
   <figcaption markdown="1">The same design at three levels of refinement: the floorplan fixes positions, global routing fixes directions, detailed routing fixes widths.</figcaption>
 </figure>
 
-- Floorplan fixes die size, block positions, pads and the power ring, and emits a block-level netlist plus area estimate.
+- Floorplan fixes die size, block positions, pads (the metal openings that connect to the outside world) and the power ring, and emits a block-level netlist plus area estimate.
 - Global routing fixes each layer's direction and rough path, emitting a routing demand assignment without exact wires.
 - Detailed routing fixes exact widths, layer assignment and via positions, emitting a manufacturable metal layout.
 
@@ -110,7 +110,7 @@ They share one skeleton: solve ignoring overlap → measure density overflow →
 
 !!! note "Reference project: RustROAD's placement takes the first two rows of that table, one each"
     RustROAD, the physical-implementation module of [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA), is a pure-Rust open-source ASIC back end, and its placement runs in two stretches: macros are first grouped by multi-level dataflow clustering and then annealed, with the cost $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$ — the halo is the keep-out ring where no standard cell may sit, and rows crossed by a macro are cut; standard cells then go through ePlace, which writes "even density" as an electrostatic field $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$ with force $F=-\nabla W-2\lambda(\rho-\rho_{\text{target}})$, followed by legalization into rows and sites (the documentation quotes under 30 µs for a local legalize).
-    One detail is worth reading against the annealing figure below: the randomness is not removed, it is pinned to a constant seed (SplitMix64), so the same netlist with the same parameters yields a DBU-for-DBU identical result — a signoff flow has to be reproducible, so the seed cannot be left to luck. All geometry is i64 DBU: canvas, rows and coordinates carry no floating point, which is the other half of that guarantee. The numbers the documentation reports: against a hand-placed reference, HPWL improves by 2.0%–25.5% and $f_{\max}$ by 18.0%–19.9%.
+    One detail is worth reading against the annealing figure below: the randomness is not removed, it is pinned to a constant seed (SplitMix64), so the same netlist with the same parameters yields a DBU-for-DBU identical result — a signoff flow has to be reproducible, so the seed cannot be left to luck. All geometry is i64 DBU (database unit, the smallest length unit of the database, stored as integers): canvas, rows and coordinates carry no floating point, which is the other half of that guarantee. The numbers the documentation reports: against a hand-placed reference, HPWL improves by 2.0%–25.5% and $f_{\max}$ by 18.0%–19.9%.
 
 Analytic placement gives the global view and annealing the local one; in an implementation that division is three stages.
 
@@ -207,7 +207,7 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
 
 - A is compact with $HPWL=2$ and almost no expansion, so it routes directly.
 - B is spread out with $HPWL=4$, twice A.
-- C is packed densely, so wires pour out of one small region (demand=12, capacity=4, congestion ratio 3) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in.
+- C is packed densely, so wires pour out of one small region ($\text{demand}=12$, $\text{capacity}=4$, congestion ratio $3$) and need several negotiation rounds to push them out — and if pushing fails, rip-up and re-route kicks in.
 - The metric at the bottom is $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$; the larger it is, the larger the heuristic $h$ and the more nodes the open set expands.
 
 <figure markdown>
@@ -215,10 +215,7 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
   <figcaption markdown="1">Four causal chains</figcaption>
 </figure>
 
-- cell coordinates fix wirelength (HPWL — the more scattered, the larger the search space)
-- packing density fixes congestion hot spots (demand far above capacity where pins cluster)
-- clock placement fixes skew (a displaced clock source eats timing budget through skew, forcing critical wires to steal resources)
-- timing weights fix routing priority (timing-driven placement pulls critical cells together so critical wires route more easily).
+- cell coordinates fix wirelength (HPWL — the more scattered, the larger the search space); packing density fixes congestion hot spots (demand far above capacity where pins cluster); clock placement fixes skew (a displaced clock source eats timing budget through skew, forcing critical wires to steal resources); timing weights fix routing priority (timing-driven placement pulls critical cells together so critical wires route more easily).
 
 - The closing line: good placement means fewer negotiation rounds, less rip-up, easier timing closure.
 
@@ -227,8 +224,7 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
   <figcaption markdown="1">All three in one picture</figcaption>
 </figure>
 
-- placement provides the initial conditions (coordinates, density, clock positions, timing weights)
-- the routing loop runs two mechanisms on top — negotiated congestion (raise prices, re-route) and rip-up and re-route (free resources immediately) — tallying $over(n)$ and slack each round; and the congestion and timing results can be fed back into a new placement or adjusted net weights, closing the loop.
+- placement provides the initial conditions (coordinates, density, clock positions, timing weights); the routing loop runs two mechanisms on top — negotiated congestion (raise prices, re-route) and rip-up and re-route (free resources immediately) — tallying $over(n)$ and slack each round; and the congestion and timing results can be fed back into a new placement or adjusted net weights, closing the loop.
 
 - All three share one resource accounting.
 
@@ -237,7 +233,7 @@ Placement is not "spreading the cells out"; it settles the routing problem in ad
   <figcaption markdown="1">The back end is not a straight line: each step's solution becomes the next step's constraint, and any failing metric bounces you upstream.</figcaption>
 </figure>
 
-- Ten steps: synthesis and DFT → floorplan → placement → CTS → routing → PEX → STA → DRC/LVS → power and IR drop → signoff.
+- Ten steps: synthesis and DFT (design for test: inserting scan chains and similar structures so the chip can be tested) → floorplan → placement → CTS → routing → PEX (parasitic extraction: geometry turned into RC) → STA → DRC/LVS → power and IR drop (the voltage a supply current loses across the grid's resistance, which lowers local $V_{DD}$ and slows cells down) → signoff.
 - Feedback loops: congestion returns to floorplan, bad skew rebuilds the clock tree, IR drop widens the power grid, timing non-convergence revisits constraints.
 - Three root causes: local optima are not global ones, every step works on an estimate, and the metrics pull against each other — fixing timing with buffers costs power and area.
 

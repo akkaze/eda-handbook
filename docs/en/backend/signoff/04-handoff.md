@@ -7,10 +7,10 @@ description: "The manual tapeout checklist, the package handed to the fab, one c
 
 Even with every tool green there is a pass that only a human can do, because tools answer "did the rules pass", not "is the handoff correct":
 
-- **Versions aligned**: RTL / netlist / Liberty / LEF / rule deck / EDA tool versions, all recorded in the handoff log — miss one and nobody can say which inputs produced this GDS;
-- **RC tech file and SPEF**: the tech file matches the process, the SPEF covers every corner, contains no shorts, and back-annotates without warnings;
+- **Versions aligned**: RTL / netlist / Liberty (cell timing and power models) / LEF (library exchange format: abstracts of the process and the cells) / rule deck (the PDK's set of rule files) / EDA tool versions, all recorded in the handoff log — miss one and nobody can say which inputs produced this GDS;
+- **RC tech file (the process electrical tables extraction reads) and SPEF (standard parasitic exchange format)**: the tech file matches the process, the SPEF covers every corner, contains no shorts, and back-annotates without warnings;
 - **STA log**: no unconstrained paths, no unexplained silence, SPEF back-annotation confirmed (the log shows how many nets were read);
-- **IR / EM logs**: no power domain skipped, toggle rates match the spec (a wrong activity number corrupts both the power and the IR conclusions);
+- **IR / EM logs**: no power domain skipped, toggle rates (signal switching rates, the activity input to power and IR calculation) match the spec (a wrong activity number corrupts both the power and the IR conclusions);
 - **DRC waivers**: each one carries written fab approval and maps one-to-one onto the waiver file;
 - **LVS soft check**: results match expectations (a soft check lets some "known acceptable" differences through — write down why);
 - **Vendor checklists for special IP**: SRAM, PLL, IO, and analog blocks each have their own delivery requirements; go through them item by item.
@@ -20,8 +20,8 @@ Even with every tool green there is a pass that only a human can do, because too
   <figcaption markdown="1">DFM is a probability problem, not a rule problem: a clean DRC means no rule is broken, not that every die works.</figcaption>
 </figure>
 
-- Four yield killers: antenna effects, low metal density (uneven CMP), narrow notches and lines (lithography breaks), dense via arrays (resistance and reliability).
-- Three remedies: diodes or layer jumps to bleed charge, dummy metal to restore density, wider critical lines and redundant vias.
+- Four yield killers: antenna effects, low metal density (uneven CMP, chemical mechanical polishing), narrow notches and lines (lithography breaks), dense via arrays (resistance and reliability).
+- Three remedies: diodes or layer jumps to bleed charge, dummy metal (fill shapes connected to nothing) to restore density, wider critical lines and redundant vias.
 - Yield falls with defect density and die area — the bigger the die, the lower the yield.
 
 <figure markdown>
@@ -73,7 +73,7 @@ In a real flow these three steps are chained by a script that reads parameters f
 
 The same bug costs wildly different amounts depending on when it surfaces: a one-line script change at placement time and a few seconds of re-run; possibly hours of re-run at routing time; a mask change after tapeout, which turns "engineering hours" into "money plus months"; and a whole scrapped lot if the bug only shows up on returned silicon.
 
-That is why signoff is deliberately independent of the PnR tool, and why "it should be fine" is not an argument.
+That is why signoff is deliberately independent of the PnR (place and route) tool, and why "it should be fine" is not an argument.
 
 !!! warning "Signoff is not a formality"
     Treating signoff as "press the last button" is the most common project mistake. Someone has to read the reports: was each violation fixed, or waived? Is the reason for every waiver in the version log? Those two answers decide whether a chip passed signoff or merely appeared to.
@@ -88,12 +88,12 @@ That is why signoff is deliberately independent of the PnR tool, and why "it sho
 
 ## FPGA and nextpnr: this chain does not exist
 
-Move those fifteen items onto an FPGA and most of them have nowhere to stand: the routing resources are fixed and pre-characterised at the factory, so there is no per-design geometry and therefore no PEX; there are no masks, so there is no DRC/LVS/GDSII; there is no custom power grid, so there is no IR or EM.
+Move those fifteen items onto an FPGA and most of them have nowhere to stand: the routing resources are fixed and pre-characterised at the factory, so there is no per-design geometry and therefore no PEX (parasitic extraction); there are no masks, so there is no DRC/LVS/GDSII; there is no custom power grid, so there is no IR or EM.
 
 What "signoff" means for nextpnr shrinks to three things:
 
 1. **Timing closure**: setup and hold clean at the frequency given to `--freq`, no negative slack anywhere in the report;
-2. **Resources and congestion**: logic, registers, BRAM, and DSP do not overflow, no unrouted nets remain, and the congestion report has no surprises;
+2. **Resources and congestion**: logic, registers, BRAM (block RAM: the FPGA's embedded memory blocks), and DSP do not overflow, no unrouted nets remain, and the congestion report has no surprises;
 3. **Bitstream generation**: `icepack` (iCE40) or `ecppack` (ECP5) turns the routed result into a programmable bitstream — that step is the handoff.
 
 That other path deserves its own walk-through; see [4.1 FPGA versus ASIC](../../fpga/fpga-basics/01-inside.md).

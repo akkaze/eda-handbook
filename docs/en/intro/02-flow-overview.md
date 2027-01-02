@@ -13,12 +13,12 @@ The main line of digital IC design is fixed; only the tools change. The table fo
 
 | Stage | Input | Output files | Typical open-source tools | What failure looks like |
 |---|---|---|---|---|
-| 1. Design entry (RTL) | Spec, human intent | `and_or.v` | Editor + Verilator lint | Non-synthesizable constructs; the synthesizer errors out |
-| 2. Simulation and verification | RTL + testbench | Waveforms `.vcd`, logs | Icarus Verilog, Verilator, GTKWave | Wrong function; you can see it, but the flow cannot continue |
-| 3. Logic synthesis | RTL + `.sdc` + `.lib` | `1_synth.v`, `.json` | Yosys | Area over budget, or estimated timing already failing |
-| 4. Floorplan and power | Netlist + `.lef` + area target | `2_floorplan.def` | OpenROAD | Utilization too high, macros do not fit, PDN insufficient |
+| 1. Design entry (RTL) | Spec, human intent | `and_or.v` | Editor + Verilator lint (static checks on code shape, no simulation) | Non-synthesizable constructs; the synthesizer errors out |
+| 2. Simulation and verification | RTL + testbench (the software shell that drives clock and stimulus and checks the outputs) | Waveforms `.vcd`, logs | Icarus Verilog, Verilator, GTKWave | Wrong function; you can see it, but the flow cannot continue |
+| 3. Logic synthesis | RTL + `.sdc` (Synopsys design constraints, the timing constraint file) + `.lib` | `1_synth.v`, `.json` | Yosys | Area over budget, or estimated timing already failing |
+| 4. Floorplan and power | Netlist + `.lef` + area target | `2_floorplan.def` | OpenROAD | Utilization too high, macros (pre-built fixed-size blocks such as SRAMs and analog IP) do not fit, PDN insufficient |
 | 5. Placement | `2_floorplan.def` | `3_place.def` | OpenROAD | Local density blow-ups, congestion, timing degrading |
-| 6. Clock tree synthesis and STA | `3_place.def` | `4_cts.def`, timing reports | OpenROAD (TritonCTS), OpenSTA | Setup / hold violations, skew that will not come down |
+| 6. Clock tree synthesis (CTS: distributing the clock to every flip-flop with balanced arrival times) and STA (static timing analysis: computing path delays instead of simulating) | `3_place.def` | `4_cts.def`, timing reports | OpenROAD (TritonCTS), OpenSTA | Setup / hold violations, skew (the spread in clock arrival time across flip-flops) that will not come down |
 | 7. Routing | `4_cts.def` | `5_route.def` | OpenROAD (FastRoute / TritonRouter) | DRC violations, antenna violations, crosstalk |
 | 8. Signoff | `5_route.def` + `.spef` | `6_final.gds`, signoff reports | OpenSTA, KLayout, Magic + Netgen | DRC / LVS fail; the chip is scrap |
 
@@ -27,7 +27,7 @@ The main line of digital IC design is fixed; only the tools change. The table fo
 
 ## FPGA: same front end, different back end
 
-Replace everything after row 3 and you get the FPGA flow. After synthesis the design is no longer mapped to standard cells but to lookup tables (LUTs) and flip-flops, routing happens on interconnect resources predefined by the vendor, and the final artifact is a bitstream rather than a layout:
+Replace everything after row 3 and you get the FPGA (field-programmable gate array, a chip whose logic and interconnect are set by loading configuration data) flow. After synthesis the design is no longer mapped to standard cells but to lookup tables (LUTs — small memories that implement any function of a few inputs) and flip-flops, routing happens on interconnect resources predefined by the vendor, and the final artifact is a bitstream (the configuration data that defines FPGA interconnect and logic) rather than a layout:
 
 <figure markdown>
   ![The FPGA flow](../assets/figures/fig-flow-fpga.svg)
@@ -36,7 +36,7 @@ Replace everything after row 3 and you get the FPGA flow. After synthesis the de
 
 Three sentences cover the difference:
 
-1. **The back end targets something else.** ASIC turns a netlist into geometry (rectangles, layers, vias); FPGA turns a netlist into configuration bits.
+1. **The back end targets something else.** ASIC (application-specific integrated circuit) turns a netlist into geometry (rectangles, layers, vias); FPGA turns a netlist into configuration bits.
 2. **Signoff means something else.** ASIC has DRC / LVS / RCX answering "can this be manufactured"; FPGA has none of that, but it must check resource usage and routability.
 3. **The cost of a change differs.** An ASIC change means new masks; an FPGA change means reloading a bitstream. That is why prototyping always starts on an FPGA.
 
@@ -50,8 +50,8 @@ Every stage's output is the next stage's input, so **the format is the interface
 </figure>
 
 - **Design data**: `.v` / `.sv` are human-written, `.sdc` / `.xdc` are constraints, `.v` / `.blif` / `.json` are netlists — the same `.v` extension means different things at the two ends, RTL at the front and gates at the back.
-- **Libraries**: `.lib` (Liberty) supplies timing and power models, `.lef` supplies cell footprints and pin locations. Synthesis needs only the first; place and route need both.
-- **Physical**: `.def` is the on-disk layout database used during place and route, `.spef` holds extracted parasitic RC, and `.gds` is the final geometry.
+- **Libraries**: `.lib` (Liberty) supplies timing and power models, `.lef` (library exchange format) supplies cell footprints and pin locations. Synthesis needs only the first; place and route need both.
+- **Physical**: `.def` (design exchange format) is the on-disk layout database used during place and route, `.spef` (standard parasitic exchange format) holds extracted parasitic RC, and `.gds` is the final geometry.
 
 !!! warning "The most common beginner mistake: mismatched file versions"
     Pair version A of a synthesized netlist with version B of the constraints and the tool will usually not complain — it will hand you a timing report that looks fine and is wrong. Whenever the netlist changes, confirm the constraints and libraries changed with it. That is the first thing to check when a number looks off.
@@ -70,7 +70,7 @@ A straight line only exists in the ideal case. In a real project every step can 
 | Re-work loop | Trigger | Usual fix |
 |---|---|---|
 | ① Synthesis ↔ placement | WNS collapses after placement; synthesis was too optimistic about wirelength | Go back to synthesis: tighten constraints, change strategy, resize cells, sometimes restructure RTL |
-| ② Routing ↔ placement | The router cannot finish; congestion or a pile of DRC violations | Go back to placement: lower utilization, add halos around macros, move pins and macros |
+| ② Routing ↔ placement | The router cannot finish; congestion or a pile of DRC violations | Go back to placement: lower utilization, add halos (minimum keep-out around a macro so wires cannot crowd it) around macros, move pins and macros |
 | ③ Signoff ↔ placement (including CTS) | Timing degrades once real RC is extracted; signoff is more pessimistic than the router's estimate | Redo CTS or placement, or revisit the constraints themselves |
 
 All three share one cause: **information only becomes accurate late**. Synthesis does not know real wirelength, placement does not know the real routing topology, routing does not know real parasitics. So the flow is not "converging on the truth step by step" but "replacing a cheap estimate with a more expensive, more accurate model" — and every replacement can force a redo.
@@ -121,10 +121,9 @@ The whole thing runs in one go because OpenROAD puts these stages in a single pr
   <figcaption markdown="1">The tools are not separate processes; they are components sharing one OpenDB instance under the `OpenRoad` object.</figcaption>
 </figure>
 
-- Upstream tools only write OpenDB and downstream tools only read it
-- tools never talk to each other. The `.def` files `make` leaves in `results/` are for external tools and archiving, not the only channel between stages.
+- Upstream tools only write OpenDB and downstream tools only read it; tools never talk to each other. The `.def` files `make` leaves in `results/` are for external tools and archiving, not the only channel between stages.
 - `dbDatabase` is the one shared object; each tool class has exactly one instance and keeps its state inside it, with no global statics.
-- There are only four kinds of external input: LEF/DEF, Liberty, SDC, and Verilog. Tcl and Python drive the database through SWIG bindings.
+- There are only four kinds of external input: LEF/DEF, Liberty, SDC, and Verilog. Tcl and Python drive the database through SWIG (a tool that wraps C++ interfaces so scripting languages can call them).
 - OpenDB stores objects in paged tables of 128 entries; a handle is a 32-bit `dbId` (7 bits of page number, 25 bits of index within the page) that survives a save and reload.
 
 ## Three reading paths

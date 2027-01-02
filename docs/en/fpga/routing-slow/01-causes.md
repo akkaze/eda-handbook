@@ -16,7 +16,7 @@ $$
 All three factors are large, and they **multiply**.
 
 !!! note "Which router this chapter describes"
-    The reference is [reticle](https://github.com/KarpelesLab/reticle) (KarpelesLab), a VHDL / Verilog toolchain written from scratch in Rust with its own FPGA back end: analytic placement plus simulated annealing, and PathFinder negotiated congestion with A\* maze expansion (see its `docs/fpga.md`). It belongs to the same family as nextpnr, so all four causes apply to both; the concrete numbers come from that project's own measurements and shift with version and device.
+    The reference is [reticle](https://github.com/KarpelesLab/reticle) (KarpelesLab), a VHDL / Verilog toolchain written from scratch in Rust with its own FPGA back end: analytic placement plus simulated annealing, and PathFinder (the classic negotiated-congestion routing algorithm) negotiated congestion with A\* (A-star, heuristic shortest-path search) maze expansion (see its `docs/fpga.md`). It belongs to the same family as nextpnr, so all four causes apply to both; the concrete numbers come from that project's own measurements and shift with version and device.
 
 ## First, the two functions: place and route
 
@@ -27,8 +27,7 @@ All four causes land in the same piece of code. reticle's back end splits it int
   <figcaption markdown="1">On the left `place</figcaption>
 </figure>
 
-- :place()` legalises each cell to the nearest kind-matching Site, then runs simulated annealing (swap / move / macro move) to minimise HPWL
-- on the right every Net in `route::route()` becomes a chain of Pips, with congestion removed by allowing overuse early and raising the cost of overused resources each round.
+- :place()` legalises each cell to the nearest kind-matching Site, then runs simulated annealing (swap / move / macro move) to minimise HPWL (half-perimeter wirelength); on the right every Net in `route::route()` becomes a chain of Pips, with congestion removed by allowing overuse early and raising the cost of overused resources each round.
 
 Placement emits a Placement (Cell → Site); routing emits the set of Pips each Net uses. The constraint is visible in the picture too: a LUT can only sit in a Site with `kind = lut`.
 
@@ -48,7 +47,7 @@ Routing is a loop, and three of the four causes below explain why that loop is s
 
 ## Cause 1: combinatorial complexity — one net competes with tens of thousands
 
-FPGA routing must find a legal path for every net on a **discrete directed graph** of wires and switches, and two nets cannot share the same resource. This differs fundamentally from ASIC routing: ASICs usually optimise wirelength with Steiner trees in continuous space, while FPGAs can only search a **pre-fixed graph with limited capacity and discrete connectivity**.
+FPGA routing must find a legal path for every net on a **discrete directed graph** of wires and switches, and two nets cannot share the same resource. This differs fundamentally from ASIC routing: ASICs usually optimise wirelength with Steiner trees (an approximately optimal shortest connection tree for multi-pin nets) in continuous space, while FPGAs can only search a **pre-fixed graph with limited capacity and discrete connectivity**.
 
 Scale makes it worse. On CoreScore 1700, the largest public benchmark, about **89.4% of nets** have default bounding boxes overlapping **more than 10,000** other nets' boxes.
 
@@ -90,7 +89,7 @@ Serial execution has a second consequence: results are **sensitive to the proces
   <figcaption markdown="1">First in gets the good seat; change the order and who detours, and how badly, changes with it.</figcaption>
 </figure>
 
-The effect is quantified in the literature: in VTR 8, cost differences between orderings can grow **exponentially, up to $10^{20}\times$, after 200 iterations**. Order is not a quality detail; it can decide convergence.
+The effect is quantified in the literature: in VTR 8 (Verilog-to-Routing, an open-source academic FPGA flow), cost differences between orderings can grow **exponentially, up to $10^{20}\times$, after 200 iterations**. Order is not a quality detail; it can decide convergence.
 
 !!! warning "Order sensitivity is not an implementation defect"
     It is inherent to negotiation. The practical response is a fixed seed, a fixed ordering strategy, and a reproducible flow — not the hope that any run will do.

@@ -43,9 +43,7 @@ It is small enough to read on one screen, and complete enough to contain combina
 ## Who this is for
 
 - Undergraduates and graduate students who know digital logic and Verilog syntax but have never run a full flow;
-- FPGA engineers who want to know what actually happens after synthesis;
-- software people moving into hardware who keep getting blocked by words like netlist, liberty, and DEF;
-- teachers who want to show students how software builds silicon.
+- FPGA engineers who want to know what actually happens after synthesis; software people moving into hardware who keep getting blocked by words like netlist, liberty, and DEF; teachers who want to show students how software builds silicon.
 
 You do not need to be a Linux veteran (the setup lab spells out every command), you do not need commercial EDA tools, and you do not need a tapeout — every lab runs on an open-source toolchain.
 

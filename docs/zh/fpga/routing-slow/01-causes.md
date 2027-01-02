@@ -16,7 +16,7 @@ $$
 三个因子都很大，而且是**相乘**关系。
 
 !!! note "这一章在讲哪个布线器"
-    对照对象是 [reticle](https://github.com/KarpelesLab/reticle)（KarpelesLab）：一个用 Rust 从零实现的 VHDL / Verilog 工具链，自带 FPGA 后端——布局用解析法加模拟退火，布线用 PathFinder 协商拥塞加 A\* 迷宫扩展（见其 `docs/fpga.md`）。它和 nextpnr 属于同一类框架，所以四个根源对两者都成立；具体数字来自该项目的实测记录，会随版本与器件变化。
+    对照对象是 [reticle](https://github.com/KarpelesLab/reticle)（KarpelesLab）：一个用 Rust 从零实现的 VHDL / Verilog 工具链，自带 FPGA 后端——布局用解析法加模拟退火，布线用 PathFinder（经典的协商拥塞布线算法）协商拥塞加 A\*（A-star，带启发式估价的最短路搜索）迷宫扩展（见其 `docs/fpga.md`）。它和 nextpnr 属于同一类框架，所以四个根源对两者都成立；具体数字来自该项目的实测记录，会随版本与器件变化。
 
 ## 先看两段代码：place 与 route
 
@@ -27,7 +27,7 @@ $$
   <figcaption markdown="1">左边 `place</figcaption>
 </figure>
 
-- :place()` 先合法化到最近的 kind 匹配 Site，再用模拟退火（交换 / 移动 / 宏移动）最小化 HPWL；右边 `route::route()` 的每条 Net 路径都是一串 Pip，拥塞靠「初期允许超容、每轮抬高被超容资源的代价」迭代消除。
+- :place()` 先合法化到最近的 kind 匹配 Site，再用模拟退火（交换 / 移动 / 宏移动）最小化 HPWL（half-perimeter wirelength，半周长线长）；右边 `route::route()` 的每条 Net 路径都是一串 Pip，拥塞靠「初期允许超容、每轮抬高被超容资源的代价」迭代消除。
 
 布局的输出是 Placement（Cell → Site），布线的输出是每条 Net 使用的 Pip 集合。约束也在图上：LUT 只能落在 `kind = lut` 的 Site 上。
 
@@ -47,7 +47,7 @@ $$
 
 ## 根源一：组合复杂性——一根线要和上万根线抢地盘
 
-FPGA 布线要在 wire 与 switch 构成的**离散有向图**上，为每根网线找一条合法路径，且不同网线不能共享同一资源。它和 ASIC 布线有本质区别：ASIC 通常在连续空间里用 Steiner 树优化线长，FPGA 只能在**预先固定、容量有限、连通关系离散**的资源图上做路径搜索。
+FPGA 布线要在 wire 与 switch 构成的**离散有向图**上，为每根网线找一条合法路径，且不同网线不能共享同一资源。它和 ASIC 布线有本质区别：ASIC 通常在连续空间里用 Steiner 树（Steiner tree，近似最优的多引脚最短连接树）优化线长，FPGA 只能在**预先固定、容量有限、连通关系离散**的资源图上做路径搜索。
 
 规模让问题进一步膨胀。在最大的公开基准 CoreScore 1700 上，**约 89.4% 的网线**，其默认边界框内与**超过 10000 根**其他网线的边界框重叠。
 
@@ -89,7 +89,7 @@ FPGA 布线要在 wire 与 switch 构成的**离散有向图**上，为每根网
   <figcaption markdown="1">先来先占好位置；顺序不同，最后谁绕远路、整体堵不堵，完全不一样。</figcaption>
 </figure>
 
-文献里这个效应有量化结果：在 VTR 8 中，不同顺序带来的代价差距在 200 轮迭代后可以**指数增长到 $10^{20}$ 倍**。所以顺序不只是"影响质量"，它还可能决定收敛与否。
+文献里这个效应有量化结果：在 VTR 8（Verilog-to-Routing，开源 FPGA 学术流程）中，不同顺序带来的代价差距在 200 轮迭代后可以**指数增长到 $10^{20}$ 倍**。所以顺序不只是"影响质量"，它还可能决定收敛与否。
 
 !!! warning "顺序敏感不是实现缺陷"
     换顺序就换结果，是协商机制的内生性质。工程上的应对是固定种子、固定排序策略、记录可复现的流程，而不是指望"随便跑都能出好结果"。

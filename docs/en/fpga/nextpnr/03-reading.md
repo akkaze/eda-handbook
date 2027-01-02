@@ -54,13 +54,13 @@ The same four stages with two very different resource models — and how that di
 
 The same four stages, two completely different sets of algorithms and file formats:
 
-| Stage | nextpnr (FPGA) | OpenROAD (ASIC) | Constraint language |
+| Stage | nextpnr (FPGA) | OpenROAD (the open-source ASIC placer and router) | Constraint language |
 | --- | --- | --- | --- |
-| Input | Yosys JSON netlist | LEF + Liberty + gate-level Verilog netlist | PCF / LPF / CST versus SDC |
+| Input | Yosys JSON netlist | LEF + Liberty + gate-level Verilog netlist | PCF / LPF / CST versus SDC (Synopsys design constraints, the standard timing constraint format) |
 | Placement | Simulated annealing with a timing-driven cost | Analytical global placement plus legalization | — |
 | Clock | Dedicated global clock network, assigned by the tool | Explicit clock tree synthesis (CTS) required | — |
 | Routing | Graph search over interconnect; wire resources are discrete and fixed | Global routing plus detailed routing | — |
-| Output | `.asc` → `.bin` configuration bitstream | DEF + GDSII layout | — |
+| Output | `.asc` → `.bin` configuration bitstream | DEF + GDSII (layout geometry exchange format) layout | — |
 
 The difference worth remembering is **the clock**: an ASIC clock tree is designed, an FPGA clock network is manufactured in advance. That is why nextpnr has no CTS stage and no `set_clock_uncertainty`.
 
@@ -73,9 +73,9 @@ The last section compared what the *tools* look like. Zoom into the algorithms a
   <figcaption markdown="1">The upper band is the solve skeleton both flows share; below it the two branches split — the left one may only *choose* among resources that already exist, the right one has to *create* the resources as it goes.</figcaption>
 </figure>
 
-- The shared skeleton is five things: a netlist hypergraph view (cell / net / pin), a weighted wirelength objective (HPWL or its quadratic relaxation), A\* routing with history-cost congestion negotiation, a separate legalization stage, and timing-driven weighting of the objective.
+- The shared skeleton is five things: a netlist hypergraph view (cell / net / pin), a weighted wirelength objective (HPWL or its quadratic relaxation), A\* (A-star, heuristic shortest-path search) routing with history-cost congestion negotiation, a separate legalization stage, and timing-driven weighting of the objective.
 - The simplest form of the timing weight is $W(e)=1+\alpha\sum_{p\ni e}c_p^2$, where $c_p$ is the criticality normalized into $[0,1]$ (nextpnr calls it `getCriticalities()`) and $\alpha$ is on the order of 10. Squaring rather than weighting linearly gives near-critical paths overwhelming weight without lifting every path at once.
-- The FPGA side is three "no"s: no sizing, no buffer insertion (buffers already in the netlist do not count — the router never creates one), no CTS; even DRC degenerates into a single rule — one wire serves one net.
+- The FPGA side is three "no"s: no sizing, no buffer insertion (buffers already in the netlist do not count — the router never creates one), no CTS; even DRC (design rule check) degenerates into a single rule — one wire serves one net.
 - That degeneration is also where nextpnr's routing invariants come from: resources are fixed and capacity is 1, so the router must be able to work back from "who took the wire I want" to "who should be ripped up", which is why an arch plugin has to implement calls such as `getConflictingWireWire()`.
 - The ASIC side is three "can"s: it can change drive strength, insert buffers, add metal layers, and build the clock tree with CTS on the spot. The feasible region is not given but expanded by the tool — which is also why ASIC iterations are counted in hours to days.
 
@@ -88,11 +88,11 @@ Lay the two side by side and shared versus specific becomes obvious:
 | Legality | A separate legalization stage | `isBelLocationValid()`: discrete, finite, arch-defined | Row alignment, macro spacing, density grids |
 | Routing | A\* with history cost and repeated rip-up | Pick a path in a prefabricated wire / pip graph, capacity always 1 | Global plus detailed routing, drawing metal layer by layer, capacity set by track count |
 | Clock | Both feed timing analysis | Prefabricated global network, skew fixed by the architecture | Built by CTS, so useful skew is available |
-| Physical verification | Both must be manufacturable | Implied by "capacity is 1" | Separate DRC / LVS engines |
+| Physical verification | Both must be manufacturable | Implied by "capacity is 1" | Separate DRC / LVS (layout versus schematic) engines |
 | Iteration cost | — | Minutes, so you re-run freely | Hours to days, so trial and error costs money |
 
 !!! note "Reference project: RustEDA's RustROAD walks through all three ASIC “can”s"
-    The physical-implementation module of [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust open-source ASIC back end, which maps neatly onto the right-hand column above: macro placement uses deterministic simulated annealing with the cost $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$ — the same family as nextpnr's placers; global placement switches to ePlace, writing "even density" as an electrostatic field $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$ and then legalizing into rows and sites; CTS inserts a clock buffer tree; resize and STA form a violation-driven loop that upsizes, inserts buffers and edits fanout each round, legalizing locally in microseconds and handing over to routing only once DRVs are clear; routing violations are ripped up and rerouted, with a separate antenna loop that inserts diodes or switches layers whenever $AR=A_{\text{metal}}/A_{\text{gate}}\le CAR$ is exceeded.
+    The physical-implementation module of [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust open-source ASIC back end, which maps neatly onto the right-hand column above: macro placement uses deterministic simulated annealing with the cost $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$ (halo: the minimum clearance reserved around a macro so neighbours do not crowd it) — the same family as nextpnr's placers; global placement switches to ePlace, writing "even density" as an electrostatic field $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$ and then legalizing into rows and sites; CTS inserts a clock buffer tree; resize and STA (static timing analysis) form a violation-driven loop that upsizes, inserts buffers and edits fanout each round, legalizing locally in microseconds and handing over to routing only once DRVs (design rule violations) are clear; routing violations are ripped up and rerouted, with a separate antenna loop that inserts diodes or switches layers whenever $AR=A_{\text{metal}}/A_{\text{gate}}\le CAR$ is exceeded.
     What deserves attention is the exit condition of every one of those loops — all of them exit on "cleared", not on "ran N rounds". That is the mirror image of `--timing-allow-fail` in “Reading the timing report”: an FPGA may hand you a bitstream with failing timing, while an ASIC loop refuses to move on until DRVs are clean. Its documentation also states the boundary honestly: full-chip detailed routing is not yet signoff-certified, and the current strategy is "sign off inside each block, assemble at the top with abstracts" — so when we say the tool expands the feasible region, we should say how far.
 
 So nextpnr's `bindBel` / `bindWire` / `bindPip` have something in common: each occupies a resource that **already exists**. An ASIC tool has no matching "occupy" action, only "create" — **an FPGA picks a route through a maze that was built for it, while an ASIC lays the maze down as it routes.**

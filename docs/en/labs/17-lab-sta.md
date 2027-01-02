@@ -5,7 +5,7 @@ description: Read the Lab 1 netlist with OpenSTA, map arrival, required, and sla
 
 # Lab 2: Read Timing, Fix Violations
 
-At the end of Lab 1 you had a netlist and a layout, but no number telling you how fast it runs. This lab fills that gap: use OpenSTA for gate-level static timing analysis (STA), map each line of the report back onto the timing-path diagram, then deliberately create a violation and fix it by hand.
+At the end of Lab 1 you had a netlist and a layout, but no number telling you how fast it runs. This lab fills that gap: use OpenSTA (an open-source static timing analyser) for gate-level static timing analysis (STA), map each line of the report back onto the timing-path diagram, then deliberately create a violation and fix it by hand.
 
 <figure markdown>
   ![A timing path](../assets/figures/fig-sta-path.svg)
@@ -23,7 +23,7 @@ ls netlist.v constraints.sdc   # expect: both files present
 find . -name '*.spef' -o -name '*.sdf' | head
 ```
 
-**What if Lab 1's artifacts are gone?** Gate-level STA needs only three things: a gate-level netlist, a Liberty library, and SDC constraints. One Yosys command regenerates the netlist (step 3 of Lab 1), so the script below always runs standalone. The one difference is that **without SPEF the wire delay is zero**, which makes the result optimistic — on real silicon a meaningful share of delay is spent on wires.
+**What if Lab 1's artifacts are gone?** Gate-level STA needs only three things: a gate-level netlist, a Liberty (cell timing and power) library, and SDC constraints. One Yosys command regenerates the netlist (step 3 of Lab 1), so the script below always runs standalone. The one difference is that **without SPEF (standard parasitic exchange format, the parasitic RC file) the wire delay is zero**, which makes the result optimistic — on real silicon a meaningful share of delay is spent on wires.
 
 ## 2. The constraint file
 

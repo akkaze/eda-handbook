@@ -7,7 +7,7 @@ description: Extraction translates layout geometry into resistance and capacitan
 
 Synthesis → placement → CTS → routing → **parasitic extraction** → signoff STA / power / SI / EM-IR.
 
-Parasitic extraction (PEX, also written RCX) fills exactly that one slot: it translates layout geometry into a circuit. The input is geometry (DEF or GDSII plus process files), the output is an electrical model (SPEF / DSPF, converted to SDF when a gate-level simulation needs it). It moves no shapes and optimises no path — **it only translates geometry, it does not optimise**.
+Parasitic extraction (PEX, also written RCX) fills exactly that one slot: it translates layout geometry into a circuit. The input is geometry (DEF — the design exchange format holding post-route cell placements and wires — or GDSII, plus process files), the output is an electrical model (SPEF, or DSPF when a detailed node hierarchy is wanted; converted to SDF, the standard delay format, when a gate-level simulation needs it). It moves no shapes and optimises no path — **it only translates geometry, it does not optimise**.
 
 ## Where it sits in the flow
 
@@ -16,8 +16,7 @@ Parasitic extraction (PEX, also written RCX) fills exactly that one slot: it tra
   <figcaption markdown="1">PEX sits immediately after routing and hands its SPEF to signoff STA, power, SI and EM-IR.</figcaption>
 </figure>
 
-- Anything that comes back red returns to ECO (DRC fixes, fill, macro moves)
-- as soon as the geometry changes, last round's extraction is void and the loop restarts at PEX.
+- Anything that comes back red returns to ECO (DRC fixes, fill, macro moves); as soon as the geometry changes, last round's extraction is void and the loop restarts at PEX.
 - On this ring PEX is the only node that both depends on geometry and is depended on by everything downstream.
 
 Sitting after routing is not a convention but a physical necessity: before routing, layer, width, spacing, and neighbour relationships are all undecided, so there is nothing to translate. Conversely, after any event that changes the geometry, the SPEF computed last round is stale and must be redone — which is why an ECO night in a signoff flow tends to run till morning.
@@ -39,7 +38,7 @@ The same action shows up repeatedly through the flow, at different accuracy. Sig
 | --- | --- | --- |
 | before placement | wireload models or statistical estimates (wire length and capacitance from fanout) | early feasibility, timing budgets |
 | after placement, before routing | virtual-route estimates | fast STA, is the direction right |
-| after CTS | dedicated extraction of the clock network | skew and whole-tree delay |
+| after CTS | dedicated extraction of the clock network | skew (the arrival difference of one clock at different registers) and whole-tree delay |
 | after detailed routing | full 3-D field solving (or layered tables corrected by a solver) | signoff STA, power, crosstalk, EM-IR |
 | after metal fill | re-extraction | fill shapes change capacitance, so it must be recomputed |
 | package / board | package RLC models | system-level SI |
@@ -95,7 +94,7 @@ The first two answer discretely: pass, or a violation list. The third answers co
 
 ### DRC checks geometric legality
 
-DRC is not one rule but a family of rule sets, tiered by PDK. The four usual kinds have quite different criteria:
+DRC is not one rule but a family of rule sets, tiered by PDK (process design kit, the process vendor's design kit). The four usual kinds have quite different criteria:
 
 $$W \ge W_{\min}, \qquad S \ge S_{\min}, \qquad A \ge A_{\min}$$
 
@@ -115,7 +114,7 @@ Every threshold comes from the process — not from the RTL, not from the synthe
 
 ### LVS checks connectivity
 
-LVS does two things: it **extracts** devices and their connections from the GDS (the same geometry parsing PEX does, but keeping only topology), producing a "layout netlist"; then it **compares** that against the original netlist (CDL / SPICE, from the post-synthesis gate-level netlist).
+LVS does two things: it **extracts** devices and their connections from the GDS (the same geometry parsing PEX does, but keeping only topology), producing a "layout netlist"; then it **compares** that against the original netlist (CDL (circuit description language) / SPICE, from the post-synthesis gate-level netlist).
 
 The comparison is not string matching but equivalence of two graphs: whether the device sets correspond one-to-one (type, $W/L$, parallel multiplicity $m$) and whether the nets map onto each other isomorphically. The failure report has only three kinds:
 
@@ -140,7 +139,7 @@ One caveat: **clean LVS does not mean the circuit is right**. It guarantees "lay
 The three are independent pieces of evidence and none substitutes for another: passing DRC does not mean the connectivity is right, passing LVS does not mean the RC is accurate, and an accurate RC does not mean the shapes can be manufactured. Signoff wants all three on **the same GDS** — which is why an ECO has to re-run all three.
 
 !!! note "Reference project: three of these are separate modules in RustEDA"
-    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust RTL → GDS open-source suite that splits these steps into separate modules: RustDRC (GDS / OASIS → violations), RustLVS (GDS against CDL / SPICE devices), RustRCX (GDS → SPEF / SPICE). Its rule accounting is worth remembering: DRC for one PDK is not a single number but a collection of four rule sets — for IHP SG13G2 the standard profile has 148 rules (main 103, antenna 28, density 15, latch-up 2) and the maximal profile 668; SKY130A has 97 and GF180MCU D 103. The repository states itself that these counts are entries in a rule deck: they are neither a coverage percentage nor evidence of agreement with a foundry runset. So "DRC passes" always needs three qualifiers: which PDK, which profile, which rule sets were run.
+    [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) is a pure-Rust RTL → GDS open-source suite that splits these steps into separate modules: RustDRC (GDS / OASIS → violations), RustLVS (GDS against CDL / SPICE devices), RustRCX (GDS → SPEF / SPICE). Its rule accounting is worth remembering: DRC for one PDK is not a single number but a collection of four rule sets — for IHP SG13G2 the standard profile has 148 rules (main 103, antenna 28, density 15, latch-up 2) and the maximal profile 668; SKY130A has 97 and GF180MCU D 103. The repository states itself that these counts are entries in a rule deck (the PDK's set of rule files): they are neither a coverage percentage nor evidence of agreement with a foundry runset. So "DRC passes" always needs three qualifiers: which PDK, which profile, which rule sets were run.
 
 <figure markdown>
   ![Parasitic extraction: from layout geometry to a parasitic netlist](../assets/figures/pex/pex-01-geometry-to-rc.webp)
@@ -164,7 +163,7 @@ That is why it is the first link of the signoff chain: **extraction → STA → 
 
 ## Why FPGAs have no PEX
 
-An FPGA's routing resources are fixed at the factory: which pip reaches which switch box, and how much delay that run carries, are all characterised in advance and simply looked up. There is no per-design geometry, so there is no geometry to translate into RC — timing analysis reads pre-characterised delay tables directly.
+An FPGA's routing resources are fixed at the factory: which pip (programmable interconnect point) reaches which switch box, and how much delay that run carries, are all characterised in advance and simply looked up. There is no per-design geometry, so there is no geometry to translate into RC — timing analysis reads pre-characterised delay tables directly.
 
 The price is that accuracy is the vendor's decision and beyond your reach: the tables are typical values plus conservative margin, and real on-die variation can only be absorbed by timing margin. That path is described in [4.1 FPGA versus ASIC](../fpga/fpga-basics/01-inside.md).
 

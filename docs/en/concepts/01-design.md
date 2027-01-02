@@ -27,7 +27,7 @@ $$
 
 **What it is**: the wiring list of a circuit — which cell instances exist, and which pin of each instance connects to which net. RTL is human intent; the netlist is the concrete circuit a tool produced.
 
-**Formula** (three counts that synthesis, extraction, and LVS all care about):
+**Formula** (three counts that synthesis, extraction, and LVS (layout versus schematic) all care about):
 
 $$
 \text{cells} = |\{\text{instance}\}|, \quad
@@ -73,7 +73,7 @@ $$
 
 ### Logic equivalence checking (LEC)
 
-**What it is**: a mathematical proof that two circuits behave identically, instead of trusting simulation vectors. Build a miter: tie the same inputs together, XOR the corresponding outputs, and ask a SAT solver whether any input makes an XOR fire.
+**What it is**: a mathematical proof that two circuits behave identically, instead of trusting simulation vectors. Build a miter: tie the same inputs together, XOR the corresponding outputs, and ask a SAT (satisfiability) solver whether any input makes an XOR fire.
 
 **Formula**:
 

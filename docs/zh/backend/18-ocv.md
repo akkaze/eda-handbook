@@ -5,7 +5,7 @@ description: 同一颗 die、同一个 PVT 角下，晶体管与连线仍然有�
 
 # OCV：片上变异
 
-OCV（on-chip variation，片上变异）指同一颗 die 内部、同一个 PVT 角下，不同位置的晶体管与连线因为局部工艺、电压、温度差异而表现出的延迟散布。
+OCV（on-chip variation，片上变异）指同一颗 die 内部、同一个 PVT 角（process、voltage、temperature 三个条件的一组取值）下，不同位置的晶体管与连线因为局部工艺、电压、温度差异而表现出的延迟散布。
 
 它在 STA 里扮演的角色很特别：**不是物理步骤，而是一套保守记账机制**。工具不会因此给出更准的模型，只会给你一个更悲观的乘数——先把最坏情况算进去，再看设计还剩多少余量。
 
@@ -15,12 +15,12 @@ PVT 角（SS / FF / TT）解决的是 die 与 die、批次与批次之间的整�
 
 | 偏差来源 | 空间尺度 | 造成的后果 |
 | --- | --- | --- |
-| 光刻局部误差（CD 偏差） | 相邻几个单元 | 同型号单元的延迟不再相同 |
-| 随机掺杂涨落（Vt 失配） | 单管 | 阈值电压与驱动能力有差异 |
-| IR 压降梯度 | 数百微米 | 离电源 pad 远的一端拿到更低的 $V_{DD}$，更慢 |
+| 光刻局部误差（CD 偏差，CD 即 critical dimension，线宽这类特征尺寸） | 相邻几个单元 | 同型号单元的延迟不再相同 |
+| 随机掺杂涨落（Vt 失配，Vt 即阈值电压） | 单管 | 阈值电压与驱动能力有差异 |
+| IR 压降（IR drop）梯度 | 数百微米 | 离电源 pad 远的一端拿到更低的 $V_{DD}$，更慢 |
 | 模块间温差 | 模块级 | 热点区域的延迟偏离标称值 |
 
-如果不引入 OCV，STA 就等于假设 launch 触发器与 capture 触发器「同步地快、同步地慢」。这是一场赌博：赌整颗芯片在片内完全均匀。OCV 做的事情是把这笔赌注换成一对乘数，让最坏组合（launch 一路最慢、capture 一路最快）显式地进入算术。
+如果不引入 OCV，STA 就等于假设 launch（发射端，把数据打出去的那个触发器）与 capture（捕获端，采样数据的那个触发器）「同步地快、同步地慢」。这是一场赌博：赌整颗芯片在片内完全均匀。OCV 做的事情是把这笔赌注换成一对乘数，让最坏组合（launch 一路最慢、capture 一路最快）显式地进入算术。
 
 <figure markdown>
   ![四类片内偏差：CD 偏差、Vt 失配、IR 压降、模块温差](../assets/figures/sta/sta-05-why-ocv.webp)
@@ -34,7 +34,7 @@ PVT 角（SS / FF / TT）解决的是 die 与 die、批次与批次之间的整�
 
 ## 施加方向：setup 与 hold 恰好相反
 
-同一个 derate，对 setup 和 hold 的悲观方向是反的：
+同一个 derate（缩放系数，乘在延迟上表示比标称慢或快多少），对 setup 和 hold 的悲观方向是反的：
 
 ```text
 setup 检查（让数据尽量晚、时钟尽量早）      hold 检查（让数据尽量早、时钟尽量晚）
@@ -142,7 +142,7 @@ $$\text{credit} = \text{arrival}(\text{common}, \text{late}) - \text{arrival}(\t
 | --- | --- | --- | --- | --- |
 | OCV | 全局固定 derate（如 ±10%） | 最高，一刀切 | 90 nm 及以上 | 全员恶人 |
 | AOCV | 按逻辑深度与物理距离查表，深度越大、距离越远，derate 越小 | 中等 | 65~16 nm | 分级管理 |
-| POCV / SOCV | 每个单元的延迟建模为 $\mu + n\sigma$，常取 $3\sigma$；$\sigma$ 由 LVF 库提供 | 最低，且带统计意义 | 16 nm 及以下签核默认 | 精准画像 |
+| POCV / SOCV（parametric / statistical OCV） | 每个单元的延迟建模为 $\mu + n\sigma$，常取 $3\sigma$；$\sigma$ 由 LVF（Liberty variation format，把每个单元的 $\sigma$ 写进库的扩展格式）库提供 | 最低，且带统计意义 | 16 nm 及以下签核默认 | 精准画像 |
 
 AOCV 的表格是二维的：一维是级数（depth），一维是物理距离（distance），查到的 derate 随两者增大而减小——因为越长的路径，各段偏差互相抵消的机会越多。POCV 更进一步，把每条弧当随机变量，路径上按方差相加：
 
@@ -166,8 +166,8 @@ t_{\text{path}} = \sum_i \mu_i + n\sqrt{\sum_i \sigma_i^2}$$
 | 概念 | 它做什么 | 与 OCV 的关系 |
 | --- | --- | --- |
 | PVT corner（SS / FF / TT） | 把整颗 die 的延迟整体挪动 | 角间偏移与片内散布是两回事，**两者同时施加**：OCV 是同一个 corner 内部的相对偏差 |
-| uncertainty（`set_clock_uncertainty`） | 手工给一个死数，含 jitter 与安全边际 | OCV 由 derate 或统计模型自动算出，uncertainty 是人填的；两者会叠加，若 uncertainty 里已经预留了 OCV 的份量就是双重悲观 |
-| 签核 STA | 在全部 corner、全部 mode 下跑时序 | OCV ⊂ 签核 STA：普通 STA 常用单角 + 小 derate，签核 STA 必须 MCMM × OCV/AOCV/POCV 全跑 |
+| uncertainty（`set_clock_uncertainty`） | 手工给一个死数，含 jitter（时钟沿位置的随机抖动）与安全边际 | OCV 由 derate 或统计模型自动算出，uncertainty 是人填的；两者会叠加，若 uncertainty 里已经预留了 OCV 的份量就是双重悲观 |
+| 签核 STA | 在全部 corner、全部 mode 下跑时序 | OCV ⊂ 签核 STA：普通 STA 常用单角 + 小 derate，签核 STA 必须 MCMM（multi-corner multi-mode，多工艺角配多工作模式一起分析）× OCV/AOCV/POCV 全跑 |
 
 一句话总结：**OCV 不让你更接近真实，只让你更不容易乐观**。它把「片内不均匀」折成一个乘数，AOCV 与 POCV 只是把这个乘数做得更贴身，CPPR 则把其中重复的那一份还给你。
 

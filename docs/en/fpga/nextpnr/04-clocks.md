@@ -24,7 +24,7 @@ We said above that an FPGA's clock network is manufactured in advance. This sect
 </figure>
 
 - BUFG: global clock buffer, symmetric paths and the smallest skew, but only a few exist.
-- BUFR: covers its own bank or the neighbouring region, saving BUFG resources.
+- BUFR (regional clock buffer): covers its own bank or the neighbouring region, saving BUFG resources.
 - BUFCE: adds an enable, so the clock can be switched dynamically and downstream flip-flops stop toggling.
 - IOB: sits at the pin boundary, connecting internal logic to a device pin.
 
@@ -35,7 +35,7 @@ With a BUFCE-style primitive available, gating on an FPGA should not be built ou
   <figcaption markdown="1">On the left, the discouraged approach — gating the clock with a LUT-based AND gate; on the right, the recommended one — driving CE into a BUFGCE, which then feeds the downstream flip-flops.</figcaption>
 </figure>
 
-- The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE onto the global clock network, and static timing analysis checks the CE port as part of the clock path.
+- The three steps in between are the toolchain's division of labour: synthesis recognises mutually exclusive enables and inserts a clock enable, place and route puts the BUFGCE (a BUFG with a clock enable) onto the global clock network, and static timing analysis checks the CE port as part of the clock path.
 - The checklist: the enable must meet setup and hold, one clock domain should share one gating point where possible, and an ordinary signal must not drive several gating cells to form a clock tree.
 
 Buffers are not only a clock matter. During routing, nextpnr inserts them by itself:
@@ -56,9 +56,7 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
   <figcaption markdown="1">Three automatic behaviours</figcaption>
 </figure>
 
-- at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`)
-- during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically
-- during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged.
+- at packing time, I/O buffers are inserted for top-level ports (bypass with `--no-iobs` or `--out-of-context`); during routing, an over-delayed long wire or high-fanout net gets several buffers inserted automatically; during clock handling, a clock signal is promoted to BUFG or BUFR and its placement arranged.
 
 - None of the three asks the user to instantiate a buffer.
 
@@ -67,7 +65,7 @@ Buffers are not only a clock matter. During routing, nextpnr inserts them by its
   <figcaption markdown="1">The tool picks from the existing library.</figcaption>
 </figure>
 
-- BUFG, BUFHCE, BUFCE, IOB, and BUFR are fixed resources with fixed counts.
+- BUFG, BUFHCE (a horizontal clock buffer), BUFCE, IOB, and BUFR are fixed resources with fixed counts.
 - The tool picks one and places it where its drive range fits — it does not sprinkle generic buffers onto arbitrary logic paths.
 
 So do not go looking for whoever inserted a buffer when reading the log: the buffers that appear after a `--freq` failure were added by the tool. The usual way to intervene is to change the constraint or the device; manual instantiation of primitives is reserved for special cases.
@@ -81,7 +79,7 @@ A clock is not an ordinary net, and the tool runs a separate pipeline for it.
   <figcaption markdown="1">Five steps in a row</figcaption>
 </figure>
 
-- fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA computes real clock delay in propagated mode instead of assuming the clock arrives instantly.
+- fanout analysis, then the threshold decision on inserting a buffer (unpacked in the next figure), then the resource check ($\text{used\_bufg}<\text{available\_bufg}$); once it passes, the router steers those buffers onto the global clock network (`RouteOptions::network=GlobalClock`), and finally STA (static timing analysis) computes real clock delay in propagated mode instead of assuming the clock arrives instantly.
 
 <figure markdown>
   ![Fanout analysis: counting clock pins](../../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
@@ -95,12 +93,11 @@ A clock is not an ordinary net, and the tool runs a separate pipeline for it.
   <figcaption markdown="1">After deciding to insert, resources must allow it: $\text{available\_bufg}=32$ with $\text{used\_bufg}=4$ passes; asking for a 33rd overruns the limit and the tool raises a `NO_GLOBAL_BUFFER` warning.</figcaption>
 </figure>
 
-- Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away
-- the only exits are fewer clock domains or a larger device.
+- Note it does not quietly fall back to ordinary fabric routing — that would demote a global clock to a local network and let both skew and timing run away; the only exits are fewer clock domains or a larger device.
 
 ## MMCMs and clock domains
 
-The clock may also come out of an MMCM/PLL, which adds a few more segments to the path.
+The clock may also come out of an MMCM (mixed-mode clock manager, the on-chip block that multiplies and phase-shifts clocks)/PLL, which adds a few more segments to the path.
 
 <figure markdown>
   ![The full MMCM/PLL clock path](../../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)

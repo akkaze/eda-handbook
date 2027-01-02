@@ -7,7 +7,7 @@ description: "The physical-implementation entries: floorplan and utilization, HP
 
 Every entry in this group belongs to turning a netlist into geometry, roughly in the order floorplan, placement, legalization, CTS, routing; each still follows what it is, the formula, a figure, and where it bites.
 
-One and the same layout gets discussed at four scales: partitioning, the GCell grid, the layer cross-section, and the DRV feedback that closes the loop.
+One and the same layout gets discussed at four scales: partitioning, the GCell (global routing cell, the unit of the global-routing grid) grid, the layer cross-section, and the DRV (design rule violation) feedback that closes the loop.
 
 <figure markdown>
   ![The four scales of a chip's physical structure](../assets/figures/concepts/phys-01-four-scales.webp)
@@ -94,7 +94,7 @@ $$
 
 ### CTS, skew, and latency
 
-**What it is**: the clock must reach every flip-flop, ideally at the same moment. CTS inserts buffers to build a clock tree; skew is the spread between earliest and latest arrival, latency is the total delay from source to leaf.
+**What it is**: the clock must reach every flip-flop, ideally at the same moment. CTS (clock tree synthesis) inserts buffers to build a clock tree; skew is the spread between earliest and latest arrival, latency is the total delay from source to leaf.
 
 **Formula**:
 
@@ -146,10 +146,10 @@ Everything on this page comes back to one question: how do logical objects land 
   <figcaption markdown="1">One question, five answers; the difference is where the constraint is encoded and when it is read.</figcaption>
 </figure>
 
-- **nextpnr**: the rules are delegated to architecture code. The physical structure is flat POD tables (indexed `Bel` / `Pip` / `Wire`), the mapping runs from a BEL port through `wires[]` to a tile wire, and the search calls `checkPipAvail` per pip.
+- **nextpnr**: the rules are delegated to architecture code. The physical structure is flat POD (plain old data) tables (indexed `Bel` / `Pip` / `Wire`), the mapping runs from a BEL port through `wires[]` to a tile wire, and the search calls `checkPipAvail` per pip.
 - **TritonRoute**: the rules become grid cost. The physical structure is a 3D grid plus GCell boundary pins, and edge cost is $\text{base} + \text{DRC} + \text{Shape} + \text{Marker}$.
 - **OpenDB**: the physical presence is modelled as a queryable library. Paged-table objects plus `dbBox` / `dbSBox` primitives, with the mapping running from `dbMTerm` / `dbMPin` to `dbITerm` (the instance).
-- **OpenSTA**: physical detail is deliberately stripped. Vertex and Edge carry no geometry; `vertexIndex` maps a pin to a vertex, and delay only reads Liberty and SPEF.
+- **OpenSTA** (an open-source static timing analyser): physical detail is deliberately stripped. Vertex and Edge carry no geometry; `vertexIndex` maps a pin to a vertex, and delay only reads Liberty and SPEF (standard parasitic exchange format, the parasitic RC file).
 - **TritonCTS**: materialization is postponed until after construction. The logical clock tree is written to `dbInst` / `dbNet` in one go, construction only checks legality, and balancing happens afterwards.
 
 ## Next

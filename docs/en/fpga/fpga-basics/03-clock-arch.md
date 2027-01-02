@@ -16,27 +16,21 @@ An FPGA clock does not travel on ordinary routing, and this is where it differs 
   <figcaption markdown="1">One clock source, two ways to connect it: without a BUFG the four branches each run on their own fabric wire, giving large skew and long delay; with a BUFG they run on the global clock network, which is physically symmetric, so skew is small.</figcaption>
 </figure>
 
-- The rules below are practical: insert a BUFG when fanout exceeds 8, force one when the target is an MMCM/PLL input, and do not insert one on the MMCM feedback path (CLKFBOUT to CLKFBIN) — keep it direct.
+- The rules below are practical: insert a BUFG (global clock buffer, which puts a clock onto the dedicated low-skew network) when fanout (the number of input pins a signal drives) exceeds 8, force one when the target is an MMCM (mixed-mode clock manager, the on-chip block that multiplies and phase-shifts clocks)/PLL input, and do not insert one on the MMCM feedback path (CLKFBOUT to CLKFBIN) — keep it direct.
 
 <figure markdown>
   ![BUFG: the global clock buffer](../../assets/figures/fpga-clock/fpga-clock-07-bufg.webp)
   <figcaption markdown="1">A BUFG feeds the clock into the global clock network laid out at manufacture and fans it out to hundreds of flip-flops.</figcaption>
 </figure>
 
-- Against an ordinary buffer it uses dedicated global wiring and is physically symmetric, so skew is guaranteed by device structure rather than computed in software
-- the price is scarcity (about 32 in a 7-series device, for example), and once they are gone no more can be allocated.
+- Against an ordinary buffer it uses dedicated global wiring and is physically symmetric, so skew is guaranteed by device structure rather than computed in software; the price is scarcity (about 32 in a 7-series device, for example), and once they are gone no more can be allocated.
 
 <figure markdown>
   ![A buffer and a BUFG side by side](../../assets/figures/fpga-clock/fpga-clock-08-buffer-vs-bufg.webp)
   <figcaption markdown="1">Six rows separate them</figcaption>
 </figure>
 
-- a plain gate circuit that can sit anywhere versus a hard resource at fixed positions
-- any signal (data, address, reset) versus clocks only
-- ordinary fabric wiring versus a dedicated symmetric network
-- skew that follows path length versus skew guaranteed by hardware
-- unlimited versus limited (32, for example)
-- and the typical use — raising fanout and drive versus fanout above 8 or an MMCM/PLL input.
+- a plain gate circuit that can sit anywhere versus a hard resource at fixed positions; any signal (data, address, reset) versus clocks only; ordinary fabric wiring versus a dedicated symmetric network; skew that follows path length versus skew guaranteed by hardware; unlimited versus limited (32, for example); and the typical use — raising fanout and drive versus fanout above 8 or an MMCM/PLL input.
 
 - A BUFG trades quantity and flexibility for low skew across the whole device.
 
@@ -46,22 +40,20 @@ An FPGA clock does not travel on ordinary routing, and this is where it differs 
 </figure>
 
 - each inserted stage adds its own delay, so over-inserting slows the path
-- BUFGs are finite and cannot be reallocated once used
-- and different buffer instances carry process variation that STA must account for from real propagation delay.
+- BUFGs are finite and cannot be reallocated once used; and different buffer instances carry process variation that STA must account for from real propagation delay.
 
 - The two checklists below give the cases to insert (fanout above 8, an MMCM/PLL input, a clock that must cover a large area) and the cases not to (the MMCM feedback path, small fanout on a short path, ordinary data signals).
 
 ## How a device gets described: from .arch to the in-memory model
 
-So far the FPGA has been taken apart into tiles, BELs, and Pips. A toolchain needs the same thing in machine-readable form: a description of the device. In implementations such as reticle that is a text `.arch` file, parsed into a Rust in-memory model.
+So far the FPGA has been taken apart into tiles, BELs, and Pips. A toolchain needs the same thing in machine-readable form: a description of the device. In implementations such as reticle that is a text `.arch` (architecture description) file, parsed into a Rust in-memory model.
 
 <figure markdown>
   ![`.arch` text declarations parsed into the Rust model in `src/fpga/device.rs`](../../assets/figures/reticle/reticle-04-arch-to-memory.webp)
   <figcaption markdown="1">A `.arch` file describes one device (e.g.</figcaption>
 </figure>
 
-- `tile logic keyword logic_tile bits 118 40`)
-- parsing yields the Rust model in `src/fpga/device.rs`: `Arch` as the top container, `TileType` as the blueprint, `BelRole` for roles, `PipDecl` for connections.
+- `tile logic keyword logic_tile bits 118 40`); parsing yields the Rust model in `src/fpga/device.rs`: `Arch` as the top container, `TileType` as the blueprint, `BelRole` for roles, `PipDecl` for connections.
 
 The text declaration is what humans edit, the in-memory model is what the tools consume, and the two correspond one to one.
 

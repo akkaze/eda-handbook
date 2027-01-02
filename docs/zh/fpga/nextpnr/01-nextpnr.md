@@ -22,7 +22,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 | Generic | `nextpnr-generic` | 自定义/教学用架构 | 由架构插件自行约定 |
 
 !!! note "输入只有两样东西"
-    一是 Yosys `write_json` 出来的 JSON 网表（有哪些单元、怎么连），二是约束文件（哪个端口绑到哪个物理引脚、时钟频率多少）。没有版图，没有 LEF，没有 Liberty——FPGA 的资源是固定的，不需要“选单元”。
+    一是 Yosys `write_json` 出来的 JSON 网表（有哪些单元、怎么连），二是约束文件（哪个端口绑到哪个物理引脚、时钟频率多少）。没有版图，没有 LEF（library exchange format，单元的物理抽象）、没有 Liberty（单元时序与功耗库）——FPGA 的资源是固定的，不需要“选单元”。
 
 ### 同一份网表，两条出路
 
@@ -34,7 +34,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 </figure>
 
 - `synthesize_for` 把 IR 展平、综合、映射到 LUT，再清理重命名，输出器件原语网表。
-- out 路径：`export_nextpnr()` / `export_vendor()` 把网表交给 nextpnr 或 Vivado。
+- out 路径：`export_nextpnr()` / `export_vendor()` 把网表交给 nextpnr 或 Vivado（AMD/Xilinx 的 FPGA 开发套件）。
 - through 路径：Arch 指导的 `place_and_route()`，在同一个工具里跑完布局布线。
 
 两条路径共用同一份器件原语网表，区别只在谁来收尾：through 路径还要 `place::place()`、`route::route()`、`bitstream::generate()` 三步。本章走的是 out 路径——nextpnr 接手网表。
@@ -70,7 +70,7 @@ nextpnr 是 YosysHQ 维护的通用 FPGA 布局布线器（place & route）。�
 </figure>
 
 - 合成测试架构只有 1 个；7 系列 tilegrid 有 CLB、IO、BRAM、DSP、CMT 等。
-- UltraScale+ 在 7 系列基础上再加 CAR 与时钟 tile。
+- UltraScale+（Xilinx 的高端器件系列）在 7 系列基础上再加 CAR 与时钟 tile。
 
 所以换器件只是换文件，Rust 类型不必为某个器件做特殊修改。这份知识被四个阶段共用：
 
@@ -156,11 +156,11 @@ openFPGALoader -b ice40_generic and_or.bin
 
 三个参数值得单独解释：
 
-- `--hx8k` 指定目标器件型号。nextpnr 需要知道具体型号，因为不同型号的 LUT 数量、BRAM 数量、时钟网络都不同；写法是型号小写，如 `--up5k`、`--lp8k`。
+- `--hx8k` 指定目标器件型号。nextpnr 需要知道具体型号，因为不同型号的 LUT 数量、BRAM 数量、时钟网络都不同；写法是型号小写，如 `--up5k`（UltraPlus 5K，同属 iCE40 的小容量低功耗型号）、`--lp8k`。
 - `--package ct256` 指定封装。封装决定引脚编号的合法范围，所以 PCF 里的引脚号必须与封装匹配；不确定时可以省略，让工具按 JSON 里的端口自由分配（这时 PCF 里就不能写 `set_io`）。
 - `--freq 25` 是**目标频率约束**（MHz），供时序驱动的布局与布线评分使用。它不是“设定芯片跑 25 MHz”，而是“请朝 25 MHz 优化，并在结束时告诉我达没达到”。
 
-**没有板子也能走完前三步。** `icepack` 之后流程就结束了，`.asc` 与 `.bin` 都是可以留档的产物；只有第 4 步需要硬件。如果连 nextpnr 都跑不动（比如机器上没有装、或者只是想看综合结果），停在第 1 步也完全说得过去。
+**没有板子也能走完前三步。** `icepack`（把文本 `.asc` 打包成二进制 `.bin` 的小工具）之后流程就结束了，`.asc` 与 `.bin` 都是可以留档的产物；只有第 4 步需要硬件。如果连 nextpnr 都跑不动（比如机器上没有装、或者只是想看综合结果），停在第 1 步也完全说得过去。
 
 ## 下一步
 

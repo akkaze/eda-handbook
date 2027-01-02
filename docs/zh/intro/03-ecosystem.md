@@ -33,7 +33,7 @@ description: 一张任务到工具的对照表，开源工具链的三种获取�
 | 布线 | IC Compiler II / Innovus（NanoRoute） | FastRoute、TritonRoute | 稳定 |
 | DRC / LVS | Calibre / PVS / Pegasus | KLayout、Magic + Netgen | 可用，取决于 PDK 规则文件质量 |
 | 寄生提取（RCX） | StarRC / Quantus | OpenROAD 的 RCX 引擎 | 可用，精度与商用有差距 |
-| SPICE 仿真 | HSPICE / Spectre | ngspice、Xyce | 稳定，适合小规模模拟电路 |
+| SPICE 仿真（电路级仿真，直接解晶体管方程算波形） | HSPICE / Spectre | ngspice、Xyce | 稳定，适合小规模模拟电路 |
 | FPGA 综合 | Synplify、Vivado synthesis | Yosys（`synth_ice40` / `synth_ecp5` 等） | 稳定 |
 | FPGA 布局布线 | Vivado / Quartus | nextpnr | 稳定，支持 iCE40、ECP5、Gowin、Nexus 等 |
 | 比特流生成 | 厂商工具 | IceStorm、prjtrellis | 稳定 |
@@ -77,7 +77,7 @@ openroad -version        # 形如 "OpenROAD v2.x-..."，其中含 git hash
 | `tech.lef` | 工艺层定义：金属/通孔宽度、间距、方向 | 布局布线、DRC |
 | `.gds` | 单元的真实版图几何 | 版图整合、LVS、流片 |
 | DRC / LVS 规则 | Magic 或 KLayout 的规则脚本 | 物理验证 |
-| SPICE 模型 | 器件级模型与工艺角 | ngspice 仿真 |
+| SPICE 模型 | 器件级模型与工艺角（corner，工艺参数取快 / 慢极值时对应的那一组模型） | ngspice 仿真 |
 
 DRC 之所以是流程里最贵的一步，看一条规则的形式就明白了——每条间距规则都是一次成对距离检查：
 
@@ -97,12 +97,12 @@ $$
 | FPGA（iCE40 / ECP5 / Gowin / Nexus 等） | 能做 | Yosys + nextpnr 是很多教学板卡与开源项目的默认方案 |
 | 教学与小批量流片 | 能做 | Tiny Tapeout、OpenLane 这类项目把流程封装成模板，sky130 上有真实流片记录 |
 | 模拟 / 混合信号 | 勉强能做 | ngspice + Magic 能画能仿小模块，缺商用级的器件模型覆盖与版图自动化 |
-| 签核级 RCX、EM/IR、噪声分析 | 勉强能做 | OpenRCX 能提取，精度和工艺角覆盖与商用签核工具仍有差距 |
-| DFT / ATPG | 不建议 | 开源侧基本没有可用的扫描链插入与自动测试向量生成实现 |
-| 先进节点（< 28 nm） | 不建议 | 没有开源 PDK；规则量级、多重曝光、FinFET 建模都超出当前开源工具的设计目标 |
+| 签核级 RCX、EM/IR（电迁移与 IR drop，即金属线电流密度与供电电压降两项可靠性检查）、噪声分析 | 勉强能做 | OpenRCX 能提取，精度和工艺角覆盖与商用签核工具仍有差距 |
+| DFT（design for test，可测性设计：让芯片内部逻辑能被测试向量覆盖）/ ATPG | 不建议 | 开源侧基本没有可用的扫描链插入与自动测试向量生成实现 |
+| 先进节点（< 28 nm） | 不建议 | 没有开源 PDK；规则量级、多重曝光、FinFET（fin field-effect transistor，鳍式晶体管）建模都超出当前开源工具的设计目标 |
 
 !!! warning "别把开源流程的时序数字当成签核结论"
-    OpenSTA 读的是同一个 Liberty，算的是同一套 slack 公式，所以在**方法和趋势**上它是可信的；但签核还依赖提取精度、工艺角覆盖、噪声与 OCV 建模，这些是商用工具的强项。教学和小规模流片用开源数字足够；真要投片，签核那一关仍要过商用工具或代工厂的参考流程。
+    OpenSTA 读的是同一个 Liberty，算的是同一套 slack 公式，所以在**方法和趋势**上它是可信的；但签核还依赖提取精度、工艺角覆盖、噪声与 OCV（on-chip variation，片上偏差：同一颗芯片不同位置的延迟差异）建模，这些是商用工具的强项。教学和小规模流片用开源数字足够；真要投片，签核那一关仍要过商用工具或代工厂的参考流程。
 
 ## 社区与文档入口
 

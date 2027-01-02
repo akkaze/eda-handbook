@@ -16,7 +16,7 @@ FPGA 的时钟不走普通布线，这是它和 ASIC 时钟树最不一样的地
   <figcaption markdown="1">同一个时钟源，两种接法：不插 BUFG 时四条分支各走各的 fabric 线，偏斜大、延时长；插入 BUFG 后走全局时钟网络，物理对称，偏斜小。</figcaption>
 </figure>
 
-- 下面的判定规则很实用：扇出大于 8 就插 BUFG，目标是 MMCM/PLL 输入时强制插，而 MMCM 的反馈路径（CLKFBOUT 到 CLKFBIN）不插、保持直连。
+- 下面的判定规则很实用：扇出（fanout，一个信号驱动的输入引脚数）大于 8 就插 BUFG（global clock buffer，全局时钟缓冲器：把时钟送上专用低偏斜网络），目标是 MMCM（mixed-mode clock manager，片上的时钟倍频与移相硬核）/PLL 输入时强制插，而 MMCM 的反馈路径（CLKFBOUT 到 CLKFBIN）不插、保持直连。
 
 <figure markdown>
   ![BUFG：全局时钟缓冲器](../../assets/figures/fpga-clock/fpga-clock-07-bufg.webp)
@@ -41,7 +41,7 @@ FPGA 的时钟不走普通布线，这是它和 ASIC 时钟树最不一样的地
 
 ## 器件是怎么描述的：从 .arch 到内存模型
 
-前面把 FPGA 拆成 tile、BEL、Pip 看了一遍。工具链同样需要一份「这个器件长什么样」的描述，而且必须是机器可读的。在 reticle 那类实现里，它是一份文本 `.arch` 文件，解析后变成 Rust 里的内存模型。
+前面把 FPGA 拆成 tile、BEL、Pip 看了一遍。工具链同样需要一份「这个器件长什么样」的描述，而且必须是机器可读的。在 reticle 那类实现里，它是一份文本 `.arch`（architecture description，器件架构描述文件）文件，解析后变成 Rust 里的内存模型。
 
 <figure markdown>
   ![`.arch` 文本声明解析成 `src/fpga/device.rs` 中的 Rust 内存模型](../../assets/figures/reticle/reticle-04-arch-to-memory.webp)
@@ -70,7 +70,7 @@ FPGA 的时钟不走普通布线，这是它和 ASIC 时钟树最不一样的地
   <figcaption markdown="1">`parts</figcaption>
 </figure>
 
-- Vec<String>` 每个型号占一行，如 `part "xc7a35t"`、`part "xc7a50t"`：两个型号共享同一份 fabric 结构，也就是相同的 tile type 集合与 grid 尺寸。
+- Vec<String>` 每个型号占一行，如 `part "xc7a35t"`、`part "xc7a50t"`：两个型号共享同一份 fabric（FPGA 里可编程逻辑与布线资源的总称）结构，也就是相同的 tile type 集合与 grid 尺寸。
 
 两者的分工可以并排看：
 

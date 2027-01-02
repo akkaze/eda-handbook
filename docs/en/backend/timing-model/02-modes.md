@@ -70,8 +70,7 @@ One cell arc's return value, in numbers, is six values:
   <figcaption markdown="1">What one cell arc's return value carries: six numbers in two columns, plus chained propagation.</figcaption>
 </figure>
 
-- One cell arc's return value splits into two columns: rising max_delay 0.313 ns, min_delay 0.201 ns, slew 0.045 ns
-- falling 0.297 ns, 0.188 ns, 0.041 ns.
+- One cell arc's return value splits into two columns: rising max_delay 0.313 ns, min_delay 0.201 ns, slew 0.045 ns; falling 0.297 ns, 0.188 ns, 0.041 ns.
 - The lower half shows chained propagation — cell A's output slew becomes cell B's input slew, so delay → slew → next delay forms a chain of dependencies.
 - The footnote explains the split into max/min (setup walks the slowest path, hold the fastest) and into rising/falling (pull-up and pull-down may not be symmetric, so single-edge modelling misses violations).
 
@@ -84,7 +83,7 @@ One interface, three implementations, with accuracy rising step by step:
 
 - UnitModel sets $\text{cell arc delay} = 1$ and $\text{net arc delay} = 0$ — hand-checkable but not the real device, used for unit tests or when no process library exists.
 - LibertyModel reads the `.lib` two-dimensional table (axes are input transition time and output load) and bilinearly interpolates delay and output slew, the ASIC path.
-- FpgaModel indexes by primitive (SB_LUT4, TRELLIS_FF, MUXF7/MUXF8, BRAM) and falls back to UnitModel for primitives outside the table, where the numbers in placeholders are placeholders, not characterisation data.
+- FpgaModel targets an FPGA (field-programmable gate array) and indexes by primitive (a fixed hardware block the device provides: SB_LUT4, TRELLIS_FF, MUXF7/MUXF8, BRAM), falling back to UnitModel for primitives outside the table, where the numbers in placeholders are placeholders, not characterisation data.
 - The lower you go, the closer to real silicon and the more it depends on process data.
 
 Back to the sentence this chapter opened with: every delay is looked up. Whom you ask, what shape of table you ask for, and what you degrade to when there is no table — that is the model's business; and the credibility of the model is the credibility of the frequency.

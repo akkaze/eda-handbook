@@ -5,11 +5,11 @@ description: "The inputs, criteria and consequences of GDSII stream-out, XOR, an
 
 # Signoff: the physical side
 
-The physical side runs on the streamed-out GDSII. On one piece of geometry, DRC asks "can it be built", LVS asks "is it the same circuit", ERC/PERC asks "will it survive power-up", and DFM asks "how many will yield". Each item below gives its inputs, its criterion, and what a red result costs.
+The physical side runs on the streamed-out GDSII (the binary layout format sent to the fab). On one piece of geometry, DRC asks "can it be built", LVS asks "is it the same circuit", ERC/PERC asks "will it survive power-up", and DFM asks "how many will yield". Each item below gives its inputs, its criterion, and what a red result costs.
 
 ## 7 GDSII stream-out
 
-Write the final layout as GDSII (or OASIS). This file is the single physical source of truth; every later check runs against it. A safe practice is to stream out with two independent tools (Magic and KLayout, for example) and diff the two outputs — writer bugs are harder to notice than checker bugs.
+Write the final layout as GDSII (or OASIS, a comparable binary layout format). This file is the single physical source of truth; every later check runs against it. A safe practice is to stream out with two independent tools (Magic and KLayout, for example) and diff the two outputs — writer bugs are harder to notice than checker bugs.
 
 ## 8 XOR
 
@@ -21,12 +21,12 @@ XOR the current GDS against the previous revision; the differences should be onl
 </figure>
 
 - What to compare: exported GDSII against the router GDSII (fill and tap insertion did not touch the circuit), a restarted run against the previous one (the tool is reproducible), and before against after an ECO (the change stayed where intended).
-- The criterion: differences may appear only on whitelisted layers (fill, tapcell, welltap); a difference on signal wires, power rings or cell placement is a red item.
+- The criterion: differences may appear only on whitelisted layers (fill, tapcell, welltap — cells placed for process reasons only, such as well ties); a difference on signal wires, power rings or cell placement is a red item.
 - Cost of failure: an unconfirmed difference may mean the circuit was quietly modified, and an all-green DRC / LVS is then untrustworthy too.
 
 ## 9 Antenna check
 
-Long metal accumulates charge during plasma etch; with nowhere to go, that charge ruptures the gate oxide and leaves damage that never heals. The criterion is the antenna ratio (metal area to connected gate area) staying inside the rule; if it does not, insert an antenna diode to bleed the charge away, or jump to a higher metal layer to break the long run.
+Long metal accumulates charge during plasma etch; with nowhere to go, that charge ruptures the gate oxide and leaves damage that never heals. The criterion is the antenna ratio (metal area to connected gate area) staying inside the rule; if it does not, insert an antenna diode (a reverse-biased diode that dumps the accumulated charge into the substrate) to bleed the charge away, or jump to a higher metal layer to break the long run.
 
 ## 10 DRC
 
@@ -44,11 +44,11 @@ $$\exists\, f:\;V_{L}\to V_{S}\ \text{bijective},\quad
 Device parameters must also agree within tolerance (width/length ratios, parallel multiplicity). Real tools group devices by type, prune by connectivity degree, then run subgraph matching; a "mismatch" in the report usually means a node with no counterpart, or an extra/missing edge. The usual violations are opens (something unconnected that should connect), shorts (something connected that should not be), device mismatch (wrong type or size), and port swaps (a reversed pin order).
 
 !!! note "Why LVS reports so many false errors"
-    Power and ground nets, dummy devices, and substrate contacts are represented differently on the two sides, and the tool needs a setup file to be told "ignore these". That is why the LVS setup (the `netgen` `.tcl`) belongs to the signoff flow just like the DRC deck, and should never be edited casually.
+    Power and ground nets, dummy devices (placed for process and matching, with no circuit function), and substrate contacts are represented differently on the two sides, and the tool needs a setup file to be told "ignore these". That is why the LVS setup (the `netgen` `.tcl`) belongs to the signoff flow just like the DRC deck, and should never be edited casually.
 
 ## 12 ERC / PERC
 
-Electrical and reliability rules: floating gates, complete ESD paths, latch-up guard rings and substrate contacts in place, antenna rules holding across the full chain. None of them change function, but they decide whether the chip survives power-up and whether it still works after a few years.
+ERC (electrical rule check) and PERC (programmable electrical rule check): floating gates, complete ESD (electrostatic discharge) paths, latch-up guard rings (substrate contact rings around devices) and substrate contacts in place, antenna rules holding across the full chain. None of them change function, but they decide whether the chip survives power-up and whether it still works after a few years.
 
 <figure markdown>
   ![ERC and PERC: is the connection sane](../../assets/figures/signoff/signoff-11-erc-perc.webp)
@@ -65,7 +65,7 @@ After ECOs, re-synthesis, and clock tree optimisation the netlist no longer corr
 
 ## 14 DFM / yield
 
-The last manufacturability layer: is metal density uniform, will CMP leave dishing, are critical vias redundant, are the recommended rules satisfied as far as possible. It produces no violation list; it only moves yield.
+DFM (design for manufacturing) — the last manufacturability layer: is metal density uniform, will CMP (chemical mechanical polishing) leave dishing, are critical vias redundant, are the recommended rules satisfied as far as possible. It produces no violation list; it only moves yield.
 
 ## 15 The check matrix: inputs, criteria, consequences
 

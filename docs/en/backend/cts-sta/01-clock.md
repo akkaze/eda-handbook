@@ -7,7 +7,7 @@ description: "Why the real clock has latency and skew, what CTS actually pushes 
 
 The clock is the one signal on a chip that must reach almost everywhere at almost the same moment. Right after synthesis the tool pretends it does: zero delay, zero skew. On silicon the clock is metal and buffers too, so it acquires both delay and delay difference.
 
-This section first covers what clock tree synthesis (CTS) drives down, then uses the same numbers to explain what static timing analysis (STA) computes.
+This section first covers what clock tree synthesis (CTS — fanning one clock out into a tree that reaches every flip-flop while balancing the arrivals at its leaves) drives down, then uses the same numbers to explain what static timing analysis (STA — no simulation, just delays summed along each path) computes.
 
 ## From ideal clock to real clock
 
@@ -55,10 +55,10 @@ A real tool (TritonCTS) splits the job into five steps: build the table, cluster
   <figcaption markdown="1">From sink clustering to a recursive generalized H-tree, with a lookup table replacing exact STA inside the recursion.</figcaption>
 </figure>
 
-- **① Characterization**: sweep (slew, load) pairs and call OpenSTA to measure each segment, writing a table keyed by `(length, load, slew)`
+- **① Characterization**: sweep (slew, load) pairs — slew being the transition time an edge needs to swing from low to high or back — and call OpenSTA to measure each segment, writing a table keyed by `(length, load, slew)`
 - `CtsOptions` controls `sink_clustering_size`, `max_diameter`, `slew_steps`, and `cap_steps`.
 - **② Sink clustering**: greedily match nearby sinks, insert a leaf buffer at the cluster center, and connect them with `ClockSubNet`.
-- **③ Recursive generalized H-tree**: bisect regions recursively, looking up `TechChar` for each segment's delay / slew instead of running exact STA, then `legalizeOneBuffer()` makes the coordinates legal.
+- **③ Recursive generalized H-tree**: bisect regions recursively, looking up `TechChar` for each segment's delay / slew instead of running exact STA, then `legalizeOneBuffer()` makes the coordinates legal (snapped to the nearest legal row and site).
 - **④ Materialize**: `writeDataToDb()` writes to the database in one go — `ClockInst → dbInst`, `ClockSubNet → dbNet`, then connect `dbITerm`.
 - **⑤ Balance and repair**: `LatencyBalancer` inserts delay buffers from measured STA arrivals, and `repairClockNets` fixes slew / cap violations.
 
@@ -95,10 +95,8 @@ Inside the tool that graph is stored as a vertex table, an edge table, and a lis
   <figcaption markdown="1">The top half is the graph; the bottom half is how several paths coexist on one vertex.</figcaption>
 </figure>
 
-- **Vertices and edges**: `Graph` holds `vertices` and `edges`
-- each pin is a vertex and a bidirectional pin splits into an input and an output vertex
-- gate edges are cell arcs, wire edges are net arcs, and each edge carries a `TimingArcSet` → `TimingArc` (`from_rf` / `to_rf` / `sense`) — positive for buffers, negative for inverters, only the selected input for a mux.
-- **Path tags**: several arrival times can coexist on one vertex and a `Tag` keeps them apart. A tag is the four-tuple `scene + clock + rf + min/max`, unique across the design, so each tag owns one `Path` per vertex.
+- **Vertices and edges**: `Graph` holds `vertices` and `edges`; each pin is a vertex and a bidirectional pin splits into an input and an output vertex; gate edges are cell arcs (one input-to-output delay relation), wire edges are net arcs (the delay along a wire segment), and each edge carries a `TimingArcSet` → `TimingArc` (`from_rf` / `to_rf` / `sense`) — positive for buffers, negative for inverters, only the selected input for a mux.
+- **Path tags**: several arrival times can coexist on one vertex and a `Tag` keeps them apart. A tag is the four-tuple `scene` (one corner paired with one mode) + `clock` + `rf` (rise/fall) + `min/max`, unique across the design, so each tag owns one `Path` per vertex.
 - **`Path` stays deliberately tiny**: `arrival_`, `required_`, and a predecessor pointer `prev_path_`; a whole path is recovered by walking back, never by copying the chain.
 - **`ClkInfo` and `TagGroup`**: the former carries clock edge and propagation data (including the CRPR clock path), the latter aggregates tags and is built in bulk by `TagGroupBldr` through `tagMatchPath` / `setMatchPath` / `insertPath`.
 
@@ -151,11 +149,11 @@ Their corner dependence is exactly opposite, which is the fundamental reason STA
 
 On real silicon, identical cells are not identical: some are fast, some slow. This is on-chip variation (OCV), and tools model it by multiplying the delay along the worst path by a derate factor (1.05, say) to keep margin.
 
-That is pessimistic twice over: if the launch and capture clocks share a segment of the tree, that segment cannot simultaneously be slowest and fastest. CPPR (common path pessimism removal) credits the difference back:
+That is pessimistic twice over: if the launch and capture clocks share a segment of the tree, that segment cannot simultaneously be slowest and fastest. CPPR (common path pessimism removal — Synopsys calls it CRPR; it hands back the pessimism that the shared clock segment was charged twice) credits the difference back:
 
 $$\text{credit}=(\text{late}-\text{early})\big|_{\text{common path}}$$
 
-AOCV and POCV are finer models: AOCV scales the derate with path depth and physical distance, while POCV treats delay as a random variable and sums statistically (mean plus variance). Different names, same purpose — be less conservative. Excess conservatism makes designs chase violations that do not exist.
+AOCV (advanced OCV) and POCV (parametric OCV) are finer models: AOCV scales the derate with path depth and physical distance, while POCV treats delay as a random variable and sums statistically (mean plus variance). Different names, same purpose — be less conservative. Excess conservatism makes designs chase violations that do not exist.
 
 The derivation, the CRPR credit formula, and where each generation applies are in [3.7 OCV: on-chip variation](../18-ocv.md).
 
@@ -166,7 +164,7 @@ The derivation, the CRPR credit formula, and where each generation applies are i
 
 - Setup fears slow (slow process, low voltage, hot), hold fears fast (fast process, high voltage, cold), and both must hold on the same parasitics.
 - Negative slack is a violation, in ns or ps; $\text{setup slack}=(T+t_{\text{capture}}-t_{\text{launch}})-t_{\text{data}}-t_{\text{setup}}$.
-- Three things easy to miss: OCV/AOCV/POCV modelling, the CPPR credit, and CRPR with SI crosstalk.
+- Three things easy to miss: OCV/AOCV/POCV modelling, the CPPR credit, and CRPR with SI (signal integrity: extra delay and noise caused by crosstalk).
 
 ## Next
 

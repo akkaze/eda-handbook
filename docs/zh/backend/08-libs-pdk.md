@@ -5,7 +5,7 @@ description: 标准单元为什么等高、按 site 对齐，Liberty 与 LEF 各
 
 # 工艺库、标准单元与 PDK
 
-综合结束时你手上只有一份网表：3 个 `nand2`、1 个 `inv`、1 个 `dfxtp`。它们还是纯名字，没有尺寸、没有延迟、没有管脚位置。让这些名字长出实体的东西，是工艺库（library）与工艺设计套件（PDK，process design kit）。
+综合结束时你手上只有一份网表：3 个 `nand2`、1 个 `inv`、1 个 `dfxtp`。它们还是纯名字，没有尺寸、没有延迟、没有管脚位置。让这些名字长出实体的东西，是工艺库（library）与工艺设计套件（PDK，process design kit，晶圆厂交给你的一整套工艺规则、器件模型与单元库）。
 
 这一节不讲算法，只把后端真正读的那几个文件逐个打开：每个文件里装了什么，少了它会缺哪一步。
 
@@ -70,23 +70,23 @@ cell (sky130_fd_sc_hd__nand2_1) {
 
 上面为节省篇幅删掉了中间行，数值只表示量级；真实 `.lib` 里每个单元有十来个 timing group（每个输入到每个输出一组 rise/fall 表）。
 
-- **NLDM 表是 7×7 的**：行是输入转换时间（input transition），列是输出负载（output load），中间线性插值。这就是「同样一个 NAND，负载重就慢」的量化形式。
+- **NLDM（non-linear delay model，非线性延迟模型：把延迟存成 slew/load 二维表再插值）表是 7×7 的**：行是输入转换时间（input transition），列是输出负载（output load），中间线性插值。这就是「同样一个 NAND，负载重就慢」的量化形式。
 - **约束表**在触发器与锁存器上：`rise_constraint` / `fall_constraint` 给出 setup 与 hold 时间，同样是二维表。
 - **功耗**分三块：`internal_power`（翻转时内部充放电）、开关功耗（由 pin 电容与翻转率算出，不在 `.lib` 里直接给）、`cell_leakage_power`（静态）。
 
 !!! tip "先看表头，再看数值"
-    读一份陌生的 `.lib`，先确认 `index_1` / `index_2` 的量纲（ns 还是 ps、pF 还是 fF）与模板名字（`7x7`、`7x7x7`）。量纲看错，后面所有 slack 都会错一个数量级。
+    读一份陌生的 `.lib`，先确认 `index_1` / `index_2` 的量纲（ns 还是 ps、pF 还是 fF）与模板名字（`7x7`、`7x7x7`）。量纲看错，后面所有 slack（时序余量，required 减去 arrival）都会错一个数量级。
 
 ## LEF：单元的「外形尺寸」
 
 LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功能。它分两类：
 
-- **tech LEF**：整个工艺共享的一份，写金属层与通孔层的名字、最小宽度、最小间距、via 定义、以及 site 与 row 的定义。布线器的 DRC 规则主要来自这里。
+- **tech LEF**：整个工艺共享的一份，写金属层与通孔层的名字、最小宽度、最小间距、via 定义、以及 site 与 row 的定义。布线器的 DRC（design rule check，设计规则检查：逐层核对线宽、间距、包围等几何是否可制造）规则主要来自这里。
 - **cell LEF**：每个单元的抽象视图（abstract view），只写 `SIZE`（外框）、`PIN`（每个引脚的形状与所在层）、`OBS`（不可布线的阻挡区）。没有晶体管、没有扩散区、没有阱。
 
-布局布线只读 LEF 就够了，原因是它要做的判断都能从抽象视图得到：单元占多大、引脚在哪、哪里不能穿线。GDS 里的版图细节只有在 DRC、LVS、寄生提取这几个环节才需要。抽象视图把仿真级的版图压缩成几十行文本，工具才能在一分钟内摆完几十万个单元。
+布局布线只读 LEF 就够了，原因是它要做的判断都能从抽象视图得到：单元占多大、引脚在哪、哪里不能穿线。GDS 里的版图细节只有在 DRC、LVS（layout versus schematic，版图与原理图一致性检查）与寄生提取这几个环节才需要。抽象视图把仿真级的版图压缩成几十行文本，工具才能在一分钟内摆完几十万个单元。
 
-读进来之后，这些几何在工具里长什么样？以 OpenROAD 的 OpenDB 为例：库侧定义形状，设计侧只存坐标与朝向，几何经 master 间接获得。
+读进来之后，这些几何在工具里长什么样？以 OpenROAD 的 OpenDB（OpenROAD 的 C++ 设计数据库，布局布线各步共用的一套对象模型）为例：库侧定义形状，设计侧只存坐标与朝向，几何经 master 间接获得。
 
 <figure markdown>
   ![OpenDB：几何对象库与表存储](../assets/figures/libs/libs-06-opendb-objects.webp)
@@ -111,9 +111,9 @@ LEF（Library Exchange Format）只描述几何与工艺规则，不含逻辑功
 | `.sdc` | 时钟周期、输入输出延迟、例外路径 | 你（或综合脚本） | STA、CTS、布线优化 |
 | `.lib` | 时序/功耗模型（Liberty） | PDK | STA、优化器 |
 | `.lef` | 层规则、单元抽象几何 | PDK | 布局、布线 |
-| `.def` | 芯片边界、行、单元坐标、引脚、布线结果 | 布局布线工具 | 布线、签核 |
-| `.spef` | 提取出的寄生 R/C | RCX | 后仿、signoff STA |
-| `.gds` | 完整版图几何 | 布线后的导出 | DRC、LVS、tapeout |
+| `.def` | 芯片边界、行、单元坐标、引脚、布线结果，即 DEF（design exchange format，布局布线后的几何数据库） | 布局布线工具 | 布线、签核 |
+| `.spef` | 提取出的寄生 R/C，即 SPEF（standard parasitic exchange format，把每根网的电阻电容写成文本） | RCX（寄生提取） | 后仿、signoff STA |
+| `.gds` | 完整版图几何 | 布线后的导出 | DRC、LVS、tapeout（把最终版图交给晶圆厂流片） |
 
 <figure markdown>
   ![GDS、PDK、LEF 三种文件各有什么](../assets/figures/libs/libs-03-gds-pdk-lef.webp)
@@ -157,7 +157,7 @@ $PDK_ROOT/sky130A/
   <figcaption markdown="1">手写一个 SRAM 要重新画位单元、译码、预充、灵敏放大与写驱动，改一次参数几乎从头再来，这正是编译器要解决的问题。</figcaption>
 </figure>
 
-- 手写四难：从零搭太慢、面积与速度难兼顾、容易踩工艺坑（天线效应、密度不足、CMP 不均）、改一次参数返工一轮。
+- 手写四难：从零搭太慢、面积与速度难兼顾、容易踩工艺坑（天线效应、密度不足、CMP 不均——CMP 指 chemical mechanical polishing，化学机械抛光，靠磨料把晶圆表面磨平，金属密度不均就会过磨或欠磨）、改一次参数返工一轮。
 - 编译器按深度、位宽、端口数、工艺节点生成网表与版图，DRC/LVS 先过一遍，同一套脚本可重跑、可追溯。
 - 产出仍是硬核：时序、功耗与物理验证一样要签核，只是「生成」这一步从手工艺变成了可复用流程。
 
@@ -180,7 +180,7 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 
 慢角把 $V_{DD}$ 降低、把 $V_{th}$ 抬高，分子变小但分母掉得更快（$V_{DD}-V_{th}$ 被减去后更接近零），于是延迟变大；快角反过来。$\alpha$ 由速度饱和效应决定，短沟道器件取小值。
 
-所以 STA 不会只跑一个角：setup 要看最慢的 `ss`，hold 要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](cts-sta/01-clock.md)里展开。
+所以 STA（static timing analysis，静态时序分析：不跑激励，只沿路径累加延迟判时序）不会只跑一个角：setup（建立检查，数据要在时钟沿前稳定）要看最慢的 `ss`，hold（保持检查，数据要在时钟沿后继续保持）要看最快的 `ff`，同一个设计必须在多个 corner 下同时通过。这一点在[时钟树综合与时序分析](cts-sta/01-clock.md)里展开。
 
 <figure markdown>
   ![技术能力与后端落点的一一对应](../assets/figures/flow/flow-04-capability-map.webp)
@@ -189,7 +189,7 @@ $$t_{pd} \propto \frac{C_L V_{DD}}{(V_{DD}-V_{th})^{\alpha}},\qquad \alpha \appr
 
 - EDA 算法 → Floorplan → Placement → CTS → Routing，负责把网表变成几何。
 - 工艺与器件（PDK）→ 单元库与标准单元；抽象建模（LEF）→ 布局布线接口。
-- 验证与签核（DRC、LVS、STA、PEX）→ Sign-off 与 GDSII 交付。
+- 验证与签核（DRC、LVS、STA、PEX 即 parasitic extraction，把版图几何换成 RC 的寄生提取）→ Sign-off 与 GDSII 交付。
 
 ## 动手看一眼
 ```bash

@@ -33,7 +33,7 @@ Every task has an answer on both sides; what differs is maturity and coverage. T
 | Routing | IC Compiler II / Innovus (NanoRoute) | FastRoute, TritonRoute | Solid |
 | DRC / LVS | Calibre / PVS / Pegasus | KLayout, Magic + Netgen | Usable, depends on PDK rule quality |
 | Parasitic extraction (RCX) | StarRC / Quantus | the RCX engine in OpenROAD | Usable, accuracy below commercial |
-| SPICE simulation | HSPICE / Spectre | ngspice, Xyce | Solid for small analog circuits |
+| SPICE simulation (circuit-level simulation that solves device equations) | HSPICE / Spectre | ngspice, Xyce | Solid for small analog circuits |
 | FPGA synthesis | Synplify, Vivado synthesis | Yosys (`synth_ice40` / `synth_ecp5` and friends) | Solid |
 | FPGA place and route | Vivado / Quartus | nextpnr | Solid; supports iCE40, ECP5, Gowin, Nexus, and more |
 | Bitstream generation | vendor tools | IceStorm, prjtrellis | Solid |
@@ -78,7 +78,7 @@ However complete the tools are, nothing runs without a technology library. Open 
 | `tech.lef` | Process layer definitions: metal/via width, spacing, direction | Place and route, DRC |
 | `.gds` | The real layout geometry of each cell | Layout assembly, LVS, tapeout |
 | DRC / LVS rules | Rule scripts for Magic or KLayout | Physical verification |
-| SPICE models | Device models and process corners | ngspice simulation |
+| SPICE models | Device models and process corners (the library set at the fast or slow process extreme) | ngspice simulation |
 
 One look at the shape of a rule explains why DRC is the most expensive step in the flow — every spacing rule is a pairwise distance test:
 
@@ -98,12 +98,12 @@ Treating "open source can do it" as "open source can do anything" is the other c
 | FPGA (iCE40 / ECP5 / Gowin / Nexus, ...) | Works | Yosys + nextpnr is the default for many teaching boards and open projects |
 | Teaching and small-batch tapeout | Works | Tiny Tapeout and OpenLane wrap the flow in templates; sky130 has real tapeout records |
 | Analog / mixed-signal | Barely | ngspice + Magic can draw and simulate small blocks; device-model coverage and layout automation are not commercial grade |
-| Signoff-grade RCX, EM/IR, noise | Barely | OpenRCX extracts, but accuracy and corner coverage still trail commercial signoff |
-| DFT / ATPG | Not advised | No usable open implementation of scan insertion and automatic test-pattern generation |
-| Advanced nodes (< 28 nm) | Not advised | No open PDK; rule counts, multi-patterning, and FinFET modeling exceed what these tools target |
+| Signoff-grade RCX, EM/IR (electromigration and IR drop — current density in metal and droop on the supply), noise | Barely | OpenRCX extracts, but accuracy and corner coverage still trail commercial signoff |
+| DFT (design for test: making internal logic reachable by test patterns) / ATPG | Not advised | No usable open implementation of scan insertion and automatic test-pattern generation |
+| Advanced nodes (< 28 nm) | Not advised | No open PDK; rule counts, multi-patterning, and FinFET (fin field-effect transistor) modeling exceed what these tools target |
 
 !!! warning "Do not treat open-flow timing numbers as a signoff conclusion"
-    OpenSTA reads the same Liberty files and computes the same slack formulas, so on **method and trend** it is trustworthy. Signoff also depends on extraction accuracy, corner coverage, noise, and OCV modeling, which is where commercial tools earn their license. For teaching and small tapeouts the open numbers suffice; for a real tapeout, the signoff gate still goes through commercial tools or the foundry's reference flow.
+    OpenSTA reads the same Liberty files and computes the same slack formulas, so on **method and trend** it is trustworthy. Signoff also depends on extraction accuracy, corner coverage, noise, and OCV (on-chip variation: delay differences across one die) modeling, which is where commercial tools earn their license. For teaching and small tapeouts the open numbers suffice; for a real tapeout, the signoff gate still goes through commercial tools or the foundry's reference flow.
 
 ## Community and documentation
 

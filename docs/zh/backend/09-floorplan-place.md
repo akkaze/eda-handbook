@@ -11,7 +11,7 @@ description: 从 die 与 core 的尺寸一路讲到 global placement 与 legaliz
 
 ## 布局在解什么问题
 
-输入是门级网表与每个单元的尺寸（宽高来自 LEF），输出是每个单元的 $(x,y)$（以及是否镜像）。要求同时满足四件事：线长短、时序好、拥塞低、密度合理。它们互相冲突——把逻辑相关的单元挤在一起能缩短线长，但会把局部密度推到布线器无法承受。
+输入是门级网表与每个单元的尺寸（宽高来自 LEF，即 library exchange format，单元的抽象几何：外框尺寸与引脚位置），输出是每个单元的 $(x,y)$（以及是否镜像）。要求同时满足四件事：线长短、时序好、拥塞低、密度合理。它们互相冲突——把逻辑相关的单元挤在一起能缩短线长，但会把局部密度推到布线器无法承受。
 
 最常见的写法是把线长当目标、把密度当惩罚：
 
@@ -36,9 +36,9 @@ HPWL 是真实布线长度的下界（真实走线要绕障碍、要打孔），
   <figcaption markdown="1">从 Floorplan 到 GDSII，一共三次细化、两种文件格式与三类验证。</figcaption>
 </figure>
 
-- 五步：平面规划 → 全局布线 → 详细布线 → 时序/功耗/寄生收敛 → Sign-off 物理验证。
+- 五步：平面规划 → 全局布线 → 详细布线 → 时序/功耗/寄生收敛 → Sign-off（签核，交付流片前的最终确认）物理验证。
 - 输入是三样：PDK 定规则、LEF 给接口、网表给连接关系。
-- DRC、LVS、STA 三类检查贯穿全程，最后交出 GDSII 版图。
+- DRC（design rule check，设计规则检查）、LVS（layout versus schematic，版图与原理图一致性检查）、STA（static timing analysis，静态时序分析）三类检查贯穿全程，最后交出 GDSII 版图。
 
 ## 行式布局：row、site、core、die
 
@@ -53,7 +53,7 @@ HPWL 是真实布线长度的下界（真实走线要绕障碍、要打孔），
 
 $$\mathrm{utilization}=\frac{\sum_{c}\mathrm{area}(c)}{\mathrm{area(core)}}$$
 
-全局布局（global placement）允许单元重叠、坐标连续；最后要做合法化（legalization），把每个单元吸附到最近的合法 row/site 位置并消除重叠。吸附产生的位移会抬高 HPWL，所以「全局布局很美、合法化后崩掉」是常见现象——这也是为什么工具要先做详细布局（detailed placement）再报告指标。
+全局布局（global placement）允许单元重叠、坐标连续；最后要做合法化（legalization），把每个单元吸附到最近的合法 row/site 位置并消除重叠。吸附产生的位移会抬高 HPWL，所以「全局布局很美、合法化后崩掉」是常见现象——这也是为什么工具要先做详细布局（detailed placement，合法化之后在行内做小范围挪动，再缩短一轮线长）再报告指标。
 
 ### 合法化在做什么
 
@@ -83,7 +83,7 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
 1. **die / core 尺寸与利用率**：太大浪费面积与线长，太小布不通。
 2. **IO pin 放置**：`place_pins` 把顶层端口分配到 core 边界上。pin 同侧太密会直接制造局部拥塞；本例只有 5 个输入 1 个输出，几乎不用管，真实设计要限制每边的 pin 密度。
 3. **宏单元（macro）摆放**：本例没有 macro，所以这一步是空的。一旦有 SRAM，就必须手工摆——macro 是硬矩形，不能旋转成任意角度，且它的 pin 常常只在一侧；摆错位置会让周围一圈单元全部绕远路，而自动布局器对 macro 的处理远不如对标准单元成熟。
-4. **PDN 初版**：电源网格（power grid）此时就要铺出来，至少要有 stripe 与 follow-pin 的 ring，否则后面标准单元没有电源可接。PDN 占用的金属会挤压信号布线资源，所以它越早定越好。
+4. **PDN（power delivery network，供电网络）初版**：电源网格（power grid）此时就要铺出来，至少要有 stripe 与 follow-pin 的 ring，否则后面标准单元没有电源可接。PDN 占用的金属会挤压信号布线资源，所以它越早定越好。
 
 !!! note "先有场地，再有优化"
     floorplan 定下的 die 尺寸、pin 位置、macro 坐标，后面所有步骤都只能在这个框架里做微调。返工到 floorplan，等于把布局、CTS、布线全部重跑一遍——这是后端最贵的一种返工。
@@ -93,7 +93,7 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
   <figcaption markdown="1">同一个设计的三次细化：平面规划定位置，全局布线定方向，详细布线定线宽。</figcaption>
 </figure>
 
-- Floorplan 决定芯片尺寸、功能块位置、PAD 与供电环，输出块级网表与面积估计。
+- Floorplan 决定芯片尺寸、功能块位置、PAD（焊盘，对外连接的金属开窗）与供电环，输出块级网表与面积估计。
 - Global Routing 决定每层金属的走向与大致路径，输出布线需求分配，尚未定线。
 - Detailed Routing 决定具体线宽、层分配与通孔位置，输出可制造的金属版图。
 
@@ -101,7 +101,7 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
 
 | 方法 | 核心思想 | 适用场景 | 代表 |
 | --- | --- | --- | --- |
-| 模拟退火 | 随机交换位置，按温度接受劣解 | 古典布局、FPGA（单元少、离散） | TimberWolf、VPR |
+| 模拟退火（simulated annealing） | 随机交换位置，按温度接受劣解 | 古典布局、FPGA（单元少、离散） | TimberWolf、VPR |
 | 二次规划 + 解析 spreading | 先解二次线长模型得到连续解，再用电场/密度力把单元推开 | 大规模标准单元，工业主流 | ePlace、RePlAce |
 | 力导向 | 把网当成弹簧，平衡弹力与斥力 | 中小规模、需要平滑收敛 | Kraftwerk 系 |
 | 非线性优化 | 直接对 HPWL 的平滑近似做 Nesterov 梯度下降 | 现代解析布局器内核 | 多数商用工具的 GPL 内核 |
@@ -110,7 +110,7 @@ $$\mathrm{overflow}(g)=\max\bigl(0,\;\mathrm{demand}(g)-\mathrm{capacity}(g)\big
 
 !!! note "参考项目：RustROAD 的布局，正好把表里前两行各占一段"
     [lab-emi/RustEDA](https://github.com/lab-emi/RustEDA) 的 RustROAD 是纯 Rust 的开源 ASIC 后端，它的布局分两段走：macro 先做多级数据流聚类，再跑模拟退火，代价是 $C=\mathrm{HPWL}+w_1\cdot\mathrm{halo}+w_2\cdot\mathrm{overlap}$——halo 是 macro 周围不许放标准单元的禁区，被 macro 横跨的行还要切断；标准单元则用 ePlace，把「密度均匀」写成静电场 $\min_q W(q)+\lambda\int(\rho-\rho_{\text{target}})^2$，力是 $F=-\nabla W-2\lambda(\rho-\rho_{\text{target}})$，收敛后再合法化到行与槽位（文档给的局部合法化时间是 30 µs 以内）。
-    有个细节值得和下面那张退火图对照：退火的随机性没有被消除，而是被固定成常量种子（SplitMix64），所以同一份网表加同一组参数给出逐 DBU 相同的结果——签核流程要可复现，随机种子就不能留成「运气」。它的几何全部是 i64 DBU，画布、行、坐标都没有浮点，这是同输入必同输出的另一半前提。文档给出的实测是：相比手工放置参考，HPWL 改善 2.0%~25.5%，$f_{\max}$ 提升 18.0%~19.9%。
+    有个细节值得和下面那张退火图对照：退火的随机性没有被消除，而是被固定成常量种子（SplitMix64），所以同一份网表加同一组参数给出逐 DBU 相同的结果——签核流程要可复现，随机种子就不能留成「运气」。它的几何全部是 i64 DBU（database unit，数据库最小长度单位，坐标用整数存），画布、行、坐标都没有浮点，这是同输入必同输出的另一半前提。文档给出的实测是：相比手工放置参考，HPWL 改善 2.0%~25.5%，$f_{\max}$ 提升 18.0%~19.9%。
 
 解析法给全局、退火给局部，这个分工在实现里就是三个阶段。
 
@@ -206,7 +206,7 @@ report_design_area
 
 - 布局 A 紧凑，$HPWL=2$，几乎零扩展，可以直接布通。
 - 布局 B 分散，$HPWL=4$，是 A 的两倍。
-- 布局 C 高密度打包，连线从一小块区域集中涌出（demand=12、capacity=4、拥塞比=3），要靠多轮协商把线推出，推不出就触发拆线重布。
+- 布局 C 高密度打包，连线从一小块区域集中涌出（$\text{demand}=12$、$\text{capacity}=4$、拥塞比 $3$），要靠多轮协商把线推出，推不出就触发拆线重布。
 - 最下面的半线长的度量是 $\text{HPWL}(e)=(\max x-\min x)+(\max y-\min y)$，它越大，启发值 $h$ 越大，开放集里要扩展的节点越多。
 
 <figure markdown>
@@ -232,7 +232,7 @@ report_design_area
   <figcaption markdown="1">后端不是一条直线：每一步的解都变成下一步的约束，任一指标不过就弹回上游。</figcaption>
 </figure>
 
-- 十步：综合与 DFT → Floorplan → Placement → CTS → Routing → PEX → STA → DRC/LVS → 功耗与 IR Drop → Sign-off。
+- 十步：综合与 DFT（design for test，可测性设计：插入扫描链等结构，让芯片能被测试）→ Floorplan → Placement → CTS → Routing → PEX（parasitic extraction，寄生提取：把版图几何换成 RC）→ STA → DRC/LVS → 功耗与 IR Drop（电流在电源网格电阻上的压降，会压低局部 $V_{DD}$ 使延迟变慢）→ Sign-off。
 - 反馈回路：拥塞严重回 Floorplan 加通道、skew 太大重建时钟树、IR Drop 超限加宽电源网络、时序不收敛回头调约束。
 - 三条根因：局部最优不等于全局最优、每一步都在用估算模型、指标互相拉扯（加缓冲修时序，功耗与面积随之上升）。
 

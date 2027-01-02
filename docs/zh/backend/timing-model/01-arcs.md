@@ -9,14 +9,14 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 
 ## 一条弧、一张表
 
-一条 cell arc 返回六个数字：rising 与 falling 各一组 max_delay、min_delay、slew。ASIC 侧这些数字来自 Liberty 的二维查找表——横轴是输入转换时间，纵轴是输出负载电容，交点处的延迟由厂家表征后填进去。
+一条 cell arc（单元时序弧，某个输入到某个输出之间的一条延迟关系）返回六个数字：rising 与 falling 各一组 max_delay、min_delay、slew（转换时间，边沿从低摆到高或从高摆到低所需的时间）。ASIC 侧这些数字来自 Liberty 的二维查找表——横轴是输入转换时间，纵轴是输出负载电容，交点处的延迟由厂家表征后填进去。
 
 <figure markdown>
   ![Liberty 二维查表与双线性插值](../../assets/figures/sta/timing-model-01-liberty-lut.webp)
   <figcaption markdown="1">每一格对应一对（输入转换时间，输出负载）。</figcaption>
 </figure>
 
-- 查表即 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$：一行一个 slew、一列一个 load。
+- 查表即 $\text{delay}=LUT[\text{input\_slew}][\text{output\_load}]$（LUT 即 look-up table，延迟查找表：把厂家表征好的延迟按 slew 与 load 存成二维表，查表加插值代替公式）：一行一个 slew、一列一个 load。
 - 落在格点之间时用双线性插值——沿一个方向插两次，再沿另一个方向插一次。
 
 - 底注两点：输入转换越慢、负载越大，延迟越大；用一条线性公式代替这张表，会系统性地低估慢路径。
@@ -31,7 +31,7 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 - **物理世界（OpenDB）**：`dbITerm` 是实例引脚，下面挂 `dbMTerm` / `dbMPin` 的几何形状，时序图看不到它们。
 - **`Network` 适配器**：用 `vertexIndex(Pin*)` 把物理引脚映射成顶点编号，再往上提供 `vertexIndex(Cell)` 与 `childIterator()`；换一种网表实现只要重写这个适配器。
 - **时序图**：`Vertex` 只有「pin 指针 + `paths[]` + `slews[]`」，`Edge` 只有「from / to + `TimingArcSet`」，`TimingArc` 只有 `from_rf` / `to_rf` / `sense`——都不含坐标。
-- **搜索与延迟**：前向 leveled BFS 传播到达时间；`findDelays` 按 `(scene, min/max)` 并行 BFS 查 Liberty / SPEF；`deratedDelay` 再按 Tag 的 `dcalc_ap` 读 `arcDelay`。
+- **搜索与延迟**：前向 leveled BFS 传播到达时间；`findDelays` 按 `(scene, min/max)` 并行 BFS 查 Liberty / SPEF（standard parasitic exchange format，布线后提取出的寄生 RC 文本格式）；`deratedDelay` 再按 Tag 的 `dcalc_ap` 读 `arcDelay`。
 - 所以延迟计算只查 Liberty 与 SPEF，不查物理几何——几何只在寄生提取阶段被压缩成 RC。
 
 ## 实测：这些数到底多大
@@ -58,7 +58,7 @@ description: "一条 cell arc 返回的六个数字从哪来、这些量级有�
 </figure>
 
 - 三段延迟依次是 $t_{\text{clk}\rightarrow q}$、$t_1$、$t_2$，再叠上终点寄存器的 setup 时间，就是这条路径的周期下界。
-- x1、x2 是别的扇入，不影响这条路径的延迟，但每多一级门就多一段 $t$——这正是 AOCV 按逻辑深度打折的物理来源。
+- x1、x2 是别的扇入，不影响这条路径的延迟，但每多一级门就多一段 $t$——这正是 AOCV（advanced OCV，按逻辑深度与物理距离缩放悲观系数的片上变异模型）按逻辑深度打折的物理来源。
 
 <figure markdown>
   ![时序在网表上逐事件传播：t0 输入跳变、t1 n1 翻转、t2 n2 翻转](../../assets/figures/sta/sta-02-event-propagation.webp)

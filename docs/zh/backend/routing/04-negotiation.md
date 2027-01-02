@@ -37,7 +37,7 @@ description: "用价格代替禁令的协商拥塞、拆线与抢占的时机、
 </figure>
 
 - 初始化 $h(n)=0$、$p(n)=1$、$\text{usage}(n)=0$。
-- 对每根网线跑 A\*，代价 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$；统计 $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$。
+- 对每根网线跑 A\*（A-star，带启发式的最短路搜索），代价 $\text{cost}(n)=(b(n)+h(n))\cdot p(n)$；统计 $\text{over}(n)=\max(0,\text{usage}(n)-\text{cap}(n))$。
 - 全部归零即布线成功，否则更新历史与当前代价 $h(n)\leftarrow h(n)+\mu\cdot\text{over}(n)$、$p(n)=1+\gamma\cdot\text{over}(n)$ 后进入下一轮，直到收敛或达到迭代上限。
 - 底部把四个符号的口径固定下来：$b$ 基础代价、$h$ 历史拥塞、$p$ 当前惩罚、$u$ 使用量、$c$ 容量。
 
@@ -79,7 +79,7 @@ description: "用价格代替禁令的协商拥塞、拆线与抢占的时机、
   <figcaption markdown="1">单根网线的完整搜索过程：A\* 找路，找不到就拆线重布。</figcaption>
 </figure>
 
-- 待布网线先由多引脚折成 Steiner 树拓扑，再对每条树边跑 A\*：$f(n)=g(n)+h(n)$，$h(n)$ 取曼哈顿距离作为下界。
+- 待布网线先由多引脚折成 Steiner 树（Steiner tree，允许在引脚之外插入分支点、使总线长最短的连线树）拓扑，再对每条树边跑 A\*：$f(n)=g(n)+h(n)$，$h(n)$ 取曼哈顿距离作为下界。
 - 找到路径就 $\text{usage}(n)$ 加一并继续；找不到就启动拆线重布——拆掉阻挡它的非关键网线，把它们放回搜索队列，重试次数受 $N_{\text{cap}}$ 限制。
 - 左下角的 Gridless 扩展说明无网格布线时还要给候选拐点加间距光晕项 $\text{cost}(n)=\text{cost}_{\text{base}}(n)+\lambda_{\text{halo}}\cdot\text{overlap}(\text{halo}_n)$。
 
@@ -92,7 +92,7 @@ description: "用价格代替禁令的协商拥塞、拆线与抢占的时机、
   <figcaption markdown="1">Steiner 树与 A\* 的两层分工：左侧管拓扑骨架，右侧管具体走线。</figcaption>
 </figure>
 
-- 左侧 Steiner 树管拓扑骨架：输入是所有引脚坐标，输出是一棵树与若干树边，度量是曼哈顿距离 / HPWL。
+- 左侧 Steiner 树管拓扑骨架：输入是所有引脚坐标，输出是一棵树与若干树边，度量是曼哈顿距离 / HPWL（half-perimeter wirelength，圈住所有引脚的最小矩形周长的一半，用作线长下界）。
 - 右侧 A\* 管具体走线：输入是一条树边的两个端点、资源图与代价函数，输出是这条边的实际路径，度量是容量、拥塞、延时、光晕。
 - 两个「只用一种不行」的理由写得很清楚：只用 A\* 要跑 $O(n^2)$ 次两两搜索、彼此不协调、容易重复占用资源；只用 Steiner 树是在理想几何空间里算，不知道容量与拥塞，只能说应该连、不能说能连。
 - 底注：树边是两者的接口。
@@ -138,7 +138,7 @@ description: "用价格代替禁令的协商拥塞、拆线与抢占的时机、
 
 ## 控制器与工作者：闭环怎么转
 
-协商、拆线、A\* 都是局部机制，真正把它们串起来的是一条反馈闭环：DRV 的数量与类型决定下一轮怎么跑。
+协商、拆线、A\* 都是局部机制，真正把它们串起来的是一条反馈闭环：DRV（design rule violation，布线后仍留在版图上的几何违例）的数量与类型决定下一轮怎么跑。
 
 <figure markdown>
   ![控制器-工作者与状态机反馈闭环](../../assets/figures/routing/tritonroute-02-feedback-loop.webp)

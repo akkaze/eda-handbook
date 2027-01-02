@@ -25,12 +25,12 @@ Two things make it hard. First, it is combinatorial — once path selection is f
 
 - The red loop is rip-up and reroute: violating nets are torn out and redone until convergence.
 
-- **Global routing**: dice the core into gcells and decide only which gcells each net crosses and through which edge. Exact coordinates are unknown, but usage and capacity per cell can be computed, which is what makes congestion control possible. This step decides whether detailed routing has a solution at all.
+- **Global routing**: dice the core into gcells (grid cells: the coarse tiles in which capacity and congestion are counted) and decide only which gcells each net crosses and through which edge. Exact coordinates are unknown, but usage and capacity per cell can be computed (the tracks already taken versus the tracks the cell can hold), which is what makes congestion control possible. This step decides whether detailed routing has a solution at all.
 - **Detailed routing**: place concrete coordinates on each layer's track grid, handling spacing, vias, inter-layer alignment, and every DRC rule. This is the step that actually draws metal.
 
 $$\mathrm{usage}(g)\le \mathrm{capacity}(g)\quad \forall g \in \text{gcells}$$
 
-Global routing satisfies this as far as it can; cells it cannot satisfy are overflow, reported as hotspots.
+Global routing satisfies this as far as it can; cells it cannot satisfy are overflow (demand above capacity, where detailed routing is likely to fail), reported as hotspots.
 
 Routing really runs five steps, and global and detailed are only two adjacent ones.
 
@@ -39,7 +39,7 @@ Routing really runs five steps, and global and detailed are only two adjacent on
   <figcaption markdown="1">Five steps</figcaption>
 </figure>
 
-- preparation (read the DEF, process files, and timing constraints; build the grid and resource graph) → global routing (plan the rough path on the grid) → detailed routing (assign concrete tracks and vias) → spacing and short repair (local detours or layer changes) → post-route optimization (compress wirelength, fix timing).
+- preparation (read the DEF, the design exchange format that records cell positions and routing geometry, plus process files and timing constraints; build the grid and resource graph) → global routing (plan the rough path on the grid) → detailed routing (assign concrete tracks and vias) → spacing and short repair (local detours or layer changes) → post-route optimization (compress wirelength, fix timing).
 
 - The line underneath is the point: adjacent steps loop back into each other, so this is not a one-way pipeline.
 
@@ -86,9 +86,8 @@ A net is the protagonist of the whole routing problem, so its accounting is wort
   <figcaption markdown="1">A net is the electrical connection shared by one driver and all of its loads.</figcaption>
 </figure>
 
-- In the example, A drives B and C, which counts as one net (net1, fanout=2)
-- D drives a flip-flop, another net (net2)
-- the segment crossing a module boundary is net3.
+- In the example, A drives B and C, which counts as one net (net1, $\text{fanout}=2$)
+- D drives a flip-flop, another net (net2); the segment crossing a module boundary is net3.
 - The footnote states the convention: nets are counted from connection relationships, not pin counts, so several loads on one signal remain one net.
 
 <figure markdown>
@@ -96,7 +95,7 @@ A net is the protagonist of the whole routing problem, so its accounting is wort
   <figcaption markdown="1">Nets are counted as $\text{N\_net}=\text{total pins}-\text{repeated driver count}$; the example has 4 pins and 3 connection relationships, hence 3 nets.</figcaption>
 </figure>
 
-- The fanout histogram on the right (values illustrative, not measured) shows that most nets drive only one or two loads and the average fanout is small, while the few high-fanout nets are exactly the ones that need Steiner trees and negotiated congestion to allocate resources.
+- The fanout histogram on the right (values illustrative, not measured) shows that most nets drive only one or two loads and the average fanout is small, while the few high-fanout nets are exactly the ones that need Steiner trees (a shortest connection tree that may add branch points beyond the pins) and negotiated congestion to allocate resources.
 
 <figure markdown>
   ![The routing region: layers, tracks, and vias](../../assets/figures/routing/route-layers-01-track-via.webp)
@@ -118,7 +117,7 @@ Design rules are far more than "wires may not be close". A router handles at lea
 - **Notch and end-of-line**: small notches in one shape and wire-end-to-wire-end distances each have their own thresholds;
 - **Via rules (enclosure and cut spacing)**: metal must extend a margin around a via, and vias need spacing from each other.
 
-These rules are tabulated in the layered definitions of the tech LEF. Every segment laid down is checked against those tables, which is why detailed routing is two to three orders of magnitude slower than global routing.
+These rules are tabulated in the layered definitions of the tech LEF (library exchange format: the abstract description of the process and the cells, including per-layer rules and obstructions). Every segment laid down is checked against those tables, which is why detailed routing is two to three orders of magnitude slower than global routing.
 
 ## The arithmetic of capacity
 
@@ -126,7 +125,7 @@ A gcell's routing capacity is not arbitrary; it follows from how many tracks the
 
 $$\mathrm{capacity}(g)\approx\sum_{l\in \text{layers}} \mathrm{usable\_tracks}(g,l)$$
 
-"Usable" excludes what the power grid (PDN), macro obstructions (OBS), and existing wires have taken. The thicker the PDN, the less capacity for signal — one more reason the PDN is fixed at floorplan time.
+"Usable" excludes what the power grid (PDN, power distribution network: the metal grid that delivers supply), macro obstructions (OBS, obstruction: areas inside a macro where no routing is allowed), and existing wires have taken. The thicker the PDN, the less capacity for signal — one more reason the PDN is fixed at floorplan time.
 
 ## The physical structure a real router sees
 

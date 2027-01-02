@@ -21,18 +21,18 @@ An FPGA (field-programmable gate array) can be described in one sentence: **a pi
 | Lookup table (LUT) | 4-input or 6-input, physically a small SRAM | Any combinational function, replacing AND/OR/NOT gates |
 | Flip-flop (FF) | D flip-flop, usually next to a LUT | Sequential element, forms registers |
 | Carry chain | Dedicated fast carry path between blocks | Accelerates adders, counters, comparators |
-| Block RAM (BRAM) | Dual-port SRAM, a few kbit per block | Buffers, FIFOs, large lookup tables |
+| Block RAM (BRAM) | Dual-port SRAM, a few kbit per block | Buffers, FIFOs (first-in first-out queues), large lookup tables |
 | DSP block | Multiplier plus accumulator | Filtering, matrix arithmetic |
 | I/O block | Bidirectional pin, several level standards | Interface to the board and external parts |
 | Configurable interconnect | Segmented wires plus switch boxes | Connects all of the above as needed |
 
-A LUT and a flip-flop are usually built as a pair called a **logic cell (LC)**: a 4-input LUT followed by an optional D flip-flop. On an iCE40 HX8K that means 7680 logic cells, 32 BRAM blocks, and a few PLLs — the whole device. Take the exact numbers from the datasheet; the package only changes the pin count.
+A LUT and a flip-flop are usually built as a pair called a **logic cell (LC)**: a 4-input LUT followed by an optional D flip-flop. On an iCE40 (Lattice's low-power FPGA family) HX8K that means 7680 logic cells, 32 BRAM blocks, and a few PLLs (phase-locked loops, which multiply or divide a clock) — the whole device. Take the exact numbers from the datasheet; the package only changes the pin count.
 
 What really separates an FPGA from an ASIC is the **interconnect**. ASIC wiring is fixed metal; in an FPGA every crossing point holds a pass transistor or an SRAM cell, conducting when its configuration bit is 1 and open when it is 0. "Programming the FPGA" really means writing a configuration table into hundreds of thousands of those switches.
 
 ### What is inside one tile
 
-An FPGA die is not one uniform block; it is cut into regular rectangles called **tiles**. What a tile contains depends on its type — CLB, IO, BRAM, DSP are different kinds of room. reticle reduces the hierarchy to four nouns: BEL (basic logic element), Tile (container), Pip (programmable interconnect point), and RTBS (bitstream container).
+An FPGA die is not one uniform block; it is cut into regular rectangles called **tiles**. What a tile contains depends on its type — CLB (configurable logic block), IO, BRAM, DSP are different kinds of room. reticle reduces the hierarchy to four nouns: BEL (basic logic element, a slot in a tile that holds one primitive), Tile (container), Pip (programmable interconnect point), and RTBS (bitstream container).
 
 <figure markdown>
   ![Four nouns: BEL, Tile, Pip, RTBS](../../assets/figures/reticle/reticle-03-four-nouns.webp)
@@ -56,7 +56,7 @@ Drawn as a circuit, those four nouns look like this:
 </figure>
 
 - `track_B/C/D` feed the LUT's other three inputs directly, and `clk` arrives on its dedicated network.
-- LUT plus DFF is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.
+- LUT plus DFF (D flip-flop) is one BEL; the two PIPs define what this tile can route, and their state is exactly the handful of bits your bitstream stores.
 
 Those layers map onto the flow: synthesis decides the logic in a BEL, placement decides which tile and position it occupies, routing decides Pip connections, and bitstream generation merely translates the result into configuration bits.
 
@@ -112,10 +112,10 @@ The output of place and route is not a layout but a **bitstream**: a file in the
 - `.asc` is the text form, one line per group of configuration bits, readable by humans;
 - `.bin` / `.bit` is the packed binary that a programmer writes into the chip.
 
-An open-source FPGA flow only works if that format is known. The iCE40 family is the most mature open-source target precisely because Project IceStorm reverse-engineered its bitstream experimentally and published the result as a database; the ECP5 equivalent is Project Trellis. Without that reverse engineering, Yosys and nextpnr could compute the perfect design and still not know which bit to set to 1.
+An open-source FPGA flow only works if that format is known. The iCE40 family is the most mature open-source target precisely because Project IceStorm reverse-engineered its bitstream experimentally and published the result as a database; the ECP5 (Lattice's mid-range FPGA family) equivalent is Project Trellis. Without that reverse engineering, Yosys (an open-source HDL synthesizer) and nextpnr (an open-source FPGA placer and router) could compute the perfect design and still not know which bit to set to 1.
 
 !!! note "Why open source is harder for FPGAs than for ASICs"
-    ASIC intermediate formats — netlist, DEF, GDS — are public standards that any vendor's tool can read. An FPGA bitstream is a private binary convention with no documentation. So the first step of an open-source FPGA flow is not writing an algorithm but guessing a format, which is why support concentrates on a few families that have been reverse-engineered cleanly.
+    ASIC intermediate formats — netlist, DEF (design exchange format, the physical database after place and route), GDS (layout geometry) — are public standards that any vendor's tool can read. An FPGA bitstream is a private binary convention with no documentation. So the first step of an open-source FPGA flow is not writing an algorithm but guessing a format, which is why support concentrates on a few families that have been reverse-engineered cleanly.
 
 ## ASIC versus FPGA
 

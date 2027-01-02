@@ -5,7 +5,7 @@ description: 用 OpenSTA 读实验一的网表，把 arrival、required 与 slac
 
 # 实验二：看时序、修违例
 
-实验一结束时你手上有一份网表和一块版图，但没有任何数字说明它“能跑多快”。这个实验补上这一课：用 OpenSTA 做门级静态时序分析（static timing analysis，STA），把报告里每一行对回时序路径图上的量，然后故意制造一个违例，再亲手把它修掉。
+实验一结束时你手上有一份网表和一块版图，但没有任何数字说明它“能跑多快”。这个实验补上这一课：用 OpenSTA（开源静态时序分析器）做门级静态时序分析（static timing analysis，STA），把报告里每一行对回时序路径图上的量，然后故意制造一个违例，再亲手把它修掉。
 
 <figure markdown>
   ![时序路径](../assets/figures/fig-sta-path.svg)
@@ -23,7 +23,7 @@ ls netlist.v constraints.sdc   # 期望：两个文件都在
 find . -name '*.spef' -o -name '*.sdf' | head
 ```
 
-**没有实验一的产物怎么办？** 门级 STA 只需要三样东西：门级网表、Liberty 库、SDC 约束。网表用一条 Yosys 命令就能重新生成（见实验一第 3 步），因此下面这份脚本在任何时候都能独立运行。唯一的差别是**没有 SPEF 时线延迟按 0 计算**，结果偏乐观——真实芯片里线上要花掉相当一部分延迟。
+**没有实验一的产物怎么办？** 门级 STA 只需要三样东西：门级网表、Liberty（单元时序与功耗库）、SDC 约束。网表用一条 Yosys 命令就能重新生成（见实验一第 3 步），因此下面这份脚本在任何时候都能独立运行。唯一的差别是**没有 SPEF（standard parasitic exchange format，寄生 RC 文件）时线延迟按 0 计算**，结果偏乐观——真实芯片里线上要花掉相当一部分延迟。
 
 ## 二、约束文件
 

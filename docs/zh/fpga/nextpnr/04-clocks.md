@@ -23,7 +23,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
   <figcaption markdown="1">四种原语的区别在覆盖范围与使能方式</figcaption>
 </figure>
 
-- BUFG 是全局时钟缓冲器，驱动整个器件、路径对称、偏斜最小，但数量有限；BUFR 只覆盖所在 Bank 或相邻区域，比 BUFG 省资源；BUFCE 在缓冲器上加了使能端，可动态开关时钟、让下级触发器停止翻转；IOB 位于引脚边界，把内部逻辑接到器件引脚。
+- BUFG 是全局时钟缓冲器，驱动整个器件、路径对称、偏斜最小，但数量有限；BUFR（regional clock buffer，区域时钟缓冲器）只覆盖所在 Bank 或相邻区域，比 BUFG 省资源；BUFCE 在缓冲器上加了使能端，可动态开关时钟、让下级触发器停止翻转；IOB 位于引脚边界，把内部逻辑接到器件引脚。
 
 有了 BUFCE 这类原语，FPGA 上的「门控」就不该拿查找表搭：用 LUT 与门切时钟会引入不可预测的延迟与毛刺，还会把一条时钟变成大量局部时钟网络。
 
@@ -32,7 +32,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
   <figcaption markdown="1">左边是不推荐的做法——用 LUT 做与门切时钟；右边是推荐做法——把 CE 接进 BUFGCE，再由它驱动下游触发器。</figcaption>
 </figure>
 
-- 中间三步是工具链的分工：综合阶段识别互斥的使能逻辑并插入时钟使能，布局布线阶段把 BUFGCE 放到全局时钟网络上，静态时序分析把 CE 端口当作时钟路径的一部分检查。
+- 中间三步是工具链的分工：综合阶段识别互斥的使能逻辑并插入时钟使能，布局布线阶段把 BUFGCE（带使能端的全局时钟缓冲器）放到全局时钟网络上，静态时序分析把 CE 端口当作时钟路径的一部分检查。
 - 检查项：使能信号必须满足建立保持要求，同一时钟域尽量共用一个门控点，不要用普通信号驱动多个门控单元形成时钟树。
 
 缓冲不只出现在时钟上。布线阶段 nextpnr 会自己插：
@@ -60,7 +60,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
   <figcaption markdown="1">工具只从已有原语库里挑，不新造缓冲器。</figcaption>
 </figure>
 
-- BUFG、BUFHCE、BUFCE、IOB、BUFR 都是器件固有资源，数量固定。
+- BUFG、BUFHCE（水平方向的时钟缓冲器）、BUFCE、IOB、BUFR 都是器件固有资源，数量固定。
 - 工具做的事是按驱动范围选一个、放到物理上合适的位置，而不是在任意逻辑路径上加通用缓冲器。
 
 所以读日志时不必去找「谁插了这个 buffer」：`--freq` 不达标之后冒出来的那些缓冲器是工具自己加的。想干预通常改约束或换器件，手工例化原语只留给特殊目的。
@@ -74,7 +74,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
   <figcaption markdown="1">五个步骤串起来</figcaption>
 </figure>
 
-- 先做扇出分析，再按阈值决定插不插缓冲器（下一张图展开），然后做资源检查（$\text{used\_bufg}<\text{available\_bufg}$），通过后由布线器把这些缓冲器引导到全局时钟网络（`RouteOptions::network=GlobalClock`），最后 STA 以 propagated 模式计算真实时钟延迟，而不是假设时钟瞬时到达。
+- 先做扇出分析，再按阈值决定插不插缓冲器（下一张图展开），然后做资源检查（$\text{used\_bufg}<\text{available\_bufg}$），通过后由布线器把这些缓冲器引导到全局时钟网络（`RouteOptions::network=GlobalClock`），最后 STA（static timing analysis，静态时序分析）以 propagated 模式计算真实时钟延迟，而不是假设时钟瞬时到达。
 
 <figure markdown>
   ![扇出分析：按时钟引脚计数](../../assets/figures/fpga-clock/fpga-clock-11-fanout-analysis.webp)
@@ -94,7 +94,7 @@ iCE40 HX8K 有 7680 个逻辑单元、32 块 4 kbit BRAM，以及若干 PLL。�
 
 ## MMCM 与时钟域
 
-时钟还可能是 MMCM/PLL 产生的，这时路径比普通时钟多几段。
+时钟还可能是 MMCM（mixed-mode clock manager，片上的时钟倍频与移相硬核）/PLL 产生的，这时路径比普通时钟多几段。
 
 <figure markdown>
   ![MMCM/PLL 时钟路径全景](../../assets/figures/fpga-clock/fpga-clock-13-mmcm-path.webp)

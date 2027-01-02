@@ -9,10 +9,10 @@ How a tool actually finds paths: the algorithm family, the failures between the 
 
 ## Algorithms: from maze to negotiation
 
-1. **Maze routing / A\***: treat the routing grid as a graph whose edge weights combine distance and congestion cost, then run A\*. It always finds a solution if one exists, but serves one net at a time and is slow, so it is mainly a repair tool.
+1. **Maze routing / A\***: treat the routing grid as a graph whose edge weights combine distance and congestion cost, then run A\* (A-star: best-first shortest-path search, ordered by a heuristic estimate of the remaining distance). It always finds a solution if one exists, but serves one net at a time and is slow, so it is mainly a repair tool.
 2. **Pattern routing**: pre-enumerate a handful of shapes (L, Z, …) and pick the cheapest. Very fast, solves most nets, and is the workhorse of detailed routing.
 3. **Rip-up and reroute**: when a net fails or violates a rule, tear out the affected nets and redo them. The key is the ordering and the cost function — naive versions oscillate forever.
-4. **Negotiation-based congestion removal**: the idea behind PathFinder. The first iteration lets every net go wherever it likes, overuse included, then raises the cost of overused edges each round so nets yield on their own:
+4. **Negotiation-based congestion removal**: the idea behind PathFinder (the classic negotiated-congestion router, which re-prices congested resources round by round). The first iteration lets every net go wherever it likes, overuse included, then raises the cost of overused edges each round so nets yield on their own:
 
 $$c(e)=\bigl(b(e)+h(e)\bigr)\cdot p(e)$$
 
@@ -31,7 +31,7 @@ Every algorithm above eventually scores candidate edges. TritonRoute gives each 
   <figcaption markdown="1">Metal tracks are discretized into 3D grid nodes, and edge cost is $=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$.</figcaption>
 </figure>
 
-- **Grid**: a GCell spans 15×15 M1 track pitches; a wire crossing a gcell boundary costs 2 boundary pins, and one track demand costs 1 boundary pin.
+- **Grid**: a GCell (grid cell: the coarse tile routing resources are counted in) spans 15×15 M1 track pitches; a wire crossing a gcell boundary costs 2 boundary pins, and one track demand costs 1 boundary pin.
 - **Nodes**: `FlexGridGraph` is a 3D grid with nodes `(xIdx, yIdx, zIdx)` — x / y are track indices and z is the metal layer; planar edges are E/W/N/S, via edges are U/D.
 - **Cost**: $\text{edgeCost}=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$. `DRCCost` bloats existing metal shapes by min-spacing and intersects them with the track grid, `ShapeCost` prevents overlap with already-routed metal, and `MarkerCost` steers the search away from historical violation markers.
 - **Pin access**: a physical pin must first land on the grid — `dbMPin` supplies the geometry, `frAccessPoint` supplies "coordinate + metal layer + allowed directions W/E/N/S/U/D", and `FlexGCWorker` then verifies a 2× width planar extension and via `enclosure`; the access-point combination is chosen by dynamic programming to minimize pin violations.

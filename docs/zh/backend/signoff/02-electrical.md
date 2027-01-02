@@ -7,14 +7,14 @@ description: "RCX 出 SPEF、MCMM 签核 STA、信号完整性、功耗、静态
 
 签核不接受「流程内对象」，只接受文件。四项输入缺一或版本不配套，报告都不可信——用 `tt` 的 `.lib` 去解释 `ss` 的 SPEF，得到的 slack 毫无意义。
 
-- 版图：`write_gds` 或 `def2gds` 把 DEF 里的单元坐标与布线结果展开成完整 GDS；
+- 版图：`write_gds` 或 `def2gds` 把 DEF（design exchange format，记录单元坐标与布线结果的几何数据库）里的单元坐标与布线结果展开成完整 GDS；
 - 网表：布线后的门级网表（可以带延迟信息，但 LVS 只用拓扑与器件参数）；
-- 寄生：RCX 输出的 SPEF；
-- 约束与库：SDC 与对应 corner 的 `.lib`。
+- 寄生：RCX 输出的 SPEF（standard parasitic exchange format，寄生参数的标准文本格式）；
+- 约束与库：SDC（时序约束文件）与对应 corner 的 `.lib`。
 
 ## 1 寄生提取 RCX / PEX
 
-从版图几何算出每根网的 R 与 C，写成标准格式 SPEF。工具是 StarRC、Quantus、Calibre xACT、OpenRCX 一类，按 RC corner 出多份——Cworst、Cbest、RCworst、RCbest、Typical——供 STA 逐角反标。提取是整条电学签核链条的第一环：它错了，后面每一项都错。原理与精度分层见 [3.6 寄生提取（PEX）](../17-pex.md)。
+从版图几何算出每根网的 R 与 C，写成标准格式 SPEF。工具是 StarRC、Quantus、Calibre xACT、OpenRCX 一类，按 RC corner（RC 角：电阻与电容各自的工艺涨落组合）出多份——Cworst、Cbest、RCworst、RCbest、Typical——供 STA 逐角反标。提取是整条电学签核链条的第一环：它错了，后面每一项都错。原理与精度分层见 [3.6 寄生提取（PEX）](../17-pex.md)。
 
 <figure markdown>
   ![寄生提取：从版图几何到 SPEF](../../assets/figures/signoff/signoff-13-rcx-chain.webp)
@@ -25,7 +25,7 @@ description: "RCX 出 SPEF、MCMM 签核 STA、信号完整性、功耗、静态
 
 1. **提取精度**：流程内常用估算公式（按面积/周长折算），签核用场求解器或更细的 RC 表；
 2. **corner 覆盖**：签核要跑全部工艺角与温度电压组合，流程内往往只跑一两个；
-3. **OCV 设置**：signoff 的 derate、AOCV/POCV 表更保守，也可能更精细，两边数字不可直接比较。
+3. **OCV（on-chip variation，片上偏差）设置**：signoff 的 derate（人为加在延迟上的悲观系数）、AOCV/POCV 表更保守，也可能更精细，两边数字不可直接比较。
 
 因此「流程内 slack 为 +0.05 ns」并不代表签核也过，通常要留出余量。
 
@@ -38,7 +38,7 @@ description: "RCX 出 SPEF、MCMM 签核 STA、信号完整性、功耗、静态
 | setup | 慢角 SS、低压、高温 | 单元与线都变慢，data path 变长，周期不变 |
 | hold | 快角 FF、高压、低温 | 数据来得太快，抢在时钟沿之后仍在变化 |
 
-判据分两类：时序看 WNS / TNS（两个都为 0 才算干净），电气规则看 max transition、max capacitance、max fanout 三类 DRV 是否越限。片上偏差的 derate 怎么加、加多少，见 [3.7 OCV：片上变异](../18-ocv.md)。
+判据分两类：时序看 WNS / TNS（worst negative slack 与 total negative slack，最差的一条与全部负 slack 之和，都为 0 才算干净），电气规则看 max transition、max capacitance、max fanout 三类 DRV 是否越限。片上偏差的 derate 怎么加、加多少，见 [3.7 OCV：片上变异](../18-ocv.md)。
 
 ## 3 信号完整性 SI
 
@@ -46,7 +46,7 @@ description: "RCX 出 SPEF、MCMM 签核 STA、信号完整性、功耗、静态
 
 ## 4 功耗
 
-工具是 PrimePower、Joules 一类，输入是网表加 VCD/SAIF 活动率，输出三项分开报：internal（短路与充放电）、switching（连线电容翻转）、leakage（静态漏电）。三项分别对预算，任何一项超了，封装与散热选型就不成立。
+工具是 PrimePower、Joules 一类，输入是网表加 VCD/SAIF（记录信号翻转的波形与活动率文件），输出三项分开报：internal（短路与充放电）、switching（连线电容翻转）、leakage（静态漏电）。三项分别对预算，任何一项超了，封装与散热选型就不成立。
 
 ## 5 静态与动态 IR Drop
 
@@ -67,7 +67,7 @@ $W$ 是线宽、$T$ 是金属厚度，$J_{\max}$ 随温度与电流占空比下�
 
 ## ECO：红项的唯一出路
 
-任何一项红，都不是「记一笔继续走」，而是回到设计里改：插 buffer、加电源 strap、加 decap、加宽金属（metal widening），改完重新提取寄生、重跑 STA 与功耗/IR/EM，直到全绿。
+任何一项红，都不是「记一笔继续走」，而是回到设计里改（ECO，engineering change order，工程变更单）：插 buffer、加电源 strap（横跨网格的宽电源条）、加 decap、加宽金属（metal widening），改完重新提取寄生、重跑 STA 与功耗/IR/EM，直到全绿。
 
 <figure markdown>
   ![插缓冲器隔离负载](../../assets/figures/signoff/signoff-02-buffer-eco.webp)

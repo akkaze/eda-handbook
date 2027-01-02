@@ -83,7 +83,7 @@ description: "模型缺失如何让频率变成假的、两种时钟模式与沿
 
 - UnitModel 令 $\text{cell arc delay} = 1$、$\text{net arc delay} = 0$，手算可验证但不反映真实器件，用于单元测试或无工艺库时的默认。
 - LibertyModel 读 `.lib` 二维查找表（轴为输入转换时间与输出负载），双线性插值得到延迟与输出 slew，是 ASIC 路径。
-- FpgaModel 按原语索引 SB_LUT4、TRELLIS_FF、MUXF7/MUXF8、BRAM，表外原语回退 UnitModel，占位符中的数字只是占位，不是表征数据。
+- FpgaModel 面向 FPGA（field-programmable gate array，现场可编程门阵列），按原语（primitive，器件里预先做好的固定硬件单元）索引 SB_LUT4、TRELLIS_FF、MUXF7/MUXF8、BRAM，表外原语回退 UnitModel，占位符中的数字只是占位，不是表征数据。
 - 越往下越贴近真实硅片，也越依赖工艺数据。
 
 回到本章开头那句话：延迟是查出来的。查谁、查什么形状的表、查不到时退化成什么，由模型决定；而模型的可信度，就是频率的可信度。

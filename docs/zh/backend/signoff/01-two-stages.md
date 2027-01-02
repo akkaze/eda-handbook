@@ -26,8 +26,8 @@ description: "签核是电学与物理两段准入检查：为什么流程内「
 
 | 阶段 | 何时跑 | 输入 | 回答的问题 | 红项的处理 |
 | --- | --- | --- | --- | --- |
-| Signoff Prep（电学） | 详细布线 + metal fill 之后 | SPEF + Liberty + SDC + 门级网表 | 时序、功耗、供电在真实模型下是否成立 | 改网表或改布线，然后重新提取、重跑 STA |
-| Physical Signoff（物理） | GDSII 导出之后 | GDSII + Foundry 完整 rule deck | 这些几何与连接能不能被制造出来 | 改版图（fill、diode、间距、stub），重跑 DRC/LVS 再导出 |
+| Signoff Prep（电学） | 详细布线 + metal fill 之后 | SPEF（standard parasitic exchange format，寄生参数的标准文本格式）+ Liberty（单元时序功耗模型）+ SDC（时序约束文件）+ 门级网表 | 时序、功耗、供电在真实模型下是否成立 | 改网表或改布线，然后重新提取、重跑 STA |
+| Physical Signoff（物理） | GDSII 导出之后 | GDSII + Foundry 完整 rule deck | 这些几何与连接能不能被制造出来 | 改版图（fill、diode、间距、stub 一类悬空短线），重跑 DRC/LVS 再导出 |
 
 ## 为什么流程内「0 违例」不算数
 
@@ -59,7 +59,7 @@ corner 是工艺/电压/温度的组合，mode 是功能模式（正常、测试
 
 签核的第一件事不是跑检查，而是把版图「定稿」：
 
-1. **Fill Cell / Decap 插入**：空白区域塞满填充单元与去耦电容，让 well 与电源轨在整片上有连续路径，让 CMP 的金属密度在各处均匀。这一步做完，几何就冻结了——之后再改功能，前面所有步骤都要跟着重来。
+1. **Fill Cell / Decap（decoupling capacitor，去耦电容，就近供电荷压住电源纹波）插入**：空白区域塞满填充单元与去耦电容，让 well 与电源轨在整片上有连续路径，让 CMP（chemical mechanical polishing，化学机械抛光，金属密度不均会磨得厚薄不一）的金属密度在各处均匀。这一步做完，几何就冻结了——之后再改功能，前面所有步骤都要跟着重来。
 2. **metal fill 会改变电容**：填充图形与信号线之间有耦合，填完之后寄生会变，所以提取必须放在 fill 之后。
 
 顺序搞反（先提取、后填 fill）是新手流程里最常见的一处系统性错误：报告会很好看，但它们描述的是另一份版图。
@@ -81,7 +81,7 @@ corner 是工艺/电压/温度的组合，mode 是功能模式（正常、测试
   <figcaption markdown="1">四个阶段串起来才叫签核：几何冻结 → 寄生提取 → 电学检查 → 物理检查 → 人工复核，中间由 ECO 闭环兜住红项。</figcaption>
 </figure>
 
-- 提取链：布线完成 → Fill / Decap（几何冻结）→ RCX / PEX 出 SPEF → 签核 STA（MCMM）→ SI → 功耗 → IR Drop → EM。
+- 提取链：布线完成 → Fill / Decap（几何冻结）→ RCX / PEX（parasitic extraction，寄生提取）出 SPEF → 签核 STA（MCMM）→ SI → 功耗 → IR Drop → EM。
 - 任一项红就进 ECO（buffer / strap / decap / 加宽），改完回到提取，重新出 SPEF 再跑一遍。
 - 电学全绿才进物理侧：GDSII 流出 → XOR → 天线 → DRC → LVS → ERC / PERC → LEC → DFM / Yield。
 - 最后一关是人工复核（Tapeout Checklist），过了才送厂。

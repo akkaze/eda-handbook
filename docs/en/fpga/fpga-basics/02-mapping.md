@@ -9,7 +9,7 @@ After mapping to LUTs the remaining questions are all "how fast, and at what pri
 
 ## From RTL to LUTs: three stages
 
-FPGA synthesis shares its front half with ASIC synthesis and only changes the destination. Yosys's `synth_ice40` does roughly three things:
+FPGA synthesis shares its front half with ASIC synthesis and only changes the destination. Yosys's `synth_ice40` (Yosys is an open-source HDL synthesizer) does roughly three things:
 
 1. **Generic synthesis**: `proc` / `opt` / `fsm` / `memory` turn RTL into a technology-independent gate-level netlist, still made of generic cells such as `$_AND_` and `$_DFF_P_`.
 2. **Technology mapping**: it calls `abc -lut 4` to cover the gate network with 4-input lookup tables. The point is not "replace gates with LUTs" but **redrawing the logic boundaries** — the same function can be cut into differently shaped LUT trees, and abc picks one with fewer levels and fewer wires.
@@ -25,7 +25,7 @@ These destinations are not one road but four branches: combinational logic lands
 - `$add` → `techmap` to gates → `abc -lut 4` → LUT4 × N plus CARRY4 chains.
 - `$dff` → `techmap` to `$_DFF_` → `abc -dff` → FDRE / FDCE, packable into the same CLB.
 - `$mem_v2` (say 256×8) → `memory_collect` → a "words / width / efficiency (`min_efficiency=80%`)" rule: a hit becomes BRAM36 / BRAM18, a miss falls back to `memory_map` as a register array plus LUTs.
-- `$mul` (say 16×16) → `alumacc` → `$macc_v2` → rules on width / pipelining / sign → DSP48E1; anything that fails falls back to logic.
+- `$mul` (say 16×16) → `alumacc` → `$macc_v2` → rules on width / pipelining / sign → DSP48E1 (a DSP block: digital signal processing, a multiplier plus accumulator); anything that fails falls back to logic.
 - The physical targets are CLBs (LUT + FF + CARRY), BRAM columns, and DSP columns — hard-block inference is parameter-pattern matching, and anything below the threshold falls back to logic.
 
 <figure markdown>
@@ -56,7 +56,7 @@ $$
 Two practical conclusions follow:
 
 - **$f_{\max}$ is a result, not an input.** The tool measures the critical path after place and route and only then tells you how fast this design can run.
-- **The frequency you give is a constraint.** `nextpnr --freq 25` means "optimize place and route for 25 MHz"; the tool steers toward that target, but whether it gets there is a question for the report.
+- **The frequency you give is a constraint.** In nextpnr (the open-source FPGA placer and router), `--freq 25` means "optimize place and route for 25 MHz"; the tool steers toward that target, but whether it gets there is a question for the report.
 
 One clarification: FPGA clock networks are dedicated (global clock trees), so clock skew is usually small and predictable compared with an ASIC. The hard part is the data path — interconnect delay and congestion.
 
@@ -73,7 +73,7 @@ Reasons an ASIC is mandatory:
 
 - **High volume**: the unit cost and power gap is multiplied by production volume;
 - **Low power**: battery-powered, wearable, or implantable devices cannot afford FPGA static power;
-- **High speed and integration**: tens of GHz SerDes, analog mixed signal, or a CPU and accelerator on the same die;
+- **High speed and integration**: tens of GHz SerDes (serializer/deserializer, a high-speed serial link), analog mixed signal, or a CPU and accelerator on the same die;
 - **Area sensitivity**: the same logic costs tens of times more area in an FPGA.
 
 One rule of thumb worth keeping: **validate on an FPGA before you tape out.** Nearly every successful ASIC shipped its first working version on an FPGA; going straight to silicon with an unproven architecture is an expensive way to learn.

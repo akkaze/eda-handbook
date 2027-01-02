@@ -22,7 +22,7 @@ nextpnr is the general-purpose FPGA place-and-route tool maintained by YosysHQ. 
 | Generic | `nextpnr-generic` | Custom or teaching architectures | Defined by the arch plugin |
 
 !!! note "The input is only two things"
-    A JSON netlist from Yosys `write_json` (which cells exist, what connects to what) and a constraint file (which port sits on which physical pin, and the clock frequency). No layout, no LEF, no Liberty — FPGA resources are fixed, so there are no cells to choose.
+    A JSON netlist from Yosys `write_json` (which cells exist, what connects to what) and a constraint file (which port sits on which physical pin, and the clock frequency). No layout, no LEF (library exchange format, a cell's physical abstract), no Liberty (cell timing and power models) — FPGA resources are fixed, so there are no cells to choose.
 
 ### One netlist, two exits
 
@@ -33,9 +33,7 @@ Organise the toolchain differently and the arch step moves earlier: right after 
   <figcaption markdown="1">After synthesis the flow splits into out and through.</figcaption>
 </figure>
 
-- `synthesize_for` flattens the IR, maps to primitives and LUTs, then cleans up and renames, emitting a device-primitive netlist.
-- out path: `export_nextpnr()` / `export_vendor()` hand the netlist to nextpnr or Vivado.
-- through path: `place_and_route()` guided by Arch, inside the same tool.
+- `synthesize_for` flattens the IR, maps to primitives and LUTs, then cleans up and renames, emitting a device-primitive netlist. out path: `export_nextpnr()` / `export_vendor()` hand the netlist to nextpnr or Vivado (AMD/Xilinx's FPGA development suite). through path: `place_and_route()` guided by Arch, inside the same tool.
 
 Both paths share the same primitive netlist; only the finisher differs. The through path still needs `place::place()`, `route::route()`, and `bitstream::generate()`. This chapter walks the out path — nextpnr takes the netlist.
 
@@ -94,7 +92,7 @@ That separation is, concretely, a C++ inheritance chain plus a set of pure virtu
 
 - Core side: `BaseCtx` holds the cells and nets tables, and Pack, Placer, and Router all ask `ArchAPI` what a BEL is called, whether a Pip is available, and how to pack / place / route.
 - Contract side: `getBelByName()`, `getPipByName()`, `checkBelAvail()`, `checkPipAvail()`, plus the pack / place / route entry points; `BaseArch` supplies default implementations that an architecture may inherit.
-- Plugin side: ICE40 (`IceArch` / `IceBel` / `IcePip`), ECP5 (`Ecp5Arch` / `Ecp5Bel`), and UltraScale+ (`UltraScaleArch` / `BelBucket`), each with its own pack / place / route.
+- Plugin side: ICE40 (`IceArch` / `IceBel` / `IcePip`), ECP5 (`Ecp5Arch` / `Ecp5Bel`), and UltraScale+ (Xilinx's high-end device family, `UltraScaleArch` / `BelBucket`), each with its own pack / place / route.
 - Both sides align names through lightweight `IdString` ids; adding an FPGA means implementing this interface, with no change to the core.
 
 One level further down, the core data structures are layered too: the netlist container at the bottom, the architecture-specific layer in the middle, the final type on top.
@@ -153,11 +151,11 @@ openFPGALoader -b ice40_generic and_or.bin
 
 Three of those options deserve their own explanation:
 
-- `--hx8k` picks the target device. nextpnr must know the exact part because LUT count, BRAM count, and clock networks differ between parts; the spelling is the family name in lower case, e.g. `--up5k`, `--lp8k`.
+- `--hx8k` picks the target device. nextpnr must know the exact part because LUT count, BRAM count, and clock networks differ between parts; the spelling is the family name in lower case, e.g. `--up5k` (UltraPlus 5K, another small low-power member of iCE40), `--lp8k`.
 - `--package ct256` picks the package. The package defines the legal range of pin numbers, so the pins in your PCF must match it. If you are unsure you can omit it and let the tool assign ports freely — in that case the PCF must not contain `set_io`.
 - `--freq 25` is a **target frequency constraint** in MHz, used to score timing-driven placement and routing. It does not "set the chip to 25 MHz"; it says "optimize toward 25 MHz and tell me at the end whether you got there".
 
-**You can complete the first three steps without a board.** The flow ends after `icepack`; both `.asc` and `.bin` are artifacts worth keeping, and only step 4 needs hardware. If you cannot even run nextpnr — the machine does not have it, or you only care about synthesis — stopping after step 1 is perfectly reasonable.
+**You can complete the first three steps without a board.** The flow ends after `icepack` (the small utility that packs the text `.asc` into a binary `.bin`); both `.asc` and `.bin` are artifacts worth keeping, and only step 4 needs hardware. If you cannot even run nextpnr — the machine does not have it, or you only care about synthesis — stopping after step 1 is perfectly reasonable.
 
 ## Next
 

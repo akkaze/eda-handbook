@@ -17,7 +17,7 @@ A design rule violation (DRV) is not a functional error, but it breaks the assum
 | max_capacitance | total load on one output is capped | too many inputs on one net |
 | max_fanout | instances driven by one output is capped | reset/enable signals spread too wide |
 
-DRVs usually show up inside timing reports (`-fields` prints slew and cap), and `report_check_types -violators` lists every limit exceeded at once. Fixing DRVs often fixes timing for free: insert buffers, split loads, upsize drivers — the same three moves improve edges and delay together.
+DRVs usually show up inside timing reports (`-fields` prints slew and cap — edge transition time and load capacitance respectively), and `report_check_types -violators` lists every limit exceeded at once. Fixing DRVs often fixes timing for free: insert buffers, split loads, upsize drivers — the same three moves improve edges and delay together.
 
 ## Reading reports in OpenSTA / OpenROAD
 ```tcl
@@ -80,7 +80,7 @@ Once assembled, the time saver is incremental update: when one quantity changes,
 | --- | --- | --- |
 | Lower the frequency | larger required, removes setup violations outright | lost performance, a requirements change |
 | Add pipelining | cuts a long combinational path in two | extra registers and cycles |
-| Resize / swap to LVT cells | shorter delay, sharper edges | more area and leakage |
+| Resize / swap to LVT cells (low-Vt: a lower threshold makes the cell faster, at the price of leakage) | shorter delay, sharper edges | more area and leakage |
 | Insert buffers | breaks long wires, strengthens drive | area and power, possibly new skew |
 | Shorten physical distance | place related cells closer | limited by the floorplan |
 | Reduce fanout | split a high-fanout net | more instances |

@@ -9,10 +9,10 @@ description: "从迷宫与模式布线到 rip-up 与 PathFinder 的协商式代�
 
 ## 算法：从迷宫到争用消除
 
-1. **迷宫布线 / A\***：把布线网格当图，边权是距离与拥塞代价，用 A\* 找最短路。它一定能找到解（若存在），但每次只服务一条网，速度慢，多用于 repair。
+1. **迷宫布线 / A\***：把布线网格当图，边权是距离与拥塞代价，用 A\*（A-star，带启发式估计的最短路搜索，优先扩展最可能接近终点的节点）找最短路。它一定能找到解（若存在），但每次只服务一条网，速度慢，多用于 repair。
 2. **模式布线（pattern routing）**：预先枚举 L 形、Z 形等少数几种走法，直接选代价最小的。极快，大多数网都能这样解决，是详细布线的主力。
 3. **拆线重布（rip-up & reroute）**：布不通或有违例时，把相关网拆掉重布。关键是**顺序与代价函数**——朴素版本会来回震荡。
-4. **协商式拥塞消除（negotiation-based）**：PathFinder 的核心思想。第一轮允许所有网随便走、允许超额，然后逐轮提高超额边的代价，逼迫网自己让路：
+4. **协商式拥塞消除（negotiation-based）**：PathFinder（最早的协商式布线算法，靠逐轮抬高的历史代价逼网线自己让路）的核心思想。第一轮允许所有网随便走、允许超额，然后逐轮提高超额边的代价，逼迫网自己让路：
 
 $$c(e)=\bigl(b(e)+h(e)\bigr)\cdot p(e)$$
 
@@ -31,7 +31,7 @@ $$c(e)=\bigl(b(e)+h(e)\bigr)\cdot p(e)$$
   <figcaption markdown="1">金属轨道离散成 3D 网格节点，边代价 $=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$。</figcaption>
 </figure>
 
-- **网格**：GCell 取 15×15 个 M1 轨道间距；一条线穿过 gcell 边界算 2 个 boundary pin，一个轨道需求是 1 个 boundary pin。
+- **网格**：GCell（grid cell，把 core 切成的方格，布线资源以格为单位统计）取 15×15 个 M1 轨道间距；一条线穿过 gcell 边界算 2 个 boundary pin，一个轨道需求是 1 个 boundary pin。
 - **节点**：`FlexGridGraph` 是 3D 网格，节点 `(xIdx, yIdx, zIdx)`——x / y 是轨道索引、z 是金属层；平面边 E/W/N/S，通孔边 U/D。
 - **代价**：$\text{edgeCost}=\text{base}+\text{DRC}+\text{Shape}+\text{Marker}$。`DRCCost` 把已有金属形状按 min-spacing 膨胀后与轨道网格求交，`ShapeCost` 防止与已布金属重叠，`MarkerCost` 引导搜索避开历史违例 marker。
 - **Pin Access**：物理引脚要先落到网格——`dbMPin` 给引脚几何，`frAccessPoint` 给「坐标 + 金属层 + 允许方向 W/E/N/S/U/D」，`FlexGCWorker` 再验证平面延伸 2× 线宽与通孔 `enclosure`；访问点组合用动态规划选，最小化引脚违规。

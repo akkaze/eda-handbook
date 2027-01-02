@@ -7,10 +7,10 @@ description: "Tapeout Checklist 的人工复核项、交给晶圆厂的交付清
 
 工具全绿之后还有一遍人看的东西，因为工具只回答「规则有没有过」，不回答「交付是不是对的」：
 
-- **版本号对齐**：RTL / 网表 / Liberty / LEF / rule deck / EDA 工具版本，全部记在交付记录里，缺一项就说不清这份 GDS 是哪套输入生成的；
-- **RC tech file 与 SPEF**：tech file 与该工艺一致，SPEF 覆盖全部 corner、无 short、反标时没有 warning；
+- **版本号对齐**：RTL / 网表 / Liberty（单元时序与功耗模型）/ LEF（library exchange format，单元与工艺的抽象视图）/ rule deck（PDK 给的规则文件集）/ EDA 工具版本，全部记在交付记录里，缺一项就说不清这份 GDS 是哪套输入生成的；
+- **RC tech file（提取用的工艺电学参数表）与 SPEF（standard parasitic exchange format，寄生参数的标准文本格式）**：tech file 与该工艺一致，SPEF 覆盖全部 corner、无 short、反标时没有 warning；
 - **STA log**：没有 unconstrained path、没有异常 silence，SPEF 反标成功（log 里能看到读取的网数）；
-- **IR / EM log**：没有遗漏的电源域，toggle rate 与 spec 相符（活动率填错，功耗与 IR 结论一起错）；
+- **IR / EM log**：没有遗漏的电源域，toggle rate（信号翻转率，功耗与 IR 计算的活动率输入）与 spec 相符（活动率填错，功耗与 IR 结论一起错）；
 - **DRC waiver**：每一条都有 Foundry 的书面确认，与 waiver 文件一一对应；
 - **LVS soft check**：结果与预期一致（soft check 会放行一些「已知可接受」的差异，放行的理由要写下来）；
 - **特殊 IP 的 vendor checklist**：SRAM、PLL、IO、模拟模块各有自己的交付要求，逐条对照。
@@ -20,8 +20,8 @@ description: "Tapeout Checklist 的人工复核项、交给晶圆厂的交付清
   <figcaption markdown="1">DFM 处理的是概率问题而不是规则问题：DRC 清零只代表不违规，不代表每一颗芯片都能用。</figcaption>
 </figure>
 
-- 四个良率杀手：天线效应、金属密度不足（CMP 不均）、窄缺口与窄线条（光刻断线）、密集通孔（电阻偏高、可靠性下降）。
-- 三条补救：插二极管或跳线泄放电荷、加 dummy 金属补齐密度、加宽关键线条并增加冗余通孔。
+- 四个良率杀手：天线效应、金属密度不足（CMP，chemical mechanical polishing，化学机械抛光不均）、窄缺口与窄线条（光刻断线）、密集通孔（电阻偏高、可靠性下降）。
+- 三条补救：插二极管或跳线泄放电荷、加 dummy 金属（不接任何网络的填充图形）补齐密度、加宽关键线条并增加冗余通孔。
 - 良率随缺陷密度与 die 面积下降——die 越大，良率越低。
 
 <figure markdown>
@@ -73,7 +73,7 @@ openroad -version > reports/tool_versions.txt
 
 同一个错误，在不同阶段发现的代价完全不同：布局阶段改一行脚本，几秒钟重跑；布线阶段可能要重跑几小时；流片之后要改掩膜，代价从「工时」变成「金钱 + 数月」；芯片回来才发现，代价是整批报废。
 
-这就是为什么签核流程要独立于 PnR 工具，且不允许「我觉得应该没问题」。
+这就是为什么签核流程要独立于 PnR（place and route，布局布线）工具，且不允许「我觉得应该没问题」。
 
 !!! warning "签核不是走过场"
     把签核当成「最后点一下按钮」是项目里最常见的失误。签核报告必须有人读：违例是被修掉了，还是被 waive（豁免）掉了？waive 的理由有没有写进版本记录？这两件事决定了一颗芯片是「通过签核」还是「看起来通过签核」。
@@ -88,12 +88,12 @@ openroad -version > reports/tool_versions.txt
 
 ## FPGA 与 nextpnr：没有这条链
 
-把上面十五项搬到 FPGA 上，会有一大半无处落脚：布线资源出厂时已经固定并预先表征，所以没有「每设计不同的几何」，也就没有 PEX；没有掩膜，所以没有 DRC/LVS/GDSII；没有自建电源网格，所以没有 IR/EM。
+把上面十五项搬到 FPGA 上，会有一大半无处落脚：布线资源出厂时已经固定并预先表征，所以没有「每设计不同的几何」，也就没有 PEX（parasitic extraction，寄生提取）；没有掩膜，所以没有 DRC/LVS/GDSII；没有自建电源网格，所以没有 IR/EM。
 
 nextpnr 意义上的「签核」只剩三件事：
 
 1. **时序收敛**：`--freq` 指定的频率下 setup/hold 干净，报告里没有负 slack；
-2. **资源与拥塞**：逻辑/寄存器/BRAM/DSP 不溢出，布线没有未布通的网络，拥塞报告没有异常；
+2. **资源与拥塞**：逻辑/寄存器/BRAM（block RAM，FPGA 内嵌的存储块）/DSP 不溢出，布线没有未布通的网络，拥塞报告没有异常；
 3. **比特流生成**：`icepack`（iCE40）或 `ecppack`（ECP5）把布线结果打成可烧录的比特流，这一步相当于「交付」。
 
 这条岔路本身值得单独走一遍，见 [4.1 FPGA 与 ASIC](../../fpga/fpga-basics/01-inside.md)。

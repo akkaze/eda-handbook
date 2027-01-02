@@ -17,7 +17,7 @@ description: 综合先展开、后优化、再映射到工艺库；本节跟着 
 
 关键是第三步不能改变前两步定下的行为。综合器在优化时不停地在「改写结构」和「保持等价」之间切换，而等价这件事由[2.4 形式验证与等价检查](07-formal.md)来验收。
 
-Yosys 把这三步落到具体的 Pass 分组上：轻量优化高频跑、粗粒度结构识别、存储与映射，全部经由同一份 RTLIL 中转。
+Yosys 把这三步落到具体的 Pass 分组上：轻量优化高频跑、粗粒度结构识别、存储与映射，全部经由同一份 RTLIL（Yosys 的内部中间表示，所有 pass 都读写它）中转。
 
 <figure markdown>
   ![Yosys 的核心 Pass 与 RTLIL](../assets/figures/frontend/yosys-02-rtlil-core.webp)
@@ -25,7 +25,7 @@ Yosys 把这三步落到具体的 Pass 分组上：轻量优化高频跑、粗�
 </figure>
 
 - **轻量优化（高频执行）**：`opt_expr` 常量折叠与 MUX 化简、`opt_merge` 相同单元合并、`opt_clean` 清除冗余。
-- **粗粒度结构识别**：`alumacc` 提取 ALU / MACC，资源共享让互斥条件下的运算单元共用一份，`fsm_extract` 识别状态机。
+- **粗粒度结构识别**：`alumacc` 提取 ALU（arithmetic logic unit，算术逻辑单元）与 MACC（multiply-accumulate，乘加单元），资源共享让互斥条件下的运算单元共用一份，`fsm_extract` 识别状态机（FSM，finite state machine，用几个寄存器的编码值表示当前处在哪个阶段）。
 - **存储器**：`memory_collect` 合并多端口、`memory_map` 展开成触发器与逻辑，两者之间来回迭代。
 - **映射与逻辑优化**：`techmap` 模板替换、`abc` / `abc9` 做细粒度优化与映射。
 - 分工的一句话：Yosys 负责框架、调度、粗粒度综合与模板映射，细粒度布尔优化交给 ABC。
@@ -62,12 +62,13 @@ Yosys 把这三步落到具体的 Pass 分组上：轻量优化高频跑、粗�
 
 - synth 分三步：行为降级把 Process 与连续赋值重写为组合网络、把算术单元降为门
 - 优化循环 Fsm 推断 → Merge → ConstFold → WReduce → FFopt → Dce 产出 AIG
-- 工艺映射把 AIG 映到 LUT 或原语网络，再用 miter 与模拟做映射后验证。
-- formal 用自研 CDCL SAT，含 bit-blaster 编码 CNF、有界模型检验与 k-归纳、等价性检查，Trace 可导出 VCD。
+- 工艺映射把 AIG 映到 LUT 或原语网络，再用 miter（把两侧同名输出逐一异或、再全部或起来的等价比较电路）与模拟做映射后验证。
+- formal 用自研的 SAT 核心（CDCL，conflict-driven clause learning，带冲突学习的求解流程），含 bit-blaster（位爆破：把位向量运算展开成纯布尔子句）编码 CNF（conjunctive normal form，合取范式，SAT 求解器的输入形式）、有界模型检验与 k-归纳、等价性检查，Trace 可导出 VCD。
 - timing 有 sta（到达/要求时间、ClockSpec、TimingOptions、ClockMode）与 cdc（回溯时钟源、找跨域交叉、判断是否被同步器保护）。
 - ip 集成给出 manifest、resolve（依赖图与版本选择，产出 `reticle.lock`）、bus、interconnect 与 interface 宏。
 
 这也解释了为什么本书把形式验证紧挨着综合讲：两者吃的是同一份东西，一个改写它，一个证明改写前后等价。
+
 ## Yosys 手工流程
 ```bash
 # 用环境变量指到 sky130 的高密度标准单元库（实际路径随 PDK 安装方式变化，
@@ -104,9 +105,9 @@ Yosys 的 `synth` 脚本就是上面这一串的封装，外加 memory / fsm / s
   <figcaption markdown="1">所有 Pass 读写的都是同一份 RTLIL，宏命令只负责调度子 Pass。</figcaption>
 </figure>
 
-- 前端只做一次 `AST → RTLIL`；RTLIL 的五类对象是 `Module` / `Cell` / `Wire` / `SigSpec` / `Process`，此后所有 Pass 都在这套对象上读写，阶段之间无缝衔接。
+- 前端只做一次 `AST → RTLIL`（AST 是抽象语法树，源码解析后的树形结构）；RTLIL 的五类对象是 `Module` / `Cell` / `Wire` / `SigSpec` / `Process`，此后所有 Pass 都在这套对象上读写，阶段之间无缝衔接。
 - 主干 Pass：`hierarchy → proc → opt → memory → fsm → alumacc / 资源共享 → techmap → abc / abc9 → opt_clean → write_verilog`（或 `write_json` / EDIF）。
-- 四个宏各管一组 Pass：`opt`（`opt_expr` / `opt_merge` / `opt_clean`）、`memory`（`memory_collect` 加 `memory_map`，或直接做 BRAM 硬推断）、`fsm`（`fsm_extract` / `fsm_optimize` / `fsm_recode`）、映射（`techmap` 模板替换加 `abc` / `abc9`）。
+- 四个宏各管一组 Pass：`opt`（`opt_expr` / `opt_merge` / `opt_clean`）、`memory`（`memory_collect` 加 `memory_map`，或直接做 BRAM（block RAM，FPGA 里固化的存储块）硬推断）、`fsm`（`fsm_extract` / `fsm_optimize` / `fsm_recode`）、映射（`techmap` 模板替换加 `abc` / `abc9`）。
 - `abc` 与 `abc9` 的差别在时序感知：前者用单元延迟模型做 AIG 覆盖，后者额外处理 DFF、组合盒与多时钟设计，能给出更优映射。
 
 ## AIG 与工艺映射
@@ -137,7 +138,7 @@ $$\mathrm{OR}(x,y) = \lnot(\lnot x \cdot \lnot y)$$
 - **② `techmap` 模板匹配**：`$add` 展成进位链（`$_AND_` + `$_XOR_` + `$_MUX_`），`$mux` 落成 `$_MUX_`，`$dff` 落成 `$_DFF_P_`。
 - **③ 内部单比特门级库**：`$_AND_` / `$_XOR_` / `$_MUX_` / `$_NOT_`、`$_DFF_P_` / `$_DFFE_PP_`，以及 `$_AOI3_` / `$_OAI3_` 这类复合门。
 - **④ ABC / ABC9 细粒度映射**：`abc -liberty` 落 ASIC 标准单元，`abc -lut 4` 落 FPGA 的 4 输入查找表。
-- **⑤ 物理落点**：ASIC 是 `NAND2_X1` / `DFF_X1` / `AOI21_X2`，FPGA 是 LUT4 / FDRE / CARRY4 / BRAM / DSP；存储器另走 `memory_map` 或 BRAM 推断这条独立分支。
+- **⑤ 物理落点**：ASIC 是 `NAND2_X1` / `DFF_X1` / `AOI21_X2`，FPGA 是 LUT4 / FDRE / CARRY4 / BRAM / DSP（FPGA 里固化的乘加硬块）；存储器另走 `memory_map` 或 BRAM 推断这条独立分支。
 
 `techmap` 这一步值得单独看：它是确定性规则匹配，不涉及启发式搜索。
 
@@ -167,12 +168,12 @@ ASIC 一侧，最后一跳由 `abc -liberty` 完成：
 
 <figure markdown>
   ![一段 4 位加法器网表走完 Yosys 映射链](../assets/figures/frontend/yosys-06-adder-case.webp)
-  <figcaption markdown="1">行为描述 → RTLIL 粗粒度单元 → 单比特内部部门 → 标准单元网表。</figcaption>
+  <figcaption markdown="1">行为描述 → RTLIL 粗粒度单元 → 单比特内部单元 → 标准单元网表。</figcaption>
 </figure>
 
 - Verilog 行为描述只有一句 `assign {cout, sum} = a + b + cin;`（位宽 4）。
 - RTLIL 里只剩一个 `$add` 单元（`width 4`，`A` / `B` / `Y` 各 4 位），结构没有展开。
-- `techmap` 之后是单比特内部部门：`$_XOR_` / `$_AND_` / `$_MUX_` 拼成进位链，粗粒度结构在这一步丢失。
+- `techmap` 之后是单比特内部单元：`$_XOR_` / `$_AND_` / `$_MUX_` 拼成进位链，粗粒度结构在这一步丢失。
 - `abc -liberty` 之后是标准单元网表：`XOR2_X1`、`AND2_X1`、`MUX2_X1`、`AOI21_X1`、`DFF_X1`，可以直接交给后端。
 - 两个工具读写的是同一份 RTLIL：techmap 做粗到细的确定性替换，abc 做细到工艺的覆盖搜索。
 

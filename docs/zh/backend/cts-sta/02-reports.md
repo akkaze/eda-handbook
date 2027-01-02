@@ -17,7 +17,7 @@ description: "DRV 三类越限的含义、OpenSTA 命令块里每条该看什么
 | max_capacitance | 单条输出驱动的总电容不能超限 | 一根网挂了太多输入 |
 | max_fanout | 单个输出的扇出数上限 | 复位/使能信号扇出过宽 |
 
-DRV 通常在时序报告里附带出现（`-fields` 打印出 slew 与 cap），`report_check_types -violators` 能一次性列出所有越限项。修 DRV 往往顺手就修好了时序：插 buffer、拆负载、换强驱动，三件事同时改善边沿与延迟。
+DRV 通常在时序报告里附带出现（`-fields` 打印出 slew 与 cap，前者指边沿转换时间、后者指负载电容），`report_check_types -violators` 能一次性列出所有越限项。修 DRV 往往顺手就修好了时序：插 buffer、拆负载、换强驱动，三件事同时改善边沿与延迟。
 
 ## 在 OpenSTA / OpenROAD 里读报告
 ```tcl
@@ -80,7 +80,7 @@ report_check_types -violators
 | --- | --- | --- |
 | 降频（拉长周期） | 增大 required，直接消除 setup 违例 | 性能下降，等于改需求 |
 | 加流水线（pipeline） | 把长组合路径切成两段 | 增加寄存器与延迟周期 |
-| resize / 换 LVT 单元 | 减小时延，边沿更陡 | 面积与漏电上升 |
+| resize / 换 LVT 单元（low-Vt，低阈值电压单元：阈值低所以更快，代价是漏电大） | 减小时延，边沿更陡 | 面积与漏电上升 |
 | 插 buffer | 打断长线、增强驱动 | 面积与功耗上升，可能引入新的 skew |
 | 缩短物理距离 | 布局上把相关单元拉近 | 受 floorplan 约束 |
 | 减少 fanout | 拆分高扇出网 | 增加单元数 |

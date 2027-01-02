@@ -24,8 +24,7 @@ The clock is the most frequently switching network on the chip, and we said earl
   <figcaption markdown="1">In $P=\alpha C V^2 f$ the term $\alpha$ is the switching activity: ungated, the clock tree and the flip-flop clock pins switch every cycle, so $\alpha\approx 1$; gated off, the disabled branch goes to $\alpha\to 0$.</figcaption>
 </figure>
 
-- The three bands below scope the effect — the clock tree network and the flip-flop clock pins can be eliminated directly, while the data path is unaffected
-- the last line stresses that the saving follows the capacitance of the gated-off part and the fraction of time it is off, not the number of gating cells.
+- The three bands below scope the effect — the clock tree network and the flip-flop clock pins can be eliminated directly, while the data path is unaffected; the last line stresses that the saving follows the capacitance of the gated-off part and the fraction of time it is off, not the number of gating cells.
 
 <figure markdown>
   ![The timing impact of gating](../../assets/figures/clock/clock-gating-03-timing-impact.webp)

@@ -5,7 +5,7 @@ description: Inside one die at one PVT corner, transistors and wires still sprea
 
 # OCV: On-Chip Variation
 
-OCV (on-chip variation) is the delay spread between transistors and wires at different locations inside one die, at one and the same PVT corner, caused by local differences in process, voltage, and temperature.
+OCV (on-chip variation) is the delay spread between transistors and wires at different locations inside one die, at one and the same PVT corner (one set of process, voltage, and temperature conditions), caused by local differences in process, voltage, and temperature.
 
 Its role in STA is unusual: **it is not a physical step but a conservative accounting mechanism**. The tool does not gain a more accurate model, it gets a more pessimistic multiplier — the worst case is booked up front, and the design then has to show what margin is left.
 
@@ -15,12 +15,12 @@ PVT corners (SS / FF / TT) handle the global shift between die and die, lot and 
 
 | Source | Spatial scale | Consequence |
 | --- | --- | --- |
-| local lithography error (CD variation) | a few neighbouring cells | identical cells no longer have identical delay |
-| random dopant fluctuation (Vt mismatch) | a single transistor | threshold voltage and drive strength differ |
-| IR drop gradient | hundreds of microns | the end far from the power pad sees a lower $V_{DD}$ and runs slower |
+| local lithography error (CD variation, CD being a critical dimension such as line width) | a few neighbouring cells | identical cells no longer have identical delay |
+| random dopant fluctuation (Vt mismatch, Vt being the threshold voltage) | a single transistor | threshold voltage and drive strength differ |
+| IR drop gradient (the voltage a supply current loses across the grid's resistance) | hundreds of microns | the end far from the power pad sees a lower $V_{DD}$ and runs slower |
 | temperature difference between blocks | block level | hot regions deviate from nominal delay |
 
-Without OCV, STA implicitly assumes the launch and capture flip-flops are fast together and slow together. That is a bet — a bet that the die is perfectly uniform. OCV converts that bet into a pair of multipliers so the worst combination (launch path slowest, capture path fastest) enters the arithmetic explicitly.
+Without OCV, STA implicitly assumes the launch and capture flip-flops (the one that sends the data out and the one that samples it) are fast together and slow together. That is a bet — a bet that the die is perfectly uniform. OCV converts that bet into a pair of multipliers so the worst combination (launch path slowest, capture path fastest) enters the arithmetic explicitly.
 
 <figure markdown>
   ![Four sources of on-chip variation: CD error, Vt mismatch, IR drop, temperature](../assets/figures/sta/sta-05-why-ocv.webp)
@@ -34,7 +34,7 @@ Without OCV, STA implicitly assumes the launch and capture flip-flops are fast t
 
 ## Direction of application: setup and hold are opposite
 
-The same derate is pessimistic in opposite directions for setup and hold:
+The same derate (a scaling factor saying how much slower or faster than nominal the delay becomes) is pessimistic in opposite directions for setup and hold:
 
 ```text
 setup check (data as late as possible, clock as early as possible)
@@ -147,7 +147,7 @@ Multiplying the whole chip by one derate is far too coarse: a ten-level path and
 | --- | --- | --- | --- | --- |
 | OCV | one global fixed derate (say ±10%) | highest, uniform | 90 nm and above | everyone is a suspect |
 | AOCV | look-up by logic depth and physical distance; deeper or farther means a smaller derate | medium | 65–16 nm | tiered treatment |
-| POCV / SOCV | each cell's delay modelled as $\mu + n\sigma$, usually $3\sigma$; $\sigma$ comes from the LVF library | lowest, and statistically meaningful | the signoff default at 16 nm and below | individual profiling |
+| POCV / SOCV (parametric / statistical OCV) | each cell's delay modelled as $\mu + n\sigma$, usually $3\sigma$; $\sigma$ comes from the LVF library (Liberty variation format, the library extension that stores a $\sigma$ per cell) | lowest, and statistically meaningful | the signoff default at 16 nm and below | individual profiling |
 
 The AOCV table is two-dimensional: one axis is depth, one is physical distance, and the derate it returns falls as either grows — longer paths have more chances to average out. POCV goes further and treats every arc as a random variable, adding variances along the path:
 
@@ -171,8 +171,8 @@ Note that $\sigma$ is not summed directly but added in quadrature: independent r
 | Concept | What it does | Relation to OCV |
 | --- | --- | --- |
 | PVT corner (SS / FF / TT) | moves the whole die's delay | corner shift and on-die spread are different things and **both are applied**: OCV is the relative deviation *inside* one corner |
-| uncertainty (`set_clock_uncertainty`) | a hand-set fixed number covering jitter and safety margin | OCV comes from derates or a statistical model, uncertainty is typed in by a human; they add up, so leave room in only one of them or you are double-counting |
-| signoff STA | runs timing across every corner and mode | OCV ⊂ signoff STA: ordinary STA often uses one corner with a small derate, signoff STA must run MCMM × OCV/AOCV/POCV in full |
+| uncertainty (`set_clock_uncertainty`) | a hand-set fixed number covering jitter (random movement of the clock edge position) and safety margin | OCV comes from derates or a statistical model, uncertainty is typed in by a human; they add up, so leave room in only one of them or you are double-counting |
+| signoff STA | runs timing across every corner and mode | OCV ⊂ signoff STA: ordinary STA often uses one corner with a small derate, signoff STA must run MCMM (multi-corner multi-mode: all corners and operating modes analysed together) × OCV/AOCV/POCV in full |
 
 One sentence to close: **OCV does not bring you closer to reality, it makes it harder for you to be optimistic.** It folds "on-die non-uniformity" into a multiplier; AOCV and POCV only tailor that multiplier closer to the shape of the path, and CPPR hands back the portion that was counted twice.
 

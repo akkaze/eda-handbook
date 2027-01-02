@@ -107,7 +107,7 @@ verilator --binary --timing --trace -j 0 -Wall tb_and_or.v and_or.v -o sim_veri
 
 ```
 
-Large projects do not write testbenches in Verilog at all. They write a C++ harness: `#include "Vand_or.h"`, call `dut->eval()` once per cycle, and read or write `dut->a` and `dut->q` directly. That is the path open-source CPU projects (XiangShan, Vortex) take, and it is why Verilator scales where event-driven simulators do not.
+Large projects do not write testbenches in Verilog at all. They write a C++ harness (a driver program that calls eval once per cycle and reads or writes the DUT's ports directly): `#include "Vand_or.h"`, call `dut->eval()` once per cycle, and read or write `dut->a` and `dut->q` directly. That is the path open-source CPU projects (XiangShan, Vortex) take, and it is why Verilator scales where event-driven simulators do not.
 
 ## Methods at a glance
 
@@ -121,7 +121,7 @@ Each method covers one slice, and none replaces another:
 | Method | How it works | Finds | Misses |
 | --- | --- | --- | --- |
 | Directed tests | Hand-written stimulus for typical scenarios | Functional bugs in scenarios you thought of | Combinations you did not think of |
-| Random stimulus + scoreboard | Random inputs, a reference model computes expected values, compare against the DUT | Deep combinations, corner cases, dead states | Bugs in the reference model; regions never sampled |
+| Random stimulus + scoreboard | Random inputs, a reference model computes expected values, compare against the DUT (device under test) | Deep combinations, corner cases, dead states | Bugs in the reference model; regions never sampled |
 | Assertions (SVA) | Design intent written as temporal properties, checked continuously | The exact *moment* a protocol or timing contract breaks | Intent that was never written down |
 | Coverage | Line, toggle, and functional coverage statistics | The parts you have not exercised yet | Everything; 100% coverage is not correctness |
 
