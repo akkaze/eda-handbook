@@ -9,6 +9,19 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 
 寄生提取（parasitic extraction，PEX，也写作 RCX）做的就是这一格：把版图几何翻译成电路。输入是几何（DEF（design exchange format，布局布线后的几何数据库）或 GDSII 加工艺文件），输出是电学模型（SPEF / DSPF，后者是带详细节点层次的寄生格式，必要时再转成 SDF（standard delay format，把延时反标进门级仿真的格式）给门级仿真）。它不移动任何图形，也不优化任何路径——**只翻译几何，不做优化**。
 
+RC 同时决定四件事，建模精度则决定你多早能看到问题、要多晚才敢相信结果。
+
+<figure markdown>
+  ![互连 RC 影响什么、建模精度影响什么](../assets/figures/pex/pex-03-rc-impacts.webp)
+  <figcaption markdown="1">RC 决定时序、功耗、信号完整性与可靠性；精度分层决定代价与可信度。</figcaption>
+</figure>
+
+- **时序**：延迟正比于 $R \times C$，长线的 RC 随长度平方增长；建立与保持检查同时受影响。
+- **功耗**：动态功耗正比于 $C \times V^2 \times f$；电源线上的 $R$ 造成 IR drop（电压降），反过来又拉长单元延迟。
+- **信号完整性**：线间耦合电容 $C_c$ 引发串扰噪声，叠加在被干扰的那根线（victim）上。
+- **可靠性与面积**：窄线受电迁移（EM，electromigration）限制载流；为降 RC 而加宽、加缓冲，又吃掉布线面积。
+- 精度是分层的：快速估算（单位长度 $R_p$、$C_p$ 乘线长）→ 集总 π/T 模型 → 分布式 RC 树 → 全波 SPICE，越准越慢。
+
 ## 在流程里的位置
 
 <figure markdown>
@@ -36,6 +49,17 @@ description: 寄生提取把版图几何翻译成电阻与电容：为什么它�
 ## 按精度分层：PEX 会出现好几次
 
 同一个动作在流程里反复出现，只是精度不同。签核只认最后那一次。
+
+同一个 RC 网络，在七个阶段用七种算法：精度逐级收紧，运行时间逐级变长。
+
+<figure markdown>
+  ![RC 在什么阶段影响、用什么算法](../assets/figures/pex/pex-04-rc-stages.webp)
+  <figcaption markdown="1">七个阶段、七种算法，从按扇出估 RC 到 SPICE 矩阵求解。</figcaption>
+</figure>
+
+- 越靠左越便宜：综合期用线负载模型（WLM，wire load model，按扇出查线长与电容的统计表），布局期用单位长度 $R_p$、$C_p$ 乘线长。
+- 越靠右越贵：布线后分段提取、时序优化用 Elmore 解树、签核 STA 读 SPEF 反标、签核 SI 与 IR 走 SPICE 与矩阵求解。
+- 折中原则：关键路径与时钟网保留精细 RC，普通 net 压成 π 型或 T 型化简。
 
 | 阶段 | 用的模型 | 用来做什么 |
 | --- | --- | --- |
@@ -73,8 +97,37 @@ $$t_d \approx \sum_i R_i \cdot \sum_{j\ge i} C_j$$
 
 - 提取要做的事，就是把版图上量到的这几个数代进上面的式子。
 
+### Elmore 怎么算
+
+「每段电阻看到下游所有电容之和」是定义，要在 $O(n)$ 内算完全部节点，得在树上走两遍。
+
+<figure markdown>
+  ![Elmore 算法的原理与流程](../assets/figures/pex/pex-05-elmore.webp)
+  <figcaption markdown="1">两遍树遍历：后序算下游电容，前序累加延迟。</figcaption>
+</figure>
+
+- 前置条件：无电阻环、电容全部接地、源到任一节点路径唯一——有环时「下游」就定义不清了。
+- Pass 1（后序，叶 → 根）：$C_{ik} = C_k + \sum_{c \in \text{children}(k)} C_{ic}$，得到每个电阻的下游电容。
+- Pass 2（前序，根 → 叶）：$T_k = T_{\text{parent}(k)} + R_k \cdot C_{1k}$，一遍得到所有节点延迟。
+- 物理意义：$T_i$ 是冲激响应的一阶矩 $\int_0^\infty t\,h_i(t)\,dt$，也就是波形的「重心」；纯 RC 的 50% 延迟是 $0.693RC$，Elmore 给的是上界、偏保守。
+- 长线结论：$T = \frac{1}{2}rCL^2$ 随长度平方增长，所以长线必须插中继缓冲器（repeater）。
+
 !!! note "耦合电容为什么要单列"
     $C_{\text{coupling}}$ 不是对地的，它连接两根线：邻线翻转时，这根线上的电荷被推来推去，延迟会变长或变短。这就是串扰（SI）的来源，也是为什么 SI 必须用「带耦合电容的 SPEF」，而不是只有对地电容的简化模型。
+
+### 从几何到 RC 电路的四步
+
+提取不是「一次算完」，而是四步：切段、每段赋 R 与 C、拼成 RC 树、按需化简。
+
+<figure markdown>
+  ![互连寄生提取：版图几何如何变成 RC 电路](../assets/figures/pex/pex-06-layout-to-rc.webp)
+  <figcaption markdown="1">切段 → 赋 R、C → 拼分布式 RC 树 → 需要时压成 π 型。</figcaption>
+</figure>
+
+- **切段**：在 pin、通孔、拐角、与邻线关系变化处切开——这些位置电场不连续，一段内部才近似均匀。
+- **每段赋 R 与 C**：$R = R_\square \cdot \frac{L}{W}$（方块电阻乘长宽比），$C_g = C_{\text{area}} \cdot W L + C_{\text{fringe}} \cdot L$，耦合电容 $C_c = c_{\text{couple}} \cdot L_{\text{overlap}}$。
+- **拼树**：每段的小 R 串联、小 C 挂地，得到最贴近物理的分布式 RC 梯形网络。
+- **化简**：普通 net 压成 π 型（两端各 $C/2$、中间 $R$），关键 net 保留分布式模型；Elmore 再沿树累加 $R_j \cdot C_{\text{down},j}$ 求延迟。
 
 ## 和 DRC / LVS 的分工
 

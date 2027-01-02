@@ -9,6 +9,19 @@ Synthesis → placement → CTS → routing → **parasitic extraction** → sig
 
 Parasitic extraction (PEX, also written RCX) fills exactly that one slot: it translates layout geometry into a circuit. The input is geometry (DEF — the design exchange format holding post-route cell placements and wires — or GDSII, plus process files), the output is an electrical model (SPEF, or DSPF when a detailed node hierarchy is wanted; converted to SDF, the standard delay format, when a gate-level simulation needs it). It moves no shapes and optimises no path — **it only translates geometry, it does not optimise**.
 
+RC decides four things at once, and the accuracy of the model decides how early you can see a problem and how late you dare to believe the answer.
+
+<figure markdown>
+  ![What interconnect RC affects and what model accuracy costs](../assets/figures/pex/pex-03-rc-impacts.webp)
+  <figcaption markdown="1">RC decides timing, power, signal integrity, and reliability; accuracy tiers decide cost and trust.</figcaption>
+</figure>
+
+- **Timing**: delay scales with $R \times C$, and a long wire's RC grows with the square of its length; setup and hold both feel it.
+- **Power**: dynamic power scales with $C \times V^2 \times f$; the $R$ on the supply wire causes IR drop (a voltage droop), which in turn stretches cell delay.
+- **Signal integrity**: coupling capacitance $C_c$ between wires injects crosstalk noise onto the victim wire.
+- **Reliability and area**: narrow wires are current-limited by electromigration (EM); widening wires and adding buffers to cut RC eats routing area.
+- Accuracy is tiered: fast estimate (unit-length $R_p$ and $C_p$ times length) → lumped π/T model → distributed RC tree → full-wave SPICE, the more accurate the slower.
+
 ## Where it sits in the flow
 
 <figure markdown>
@@ -33,6 +46,17 @@ One geometry usually yields one SPEF per RC corner (Cworst, Cbest, RCworst, RCbe
 ## Accuracy tiers: PEX appears several times
 
 The same action shows up repeatedly through the flow, at different accuracy. Signoff only accepts the last one.
+
+One RC network, seven stages, seven algorithms: accuracy tightens step by step and runtime grows with it.
+
+<figure markdown>
+  ![Where RC matters and which algorithm each stage uses](../assets/figures/pex/pex-04-rc-stages.webp)
+  <figcaption markdown="1">Seven stages, seven algorithms, from fanout-based estimates to a SPICE matrix solve.</figcaption>
+</figure>
+
+- Cheap on the left: synthesis uses wire load models (WLM — a statistical table mapping fanout to wirelength and capacitance), placement multiplies unit-length $R_p$, $C_p$ by wirelength.
+- Expensive on the right: post-route segmented extraction, Elmore tree solving during timing optimization, SPEF back-annotation for signoff STA, and SPICE or matrix solving for signoff SI and IR.
+- The compromise: critical paths and clock nets keep fine-grained RC, ordinary nets are reduced to a π or T model.
 
 | Stage | Model used | What it is for |
 | --- | --- | --- |
@@ -69,8 +93,37 @@ In those three expressions, the layer, the width $W$, the length $L$, the spacin
 - Right: two wires on the same layer — resistance depends only on width $W$ and thickness $T$, capacitance to ground on the distance $H$ to the layers above and below, and coupling capacitance on the spacing $S$.
 - Extraction is exactly this: plug the numbers measured off the layout into the expressions above.
 
+### How Elmore computes it
+
+"Each resistance sees every downstream capacitance" is the definition; to compute every node in $O(n)$ the tree is walked twice.
+
+<figure markdown>
+  ![The Elmore algorithm: principle and flow](../assets/figures/pex/pex-05-elmore.webp)
+  <figcaption markdown="1">Two tree traversals: post-order for downstream capacitance, pre-order for delay.</figcaption>
+</figure>
+
+- Preconditions: no resistive loops, all capacitance to ground, a unique path from the source to every node — with a loop, "downstream" stops being well defined.
+- Pass 1 (post-order, leaves → root): $C_{ik} = C_k + \sum_{c \in \text{children}(k)} C_{ic}$, giving every resistance its downstream capacitance.
+- Pass 2 (pre-order, root → leaves): $T_k = T_{\text{parent}(k)} + R_k \cdot C_{1k}$, giving every node's delay in one sweep.
+- Meaning: $T_i$ is the first moment of the impulse response, $\int_0^\infty t\,h_i(t)\,dt$ — the waveform's centre of mass. The 50% delay of a pure RC is $0.693RC$, and Elmore is an upper bound, i.e. conservative.
+- Long-wire consequence: $T = \frac{1}{2}rCL^2$ grows with the square of length, so long wires need repeaters.
+
 !!! note "Why coupling capacitance is listed separately"
     $C_{\text{coupling}}$ does not go to ground, it connects two wires: when the neighbour switches, charge is pushed back and forth on this wire and its delay stretches or shrinks. That is where crosstalk (SI) comes from, and why SI needs a SPEF **with** coupling capacitance rather than a ground-only simplification.
+
+### From geometry to an RC circuit, in four steps
+
+Extraction is not one calculation but four: cut segments, give each segment its R and C, assemble the RC tree, reduce it where possible.
+
+<figure markdown>
+  ![Interconnect extraction: how layout geometry becomes an RC circuit](../assets/figures/pex/pex-06-layout-to-rc.webp)
+  <figcaption markdown="1">Cut segments → assign R and C → assemble a distributed RC tree → reduce to π where possible.</figcaption>
+</figure>
+
+- **Cut segments** at pins, vias, corners, and anywhere the neighbour relation changes — the field is discontinuous there, and only inside a segment is it roughly uniform.
+- **Assign R and C**: $R = R_\square \cdot \frac{L}{W}$ (sheet resistance times length over width), $C_g = C_{\text{area}} \cdot W L + C_{\text{fringe}} \cdot L$, and coupling $C_c = c_{\text{couple}} \cdot L_{\text{overlap}}$.
+- **Assemble the tree**: small series R per segment and small capacitance to ground give the physically faithful distributed RC ladder.
+- **Reduce**: ordinary nets collapse to a π model (split $C/2$ at each end around $R$), critical nets keep the distributed form; Elmore then sums $R_j \cdot C_{\text{down},j}$ along the tree.
 
 ## How it splits with DRC and LVS
 
